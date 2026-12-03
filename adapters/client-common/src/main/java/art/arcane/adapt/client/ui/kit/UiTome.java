@@ -1,5 +1,6 @@
 package art.arcane.adapt.client.ui.kit;
 
+import art.arcane.adapt.api.client.AdaptClientApi;
 import art.arcane.adapt.client.theme.PageTone;
 import art.arcane.adapt.client.ui.UiDraw;
 import art.arcane.adapt.client.ui.UiTexture;
@@ -234,7 +235,8 @@ public final class UiTome {
         if (hovered) {
             softEdge(draw, x - 1, y - 1, CHECK + 2, CHECK + 2, theme.surfaceBorder());
         }
-        UiTexture texture = enabled ? draw.sprites().texture(UiChrome.textureId(on ? CHECK_ON : CHECK_OFF)) : null;
+        UiTexture texture = enabled && AdaptClientApi.appearance().texturedChrome().test(CHECK_OFF)
+                ? draw.sprites().texture(UiChrome.textureId(on ? CHECK_ON : CHECK_OFF)) : null;
         if (texture != null && texture.width() == CHECK && texture.height() == CHECK) {
             draw.blit(texture, x, y, CHECK, CHECK);
             return;

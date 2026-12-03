@@ -19,7 +19,9 @@ import java.util.Objects;
  */
 @ApiStatus.Experimental
 public final class AdaptClientApi {
+  private static final ClientRendering RENDERING = new ClientRendering();
   private static volatile InsightFocusTiming focusTiming = InsightFocusTiming.DEFAULT;
+  private static volatile UiAppearance appearance = UiAppearance.DEFAULT;
 
   private AdaptClientApi() {
   }
@@ -47,6 +49,19 @@ public final class AdaptClientApi {
 
   public static HudNotifications hud() {
     return HudHooks.INSTANCE;
+  }
+
+  public static ClientRendering rendering() {
+    return RENDERING;
+  }
+
+  public static UiAppearance appearance() {
+    return appearance;
+  }
+
+  /** Overrides the client appearance. The last registration wins. */
+  public static void appearance(UiAppearance appearance) {
+    AdaptClientApi.appearance = Objects.requireNonNull(appearance, "appearance");
   }
 
   public static InsightFocusTiming insightFocusTiming() {

@@ -1,5 +1,6 @@
 package art.arcane.adapt.client.hud;
 
+import art.arcane.adapt.api.client.AdaptClientApi;
 import art.arcane.adapt.client.ui.UiCharEvent;
 import art.arcane.adapt.client.ui.UiDraw;
 import art.arcane.adapt.client.ui.UiKey;
@@ -156,6 +157,12 @@ public final class HudEditorScreen extends UiScreen {
 
     @Override
     public void render(UiDraw draw, int mouseX, int mouseY, float delta) {
+        try (var ignored = AdaptClientApi.rendering().begin()) {
+            drawEditor(draw, mouseX, mouseY);
+        }
+    }
+
+    private void drawEditor(UiDraw draw, int mouseX, int mouseY) {
         int width = draw.width();
         int height = draw.height();
         draw.fill(0, 0, width, height, 0x38000000);

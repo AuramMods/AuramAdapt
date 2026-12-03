@@ -1,5 +1,6 @@
 package art.arcane.adapt.client.ui.kit;
 
+import art.arcane.adapt.api.client.AdaptClientApi;
 import art.arcane.adapt.client.qa.UiProbe;
 import art.arcane.adapt.client.ui.UiCharEvent;
 import art.arcane.adapt.client.ui.UiDraw;
@@ -208,7 +209,7 @@ public abstract class KitScreen extends UiScreen {
     @Override
     public void render(UiDraw draw, int mouseX, int mouseY, float delta) {
         draw.legacyPalette(theme.legacyColours());
-        try {
+        try (var ignored = AdaptClientApi.rendering().begin()) {
             renderInk(draw, mouseX, mouseY);
         } finally {
             draw.legacyPalette(null);

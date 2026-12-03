@@ -1,5 +1,6 @@
 package art.arcane.adapt.client.ui.kit;
 
+import art.arcane.adapt.api.client.AdaptClientApi;
 import art.arcane.adapt.client.ui.UiKey;
 import art.arcane.adapt.client.ui.UiKeyEvent;
 import art.arcane.adapt.client.ui.UiModifiers;
@@ -14,6 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class KitScreenTest {
@@ -33,6 +35,20 @@ class KitScreenTest {
 
     private static UiKeyEvent key(UiKey key) {
         return new UiKeyEvent(key, UiModifiers.NONE);
+    }
+
+    @Test
+    void renderScopeIsNestedAndClearedWhenBookRenderingThrows() {
+        var scope = AdaptClientApi.rendering();
+        TestScreen screen = new TestScreen(clock.motion(), (area, metrics) -> {
+            assertTrue(scope.active());
+            scope.draw(() -> assertTrue(scope.active()));
+            assertTrue(scope.active());
+            throw new IllegalStateException("paint failure");
+        });
+        assertFalse(scope.active());
+        assertThrows(IllegalStateException.class, () -> open(screen));
+        assertFalse(scope.active());
     }
 
     @Test

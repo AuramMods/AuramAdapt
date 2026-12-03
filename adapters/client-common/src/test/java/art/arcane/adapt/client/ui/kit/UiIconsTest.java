@@ -1,5 +1,7 @@
 package art.arcane.adapt.client.ui.kit;
 
+import art.arcane.adapt.api.client.AdaptClientApi;
+import art.arcane.adapt.api.client.UiAppearance;
 import art.arcane.adapt.client.hud.HudPaint;
 import art.arcane.adapt.client.protocol.ToastKind;
 import art.arcane.adapt.client.ui.FakeResources;
@@ -170,5 +172,25 @@ class UiIconsTest {
         assertEquals(true, UiChrome.paint(draw, UiChrome.BUTTON, "hover", box));
         assertEquals(9, draw.calls("blit adapt:textures/gui/kit/button.png").size());
         assertEquals(new UiNineSlice(new UiTexture(UiChrome.textureId("button"), 12, 12), 3, 1, false), sprites.nineSlice(UiChrome.textureId("button")));
+    }
+
+    @Test
+    void appearanceCanSelectFlatChromeAndCheckboxesOverSuppliedTextures() {
+        resources.put(UiChrome.textureId("button"), FakeResources.png(12, 12))
+                .put("adapt:textures/gui/kit/button.json", FakeResources.text("{\"border\": 3}"))
+                .put(UiChrome.textureId("check_on"), FakeResources.png(10, 10)).reload();
+        sprites.refresh();
+        UiTome.check(draw, 0, 0, true, true, false, UiTheme.LIGHT);
+        assertEquals(1, draw.calls("blit").size());
+        draw.calls().clear();
+        UiAppearance previous = AdaptClientApi.appearance();
+        AdaptClientApi.appearance(new UiAppearance(name -> !name.equals("button") && !name.equals("check"), color -> color));
+        try {
+            assertEquals(false, UiChrome.paint(draw, UiChrome.BUTTON, "hover", new UiRect(0, 0, 40, 20)));
+            UiTome.check(draw, 0, 0, true, true, false, UiTheme.LIGHT);
+            assertEquals(List.of(), draw.calls("blit"));
+        } finally {
+            AdaptClientApi.appearance(previous);
+        }
     }
 }

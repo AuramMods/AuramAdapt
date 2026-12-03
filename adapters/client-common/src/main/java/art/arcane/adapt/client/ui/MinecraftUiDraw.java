@@ -1,5 +1,6 @@
 package art.arcane.adapt.client.ui;
 
+import art.arcane.adapt.api.client.AdaptClientApi;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -79,6 +80,7 @@ public final class MinecraftUiDraw implements UiDraw {
 
     @Override
     public void text(String text, int x, int y, int color, boolean shadow) {
+        color = AdaptClientApi.appearance().textColor().applyAsInt(color);
         if (!visible(color)) {
             return;
         }
@@ -92,6 +94,7 @@ public final class MinecraftUiDraw implements UiDraw {
 
     @Override
     public int wrappedText(String text, int x, int y, int maxWidth, int color, boolean shadow) {
+        color = AdaptClientApi.appearance().textColor().applyAsInt(color);
         Font font = font();
         List<FormattedCharSequence> lines = font.split(component(text), maxWidth);
         if (visible(color)) {

@@ -1,5 +1,6 @@
 package art.arcane.adapt.client.ui.kit;
 
+import art.arcane.adapt.api.client.AdaptClientApi;
 import art.arcane.adapt.client.theme.PageTone;
 import art.arcane.adapt.client.ui.UiDraw;
 import art.arcane.adapt.client.ui.UiNineSlice;
@@ -40,6 +41,9 @@ public final class UiChrome {
 
     /** Draws {@code name} (or its {@code state} variant when there is one) over the box; false when no pack provides it. */
     public static boolean paint(UiDraw draw, String name, String state, UiRect box) {
+        if (!AdaptClientApi.appearance().texturedChrome().test(name)) {
+            return false;
+        }
         UiNineSlice slice = state == null ? null : draw.sprites().nineSlice(textureId(name + '_' + state));
         if (slice == null) {
             slice = draw.sprites().nineSlice(textureId(name));

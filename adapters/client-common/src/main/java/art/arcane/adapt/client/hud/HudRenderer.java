@@ -1,5 +1,6 @@
 package art.arcane.adapt.client.hud;
 
+import art.arcane.adapt.api.client.AdaptClientApi;
 import art.arcane.adapt.client.ui.UiDraw;
 
 import java.util.ArrayList;
@@ -110,7 +111,9 @@ public final class HudRenderer {
             clear();
             return;
         }
-        draw(draw, layout, false);
+        try (var ignored = AdaptClientApi.rendering().begin()) {
+            draw(draw, layout, false);
+        }
     }
 
     /** Forgets the last frame's layout, for a frame where the HUD is not drawn. */
