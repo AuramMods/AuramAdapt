@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -28,6 +29,54 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class HudModelTest {
     private final HudFakes.Clock clock = new HudFakes.Clock();
     private final HudModel model = new HudModel(clock);
+
+    @Test
+    void holdsVisualsWithoutDelayingProgressAndReplaysMergedActivity() {
+        var hold = new AtomicBoolean(true);
+        var held = new HudModel(clock, hold::get);
+        held.xp(xp("agility", 3.0, 2, 0.25));
+        held.xp(xp("agility", 4.0, 3, 0.5));
+        held.knowledge("agility", 9, 1, 0.0);
+        held.knowledge("agility", 12, 1, 0.0);
+        held.xp(xp("smithing", 2.0, 1, 0.1));
+        held.toast(new ServerFrame.Toast(ToastKind.LEVEL_UP, IconRef.item("minecraft:book"), "Level", "", "agility"));
+        held.expire(0);
+
+        assertEquals(3, held.skillState("agility").level());
+        assertEquals(0.5, held.skillState("agility").progress());
+        assertTrue(held.xpLines().isEmpty());
+        assertEquals(0, held.toasts().queuedCount());
+
+        hold.set(false);
+        held.expire(0);
+        assertEquals(1, held.xpLines().size());
+        var row = held.xpLines().getFirst();
+        assertEquals(7.0, row.amount());
+        assertEquals(21, row.knowledge);
+        assertEquals(3, row.level());
+        assertEquals(1, held.toasts().queuedCount());
+        held.expire(749);
+        assertEquals(1, held.xpLines().size());
+        held.expire(750);
+        assertEquals("smithing", held.xpLines().getFirst().skillId());
+    }
+
+    @Test
+    void resetDropsHeldActivityAndClearsKnowledgeFromReusedRows() {
+        var hold = new AtomicBoolean();
+        var held = new HudModel(clock, hold::get);
+        held.knowledge("agility", Long.MAX_VALUE, 2, 0.25);
+        held.knowledge("agility", 1, 2, 0.25);
+        assertEquals(Long.MAX_VALUE, held.xpLines().getFirst().knowledge);
+        hold.set(true);
+        held.knowledge("agility", 7, 2, 0.25);
+        held.reset();
+        hold.set(false);
+        held.expire(5_000);
+        assertTrue(held.xpLines().isEmpty());
+        held.xp(xp("smithing", 2.0, 1, 0.1));
+        assertEquals(0, held.xpLines().getFirst().knowledge);
+    }
 
     private static ServerFrame.XpEarned xp(String skill, double amount, int level, double progress) {
         return new ServerFrame.XpEarned(skill, amount, 100.0, level, progress);

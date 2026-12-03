@@ -1,5 +1,6 @@
 package art.arcane.adapt.client;
 
+import art.arcane.adapt.api.internal.HudHooks;
 import art.arcane.adapt.client.fx.cues.DiscoveryHud;
 import art.arcane.adapt.client.hud.HudClock;
 import art.arcane.adapt.client.hud.HudController;
@@ -78,6 +79,7 @@ public final class AdaptClient {
     public static AdaptClient initialize(UiHost host, ClientKeys keys, ClientNet net, UiWorld world, Executor clientThread) {
         AdaptClient client = new AdaptClient(host, keys, net, world, clientThread, Boolean.getBoolean(DEBUG_HUD_PROPERTY));
         instance = client;
+        HudHooks.INSTANCE.bind(client.hud.model()::knowledge);
         ClientScreens.install(client);
         if (ItemIndex.viewerPresent()) {
             net.install(net.sinks().withItems(ItemIndex.instance()));

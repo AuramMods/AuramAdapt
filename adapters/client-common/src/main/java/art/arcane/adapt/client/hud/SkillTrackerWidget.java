@@ -123,6 +123,7 @@ final class SkillTrackerWidget implements HudWidget {
             String level = levelLabel(frame, line.levelText);
             HudPaint.ink(draw, level, cursor + GAP, textY, HudPaint.mix(HudPaint.ink(), ToneRule.toned(LEVEL_INK), Math.min(1.0, 0.4 + flourish)), opacity);
         }
+        drawKnowledge(draw, frame, line, x + width - PAD, textY, opacity);
     }
 
     private void drawPinned(UiDraw draw, Frame frame, HudOptions.Skills options, String skillId, int widgetWidth, int y, int height) {
@@ -148,6 +149,8 @@ final class SkillTrackerWidget implements HudWidget {
         cursor += BAR_WIDTH + GAP;
         int levelColor = flourish > 0.0 ? HudPaint.mix(HudPaint.inkMuted(), ToneRule.toned(LEVEL_INK), Math.min(1.0, flourish * 2.0)) : HudPaint.inkMuted();
         HudPaint.ink(draw, state.levelText(), cursor, textY, levelColor, opacity);
+        HudXpLine award = pinnedKnowledge(frame, skillId);
+        if (award != null) drawKnowledge(draw, frame, award, x + width - PAD, textY, opacity * presence(frame, award));
     }
 
     private static void shine(UiDraw draw, long now, long levelUpAt, int barLeft, int barY, double opacity) {
@@ -187,7 +190,7 @@ final class SkillTrackerWidget implements HudWidget {
         if (showsLevel(frame, line.levelUpAt)) {
             width += GAP + draw.textWidth(levelLabel(frame, line.levelText));
         }
-        return width;
+        return width + knowledgeWidth(draw, frame, line);
     }
 
     private int pinnedWidth(UiDraw draw, Frame frame, HudOptions.Skills options, String skillId) {
@@ -196,7 +199,28 @@ final class SkillTrackerWidget implements HudWidget {
         if (options.showNames()) {
             width += draw.textWidth(name(frame.model(), skillId)) + GAP;
         }
-        return width;
+        return width + knowledgeWidth(draw, frame, pinnedKnowledge(frame, skillId));
+    }
+
+    private static HudXpLine pinnedKnowledge(Frame frame, String skillId) {
+        for (HudXpLine line : frame.model().xpLines()) {
+            if (line.knowledge > 0L && skillId.equals(line.skillId)) return line;
+        }
+        return null;
+    }
+
+    private static String knowledgeLabel(Frame frame, HudXpLine line) {
+        return "+" + line.knowledge + " " + frame.text().get("adapt.hud.knowledge");
+    }
+
+    private static int knowledgeWidth(UiDraw draw, Frame frame, HudXpLine line) {
+        return line == null || line.knowledge <= 0L ? 0 : GAP + draw.textWidth(knowledgeLabel(frame, line));
+    }
+
+    private static void drawKnowledge(UiDraw draw, Frame frame, HudXpLine line, int right, int textY, double opacity) {
+        if (line.knowledge <= 0L) return;
+        String label = knowledgeLabel(frame, line);
+        HudPaint.ink(draw, label, right - draw.textWidth(label), textY, ToneRule.toned(LEVEL_INK), opacity);
     }
 
     private static boolean showsLevel(Frame frame, long levelUpAt) {

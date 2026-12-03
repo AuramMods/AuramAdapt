@@ -3,12 +3,15 @@ package art.arcane.adapt.engine.player;
 import art.arcane.adapt.api.event.AdaptationLearnEvent;
 import art.arcane.adapt.api.event.AdaptationUnlearnEvent;
 import art.arcane.adapt.api.event.KnowledgeEvent;
+import art.arcane.adapt.api.event.KnowledgeGrantedEvent;
 import art.arcane.adapt.api.event.SkillLevelUpEvent;
 import art.arcane.adapt.api.event.SkillMutateEvent;
 import art.arcane.adapt.api.event.SkillUnmutateEvent;
 import art.arcane.adapt.api.event.SkillXpEvent;
 import art.arcane.adapt.api.mutation.SkillPair;
 import art.arcane.adapt.engine.mutation.PairKeys;
+import art.arcane.adapt.engine.world.PlayerSkillLine;
+import art.arcane.adapt.engine.xp.XP;
 import art.arcane.adapt.api.xp.XpAward;
 import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.adapt.platform.value.Id;
@@ -55,6 +58,16 @@ public final class ProgressEvents {
     }
     KnowledgeEvent event = PlayerApi.post(new KnowledgeEvent(player, skill, amount));
     return event.isCancelled() ? 0L : event.amount();
+  }
+
+  public static void knowledgeGranted(PlayerRef player, PlayerSkillLine line, long amount) {
+    if (player == null || amount <= 0L || !PlayerApi.listening(KnowledgeGrantedEvent.class)) return;
+    Id skill = lineSkill(line.getLine());
+    if (skill == null) return;
+    double total = line.getXp() + line.getPooledXp();
+    double absoluteLevel = XP.getLevelForXp(total);
+    PlayerApi.post(new KnowledgeGrantedEvent(player, skill, line.getLine(), amount,
+        (int) Math.floor(absoluteLevel), XP.getLevelProgress(total, absoluteLevel)));
   }
 
   /** False when a listener cancelled the learn. */

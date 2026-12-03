@@ -8,6 +8,7 @@ import art.arcane.adapt.api.event.AdaptationLearnEvent;
 import art.arcane.adapt.api.event.AdaptationUnlearnEvent;
 import art.arcane.adapt.api.event.DiscoveryEvent;
 import art.arcane.adapt.api.event.KnowledgeEvent;
+import art.arcane.adapt.api.event.KnowledgeGrantedEvent;
 import art.arcane.adapt.api.event.SkillLevelUpEvent;
 import art.arcane.adapt.api.event.SkillMutateEvent;
 import art.arcane.adapt.api.event.SkillUnmutateEvent;
@@ -185,11 +186,30 @@ class PlayerProfileTest {
   @Test
   void aCancelledKnowledgeEventLeavesKnowledgeAlone() {
     listen(KnowledgeEvent.class, (KnowledgeEvent event) -> event.setCancelled(true));
+    listen(KnowledgeGrantedEvent.class, event -> {});
 
     profile.skill(SWORDS).addKnowledge(9L);
 
     assertThat(profile.skill(SWORDS).knowledge()).isZero();
     assertThat(only(KnowledgeEvent.class).amount()).isEqualTo(9L);
+    assertThat(all(KnowledgeGrantedEvent.class)).isEmpty();
+  }
+
+  @Test
+  void aKnowledgeGrantReportsTheAmountActuallyCredited() {
+    listen(KnowledgeEvent.class, (KnowledgeEvent event) -> {
+      if (event.amount() > 0L) event.setAmount(4L);
+    });
+    listen(KnowledgeGrantedEvent.class, event -> assertThat(profile.skill(SWORDS).knowledge()).isEqualTo(4L));
+
+    profile.skill(SWORDS).addKnowledge(9L);
+    profile.skill(SWORDS).addKnowledge(-1L);
+
+    KnowledgeGrantedEvent event = only(KnowledgeGrantedEvent.class);
+    assertThat(event.player()).isEqualTo(player);
+    assertThat(event.skill()).isEqualTo(SWORDS);
+    assertThat(event.lineKey()).isEqualTo(line("swords").getLine());
+    assertThat(event.amount()).isEqualTo(4L);
   }
 
   @Test

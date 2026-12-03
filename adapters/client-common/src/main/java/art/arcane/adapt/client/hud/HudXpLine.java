@@ -4,6 +4,7 @@ package art.arcane.adapt.client.hud;
 public final class HudXpLine {
     String skillId;
     double amount;
+    long knowledge;
     int level;
     double progress;
     double shownProgress;
@@ -60,6 +61,7 @@ public final class HudXpLine {
     void reset(String newSkillId, long now) {
         skillId = newSkillId;
         amount = 0.0;
+        knowledge = 0L;
         level = 0;
         progress = 0.0;
         shownProgress = -1.0;

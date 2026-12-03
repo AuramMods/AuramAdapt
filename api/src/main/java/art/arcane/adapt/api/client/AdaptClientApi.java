@@ -4,6 +4,7 @@ import art.arcane.adapt.api.internal.ClientFeatures;
 import art.arcane.adapt.api.internal.CueHooks;
 import art.arcane.adapt.api.internal.Engine;
 import art.arcane.adapt.api.internal.FrameRegistry;
+import art.arcane.adapt.api.internal.HudHooks;
 import art.arcane.adapt.platform.entity.PlayerRef;
 import org.jetbrains.annotations.ApiStatus;
 
@@ -38,5 +39,9 @@ public final class AdaptClientApi {
   /** Where skills register hover frames drawn in code. */
   public static ThemeRegistry themes() {
     return FrameRegistry.INSTANCE;
+  }
+
+  public static HudNotifications hud() {
+    return HudHooks.INSTANCE;
   }
 }

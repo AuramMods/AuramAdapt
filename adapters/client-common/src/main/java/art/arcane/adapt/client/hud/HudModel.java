@@ -1,10 +1,12 @@
 package art.arcane.adapt.client.hud;
 
+import art.arcane.adapt.api.internal.HudHooks;
 import art.arcane.adapt.engine.notification.HudSlot;
 import art.arcane.adapt.client.net.HudSink;
 import art.arcane.adapt.client.protocol.FeedbackKind;
 import art.arcane.adapt.client.protocol.HudGlyph;
 import art.arcane.adapt.client.protocol.ServerFrame;
+import art.arcane.adapt.client.protocol.ToastKind;
 import art.arcane.adapt.client.ui.kit.UiIcons;
 import art.arcane.adapt.client.view.CatalogView;
 import art.arcane.adapt.client.view.IconRef;
@@ -21,6 +23,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.BooleanSupplier;
 
 /**
  * What the HUD shows: the session's {@link HudSink}, plus the catalog and player view, on the client thread. The model stays inactive (and the
@@ -47,6 +50,8 @@ public final class HudModel implements HudSink {
     };
 
     private final HudClock clock;
+    private final BooleanSupplier holdingNotifications;
+    private final HeldHudActivity heldActivity = new HeldHudActivity();
     private final Map<String, SkillView> skills = new HashMap<>();
     private final List<SkillView> skillOrder = new ArrayList<>();
     private final Map<String, HudSkillState> states = new HashMap<>();
@@ -63,7 +68,12 @@ public final class HudModel implements HudSink {
     private long xpWindowMillis = 3000L;
 
     public HudModel(HudClock clock) {
+        this(clock, HudHooks.INSTANCE::holding);
+    }
+
+    HudModel(HudClock clock, BooleanSupplier holdingNotifications) {
         this.clock = Objects.requireNonNull(clock, "clock");
+        this.holdingNotifications = holdingNotifications;
     }
 
     public HudClock clock() {
@@ -203,6 +213,40 @@ public final class HudModel implements HudSink {
             state.levelUpAt = now;
         }
 
+        if (holdingNotifications.getAsBoolean()) {
+            heldActivity.xp(frame, leveled ? now : Long.MIN_VALUE);
+            return;
+        }
+        showXp(skillId, frame.amount(), frame.level(), frame.progress(), leveled, now);
+    }
+
+    void showXp(String skillId, double amount, int level, double progress, boolean leveled, long now) {
+        HudXpLine line = activityLine(skillId, now);
+        line.amount += amount;
+        if (leveled) line.levelUpAt = now;
+        updateLineProgress(line, level, progress);
+        line.label = "+" + formatAmount(line.amount);
+    }
+
+    public void knowledge(String skillId, long amount, int level, double progress) {
+        active = true;
+        if (holdingNotifications.getAsBoolean()) {
+            heldActivity.knowledge(skillId, amount, level, progress);
+            return;
+        }
+        showKnowledge(skillId, amount, level, progress, clock.millis());
+    }
+
+    void showKnowledge(String skillId, long amount, int level, double progress, long now) {
+        HudXpLine line = activityLine(skillId, now);
+        if (line.levelText.isEmpty()) {
+            HudSkillState state = states.get(skillId);
+            updateLineProgress(line, state == null ? level : state.level, state == null ? progress : state.progress);
+        }
+        line.knowledge += Math.min(amount, Long.MAX_VALUE - line.knowledge);
+    }
+
+    private HudXpLine activityLine(String skillId, long now) {
         HudXpLine line = null;
         for (int index = 0; index < xpLines.size(); index++) {
             HudXpLine candidate = xpLines.get(index);
@@ -220,23 +264,30 @@ public final class HudModel implements HudSink {
         while (xpLines.size() > MAX_XP_LINES) {
             spareLines.push(xpLines.remove(xpLines.size() - 1));
         }
-        line.amount += frame.amount();
         line.updatedAt = now;
-        if (leveled) {
-            line.levelUpAt = now;
+        return line;
+    }
+
+    private static void updateLineProgress(HudXpLine line, int level, double progress) {
+        if (line.level != level || line.levelText.isEmpty()) {
+            line.levelText = Integer.toString(level);
         }
-        if (line.level != frame.level() || line.levelText.isEmpty()) {
-            line.levelText = Integer.toString(frame.level());
-        }
-        line.level = frame.level();
-        line.progress = Math.max(0.0, Math.min(1.0, frame.progress()));
-        line.label = "+" + formatAmount(line.amount);
+        line.level = level;
+        line.progress = Math.max(0.0, Math.min(1.0, progress));
     }
 
     @Override
     public void toast(ServerFrame.Toast frame) {
         active = true;
-        toasts.add(new HudToast(frame.kind(), frame.icon(), frame.title(), frame.body(), frame.skillId()), clock.millis());
+        if (frame.kind() == ToastKind.LEVEL_UP && holdingNotifications.getAsBoolean()) {
+            heldActivity.toast(frame);
+            return;
+        }
+        showToast(frame, clock.millis());
+    }
+
+    void showToast(ServerFrame.Toast frame, long now) {
+        toasts.add(new HudToast(frame.kind(), frame.icon(), frame.title(), frame.body(), frame.skillId()), now);
     }
 
     public void player(PlayerView view) {
@@ -286,6 +337,7 @@ public final class HudModel implements HudSink {
         statusRevision++;
         notices.clear();
         toasts.clear();
+        heldActivity.clear();
         header = null;
         knowledgeTotal = 0L;
     }
@@ -319,6 +371,7 @@ public final class HudModel implements HudSink {
             }
         }
         toasts.update(now);
+        if (heldActivity.pending() && !holdingNotifications.getAsBoolean()) heldActivity.replay(this, now);
     }
 
     /** How long a skill's row stays after its last award and keeps merging awards; set from the skills widget. */

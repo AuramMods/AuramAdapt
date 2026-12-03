@@ -713,6 +713,9 @@ public class PlayerSkillLine {
     long applied = Math.max(-knowledge, amount);
     if (applied != 0L) {
       giveKnowledge(applied);
+      if (applied > 0L && runtimeOwner != null && runtimeOwner.isRuntimeReady()) {
+        ProgressEvents.knowledgeGranted(ownerPlayer(), this, applied);
+      }
     }
     return applied;
   }
