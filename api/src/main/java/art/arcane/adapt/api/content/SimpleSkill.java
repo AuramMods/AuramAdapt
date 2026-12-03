@@ -87,6 +87,7 @@ public abstract non-sealed class SimpleSkill<T extends SkillConfig> extends Simp
   private Icon icon = Icon.item(Id.minecraft("book"));
   private Id advancementBackground = Id.minecraft("textures/block/deepslate_tiles.png");
   private MutationKit mutationKit;
+  private boolean mutationKitOmitted;
 
   /**
    * @param id the skill's id; one an addon registers has one path segment in the addon's namespace, which
@@ -271,6 +272,21 @@ public abstract non-sealed class SimpleSkill<T extends SkillConfig> extends Simp
   @Override
   public final Optional<MutationKit> getMutationKit() {
     return Optional.ofNullable(mutationKit);
+  }
+
+  /**
+   * Builds no mutation kit for this skill: none is generated when it registers none, so it gets no upgrades, fuel or
+   * mutation ability blocks. For skills whose adaptations come from elsewhere or that have none.
+   */
+  @ApiStatus.Experimental
+  protected final void omitMutationKit() {
+    mutationKitOmitted = true;
+  }
+
+  /** Whether {@link #omitMutationKit()} was called. */
+  @ApiStatus.Experimental
+  public final boolean isMutationKitOmitted() {
+    return mutationKitOmitted;
   }
 
   @Override

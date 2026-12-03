@@ -27,6 +27,7 @@ import art.arcane.adapt.AdaptConfig;
 import art.arcane.adapt.AdaptCore;
 import art.arcane.adapt.AdaptLog;
 import art.arcane.adapt.api.fx.Particles;
+import art.arcane.adapt.api.policy.AdaptPolicies;
 import art.arcane.adapt.engine.fx.Fx;
 import art.arcane.adapt.engine.runtime.AdaptationGate;
 import art.arcane.adapt.engine.tick.TickedObject;
@@ -97,6 +98,11 @@ final class SkillRuntimeGuards {
     if (player == null || skill == null) {
       return false;
     }
+    return AdaptPolicies.canUse(player, skill.getId()) && hasNodePermission(player, skill);
+  }
+
+  /** The use permission node alone, without skill access policies. */
+  static boolean hasNodePermission(PlayerRef player, Skill<?> skill) {
     if (AdaptDebugMode.isActive(player)) {
       return true;
     }

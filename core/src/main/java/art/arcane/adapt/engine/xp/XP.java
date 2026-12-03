@@ -22,6 +22,7 @@ import art.arcane.adapt.AdaptConfig;
 import art.arcane.adapt.AdaptCore;
 import art.arcane.adapt.api.content.Skill;
 import art.arcane.adapt.api.mutation.SkillPair;
+import art.arcane.adapt.api.policy.AdaptPolicies;
 import art.arcane.adapt.api.xp.XpAward;
 import art.arcane.adapt.engine.protection.RegionPolicyService;
 import art.arcane.adapt.engine.runtime.AdaptationGate;
@@ -80,6 +81,9 @@ public class XP {
 
   public static void award(AdaptPlayer player, Skill<?> skill, XpAward award) {
     if (!runtimeReady(player) || skill == null || award == null || player.getPlayer() == null) {
+      return;
+    }
+    if (AdaptPolicies.suspended(player.getPlayer())) {
       return;
     }
     PlayerRef online = player.getPlayer();

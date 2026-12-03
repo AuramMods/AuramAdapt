@@ -27,6 +27,7 @@ import art.arcane.adapt.api.content.SimpleComponent;
 import art.arcane.adapt.api.item.ItemKinds;
 import art.arcane.adapt.api.mutation.FuelBlock;
 import art.arcane.adapt.api.mutation.Signature;
+import art.arcane.adapt.api.policy.AdaptPolicies;
 import art.arcane.adapt.engine.component.ComponentHost;
 import art.arcane.adapt.engine.mutation.engine.MutationEngine;
 import art.arcane.adapt.engine.mutation.upgrade.SkillUpgrades;
@@ -222,6 +223,9 @@ final class AdaptationRuntimeGuards {
     if (adaptation == null || player == null || !player.isRuntimeReady() || player.getPlayer() == null) {
       return false;
     }
+    if (AdaptPolicies.suspended(player.getPlayer())) {
+      return false;
+    }
     if (!PlayerPreferences.isEnabled(adaptation, player.getData(), getLevel(adaptation, player))) {
       return false;
     }
@@ -240,6 +244,9 @@ final class AdaptationRuntimeGuards {
 
   static boolean hasUsePermission(Adaptation<?> adaptation, PlayerRef p, Adaptation<?> targetAdaptation) {
     if (p == null) {
+      return false;
+    }
+    if (adaptation != null && !AdaptPolicies.canUse(p, adaptation.getSkillId())) {
       return false;
     }
     if (AdaptDebugMode.isActive(p)) {
@@ -658,7 +665,7 @@ final class AdaptationRuntimeGuards {
   }
 
   static boolean canEvaluateActiveLevel(PlayerRef p, boolean allowDead) {
-    return p != null && (allowDead || !p.isDead());
+    return p != null && (allowDead || !p.isDead()) && !AdaptPolicies.suspended(p);
   }
 
   static int getLevel(Adaptation<?> adaptation, PlayerRef p) {

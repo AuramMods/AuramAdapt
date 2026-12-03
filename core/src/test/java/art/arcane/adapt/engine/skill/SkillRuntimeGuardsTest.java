@@ -1,7 +1,11 @@
 package art.arcane.adapt.engine.skill;
 
+import art.arcane.adapt.api.content.Skill;
+import art.arcane.adapt.api.policy.AdaptPolicies;
+import art.arcane.adapt.api.policy.SkillAccess;
 import art.arcane.adapt.engine.world.AdaptPlayer;
 import art.arcane.adapt.platform.entity.PlayerRef;
+import art.arcane.adapt.platform.value.Id;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -41,5 +45,25 @@ class SkillRuntimeGuardsTest {
     assertThat(SkillRuntimeGuards.isValidXp(Double.NaN)).isFalse();
     assertThat(SkillRuntimeGuards.isValidXp(Double.POSITIVE_INFINITY)).isFalse();
     assertThat(SkillRuntimeGuards.isValidXp(Double.NEGATIVE_INFINITY)).isFalse();
+  }
+
+  @Test
+  void aSkillAccessPolicyDeniesUseEvenToOperators() {
+    PlayerRef player = mock(PlayerRef.class);
+    when(player.isOp()).thenReturn(true);
+    Skill<?> skill = mock(Skill.class);
+    Id id = Id.of("auram", "draconic");
+    when(skill.getId()).thenReturn(id);
+    AdaptPolicies.Registration denying = AdaptPolicies.skillAccess(new SkillAccess() {
+      @Override
+      public boolean canUse(PlayerRef who, Id candidate) {
+        return !candidate.equals(id);
+      }
+    });
+    try {
+      assertThat(SkillRuntimeGuards.hasUsePermission(player, skill)).isFalse();
+    } finally {
+      denying.remove();
+    }
   }
 }

@@ -50,6 +50,7 @@ import art.arcane.adapt.util.common.inventorygui.GuiFrame;
 import art.arcane.adapt.util.common.inventorygui.GuiTheme;
 import art.arcane.adapt.util.common.inventorygui.GuiWindow;
 import art.arcane.adapt.api.AdaptApi;
+import art.arcane.adapt.api.policy.AdaptPolicies;
 import art.arcane.volmlib.util.localization.LanguageAudience;
 
 import java.util.ArrayList;
@@ -247,14 +248,15 @@ public class SkillsGui {
       if (!skill.isEnabled()) {
         continue;
       }
-      PlayerSkillLine line = resolveSkillLine(adaptPlayer.getData(), SkillHost.lineKey(skill), debugMode, showAll);
+      boolean listed = AdaptPolicies.alwaysListed(skill.getId());
+      PlayerSkillLine line = resolveSkillLine(adaptPlayer.getData(), SkillHost.lineKey(skill), debugMode, showAll || listed);
       if (line == null) {
         continue;
       }
 
       int adaptationLevel = sumAdaptationLevels(line);
       boolean permitted = skill.hasUsePermission(player);
-      if (!isSkillEntryVisible(permitted, debugMode, showAll, line, adaptationLevel)) {
+      if (listed ? !permitted : !isSkillEntryVisible(permitted, debugMode, showAll, line, adaptationLevel)) {
         continue;
       }
 

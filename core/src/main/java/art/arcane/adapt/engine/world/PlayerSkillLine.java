@@ -24,6 +24,7 @@ import art.arcane.adapt.api.content.Adaptation;
 import art.arcane.adapt.api.content.Skill;
 import art.arcane.adapt.api.fx.FxPresets;
 import art.arcane.adapt.api.fx.Sounds;
+import art.arcane.adapt.api.policy.AdaptPolicies;
 import art.arcane.adapt.api.xp.XpAward;
 import art.arcane.adapt.client.protocol.ToastKind;
 import art.arcane.adapt.client.server.ClientUiService;
@@ -274,6 +275,9 @@ public class PlayerSkillLine {
 
   public XpReceipt award(Notifier p, XpAward award, double contextual, XpEarnings earnings) {
     long now = System.currentTimeMillis();
+    if (AdaptPolicies.suspended(ownerPlayer())) {
+      return new XpReceipt(line, award.source(), award.kind(), award.amount(), 0D, 0D, 0D, 0D, now);
+    }
     double accepted = Double.isFinite(contextual) ? Math.max(0D, contextual) : 0D;
     double boosted = accepted;
     double eligible = accepted;
@@ -292,6 +296,9 @@ public class PlayerSkillLine {
     }
     if (Double.isFinite(credited) && credited > 0D) {
       credited = ProgressEvents.xp(ownerPlayer(), line, credited, award.source(), ProgressEvents.kind(award.kind()));
+      if (credited > 0D && !AdaptPolicies.credits(ownerPlayer(), ProgressEvents.lineSkill(line))) {
+        credited = 0D;
+      }
     }
     XpReceipt receipt = new XpReceipt(line, award.source(), award.kind(), award.amount(), accepted,
         boosted, eligible, credited, now);

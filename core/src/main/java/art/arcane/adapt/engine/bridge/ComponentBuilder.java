@@ -72,7 +72,7 @@ public final class ComponentBuilder {
       }
       place(host, adaptation);
     }
-    if (!(built instanceof MutatedSkill)) {
+    if (!(built instanceof MutatedSkill) && !built.isMutationKitOmitted()) {
       buildKit(host, built);
     }
     UpgradeCaches.forget();

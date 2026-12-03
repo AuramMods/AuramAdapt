@@ -17,6 +17,7 @@ import art.arcane.adapt.api.fx.Particles;
 import art.arcane.adapt.api.internal.ComponentHooks;
 import art.arcane.adapt.api.internal.SkillRuntime;
 import art.arcane.adapt.api.mutation.FuelBlock;
+import art.arcane.adapt.api.policy.AdaptPolicies;
 import art.arcane.adapt.api.text.TextKeys;
 import art.arcane.adapt.client.view.ViewIcons;
 import art.arcane.adapt.engine.adaptation.AdaptationHost;
@@ -374,6 +375,12 @@ public final class SkillHost extends ComponentHost implements SkillRuntime {
       return mutated.leadAllows(player);
     }
     return SkillRuntimeGuards.hasUsePermission(player, skill);
+  }
+
+  /** Whether skill access policies let the skill's gameplay XP reach the player, with the use node still required. */
+  public boolean canEarn(PlayerRef player) {
+    return player != null && !(skill instanceof MutatedSkill)
+        && AdaptPolicies.canEarn(player, skill.getId()) && SkillRuntimeGuards.hasNodePermission(player, skill);
   }
 
   @Override

@@ -21,6 +21,8 @@ package art.arcane.adapt.engine.runtime;
 import art.arcane.adapt.AdaptConfig;
 import art.arcane.adapt.AdaptCore;
 import art.arcane.adapt.api.content.Skill;
+import art.arcane.adapt.engine.component.ComponentHost;
+import art.arcane.adapt.engine.skill.SkillHost;
 import art.arcane.adapt.platform.entity.GameMode;
 import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.adapt.platform.world.WorldRef;
@@ -39,10 +41,15 @@ public final class AdaptationGate {
     }
 
     return !skill.isEnabled()
-        || !skill.hasUsePermission(player)
+        || !(skill.hasUsePermission(player) || earns(player, skill))
         || isWorldBlacklisted(player)
         || isInCreativeOrSpectator(player)
         || !hasAdaptPlayer;
+  }
+
+  /** A skill the player cannot use yet whose skill access policies still let its gameplay XP reach them. */
+  private static boolean earns(PlayerRef player, Skill<?> skill) {
+    return ComponentHost.find(skill) instanceof SkillHost host && host.canEarn(player);
   }
 
   public static boolean shouldSkipWorld(WorldRef world, Skill<?> skill) {

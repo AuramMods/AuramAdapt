@@ -26,6 +26,7 @@ import art.arcane.adapt.AdaptPorts;
 import art.arcane.adapt.api.content.Adaptation;
 import art.arcane.adapt.api.content.Skill;
 import art.arcane.adapt.api.mutation.Mutations;
+import art.arcane.adapt.api.policy.AdaptPolicies;
 import art.arcane.adapt.client.server.ClientUiService;
 import art.arcane.adapt.engine.adaptation.AdaptationHost;
 import art.arcane.adapt.engine.notification.AdvancementNotification;
@@ -962,6 +963,9 @@ public class AdaptPlayer extends TickedObject {
 
   @Override
   public void onTick() {
+    if (AdaptPolicies.suspended(player)) {
+      return;
+    }
     try (LanguageAudience.Scope audience = LanguageAudience.open(player == null ? null : player.uuid())) {
       if (!isRuntimeReady()) {
         return;
