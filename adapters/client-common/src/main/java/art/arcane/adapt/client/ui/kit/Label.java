@@ -1,5 +1,6 @@
 package art.arcane.adapt.client.ui.kit;
 
+import art.arcane.adapt.api.client.AdaptClientApi;
 import art.arcane.adapt.client.ui.UiDraw;
 
 import java.util.Map;
@@ -15,6 +16,7 @@ public class Label extends UiNode {
     private int color;
     private Align align = Align.LEFT;
     private boolean wrap;
+    private boolean bodyText;
     private boolean shadow;
     private String balancedText;
     private int balancedFor;
@@ -71,6 +73,12 @@ public class Label extends UiNode {
         return this;
     }
 
+    public Label bodyText() {
+        bodyText = true;
+        services().requestLayout();
+        return this;
+    }
+
     public Label setShadow(boolean dropShadow) {
         shadow = dropShadow;
         return this;
@@ -83,7 +91,8 @@ public class Label extends UiNode {
 
     @Override
     public int preferredHeight(int width, UiDraw metrics) {
-        return wrap ? metrics.wrappedHeight(text, Math.max(1, width)) : metrics.lineHeight();
+        return wrap ? BodyText.height(metrics, text, Math.max(1, width), bodyText ? AdaptClientApi.bookBodyTextScale() : 1.0)
+                : metrics.lineHeight();
     }
 
     @Override
@@ -92,7 +101,9 @@ public class Label extends UiNode {
         UiRect box = bounds();
         int argb = color == 0 ? (enabled() ? frame.theme().text() : frame.theme().textDisabled()) : color;
         if (wrap) {
-            draw.wrappedText(text, box.x(), box.y(), wrapWidth(draw, Math.max(1, box.width())), argb, shadow);
+            double scale = bodyText ? AdaptClientApi.bookBodyTextScale() : 1.0;
+            int width = Math.max(1, box.width());
+            BodyText.draw(draw, text, box.x(), box.y(), scale == 1.0 ? wrapWidth(draw, width) : width, argb, shadow, scale);
             return;
         }
         String line = LegacyText.truncate(draw, text, box.width());

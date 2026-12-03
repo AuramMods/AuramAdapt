@@ -33,7 +33,7 @@ final class XpGuidePopover {
         String title = heading.isEmpty() || guide == null ? skillName : skillName + " · " + heading;
         UiGroup content = new UiGroup("guide", UiLayoutPolicy.column(SECTION_GAP));
         if (!description.isBlank()) {
-            content.add(new Label("guide.description", description).setWrap(true));
+            content.add(new Label("guide.description", description).setWrap(true).bodyText());
         }
         if (guide == null) {
             return new Popover(ID, title, anchor, WIDTH, content);
@@ -48,7 +48,7 @@ final class XpGuidePopover {
             }
             int line = 0;
             for (String text : section.lines()) {
-                lines.add(new Label("guide.line:" + index + ":" + line++, text).setWrap(true));
+                lines.add(new Label("guide.line:" + index + ":" + line++, text).setWrap(true).bodyText());
             }
             index++;
         }

@@ -1,5 +1,7 @@
 package art.arcane.adapt.client.screen;
 
+import art.arcane.adapt.api.client.AdaptClientApi;
+import art.arcane.adapt.client.ui.kit.BodyText;
 import art.arcane.adapt.client.protocol.FeedbackKind;
 import art.arcane.adapt.client.protocol.Route;
 import art.arcane.adapt.client.ui.UiDraw;
@@ -133,7 +135,7 @@ public final class AdaptationScreen extends AdaptScreen {
         });
         summary = new Summary();
         track = summary.add(new LevelTrack("levels", this::pick));
-        description = new TextBox("description", "");
+        description = new TextBox("description", "").bodyText();
         notice = new Label("notice", "").setWrap(true);
         usage = new Label("usage", "").setWrap(true).setColor(Palette.muted());
         levelHeading = new SectionHeading("heading:level", "");
@@ -1029,7 +1031,8 @@ public final class AdaptationScreen extends AdaptScreen {
         }
 
         private static int lineHeight(String line, int width, UiDraw metrics) {
-            return metrics.wrappedHeight(body(line), Math.max(1, width - (mark(line).isEmpty() ? 0 : INDENT)));
+            return BodyText.height(metrics, body(line), Math.max(1, width - (mark(line).isEmpty() ? 0 : INDENT)),
+                    AdaptClientApi.bookBodyTextScale());
         }
 
         @Override
@@ -1059,7 +1062,8 @@ public final class AdaptationScreen extends AdaptScreen {
                 if (!mark.isEmpty()) {
                     draw.text(mark, x, top, color, false);
                 }
-                top += draw.wrappedText(body(line), x + indent, top, Math.max(1, width - indent), color, false);
+                top += BodyText.draw(draw, body(line), x + indent, top, Math.max(1, width - indent), color, false,
+                        AdaptClientApi.bookBodyTextScale());
             }
         }
     }

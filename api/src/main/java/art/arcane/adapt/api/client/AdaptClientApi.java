@@ -22,6 +22,7 @@ public final class AdaptClientApi {
   private static final ClientRendering RENDERING = new ClientRendering();
   private static volatile InsightFocusTiming focusTiming = InsightFocusTiming.DEFAULT;
   private static volatile UiAppearance appearance = UiAppearance.DEFAULT;
+  private static volatile double bookBodyTextScale = 1.0;
 
   private AdaptClientApi() {
   }
@@ -62,6 +63,18 @@ public final class AdaptClientApi {
   /** Overrides the client appearance. The last registration wins. */
   public static void appearance(UiAppearance appearance) {
     AdaptClientApi.appearance = Objects.requireNonNull(appearance, "appearance");
+  }
+
+  public static double bookBodyTextScale() {
+    return bookBodyTextScale;
+  }
+
+  /** Sets the wrapping and draw scale of book descriptions, level details and XP guide paragraphs. */
+  public static void bookBodyTextScale(double scale) {
+    if (!Double.isFinite(scale) || scale < 0.5 || scale > 1.0) {
+      throw new IllegalArgumentException("Book body text scale must be between 0.5 and 1.0");
+    }
+    bookBodyTextScale = scale;
   }
 
   public static InsightFocusTiming insightFocusTiming() {

@@ -138,7 +138,7 @@ public final class SkillScreen extends AdaptScreen {
                 () -> router.actions().setPreference(PreferenceOwner.SKILL, skillId, PreferencePanel.PRIMARY,
                         on ? PreferencePanel.ON : PreferencePanel.OFF))).setBoxFirst(true);
         setTitleMark(switchAll);
-        detailText = new TextBox("detail.description", "");
+        detailText = new TextBox("detail.description", "").bodyText();
         tools = new ToolShelf(keptHeading, keptGroup, (String id) -> router.open(new Route.Adaptation(id)));
         preferences = new PreferencePanel("preferences", new PreferencePanel.Actions() {
             @Override

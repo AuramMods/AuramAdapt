@@ -1,5 +1,6 @@
 package art.arcane.adapt.client.ui.kit;
 
+import art.arcane.adapt.api.client.AdaptClientApi;
 import art.arcane.adapt.client.ui.UiDraw;
 import art.arcane.adapt.client.ui.UiScrollEvent;
 
@@ -20,6 +21,7 @@ public class TextBox extends UiNode {
     private static final float FADE_DEPTH = 200.0F;
 
     private String text;
+    private boolean bodyText;
     private int color;
     private float offset;
     private boolean resting = true;
@@ -30,6 +32,12 @@ public class TextBox extends UiNode {
     public TextBox(String id, String text) {
         super(id);
         this.text = Objects.requireNonNull(text, "text");
+    }
+
+    public TextBox bodyText() {
+        bodyText = true;
+        services().requestLayout();
+        return this;
     }
 
     @Override
@@ -99,13 +107,14 @@ public class TextBox extends UiNode {
 
     /** The height of all of the text wrapped to {@code width}. */
     protected int textHeight(int width, UiDraw metrics) {
-        return metrics.wrappedHeight(text, width);
+        return BodyText.height(metrics, text, width, bodyText ? AdaptClientApi.bookBodyTextScale() : 1.0);
     }
 
     /** Draws all of the text from (x, y), wrapped to {@code width}. */
     protected void paintText(UiFrame frame, int x, int y, int width) {
         UiTheme theme = frame.theme();
-        frame.draw().wrappedText(text, x, y, width, color == 0 ? theme.textMuted() : color, false);
+        BodyText.draw(frame.draw(), text, x, y, width, color == 0 ? theme.textMuted() : color, false,
+                bodyText ? AdaptClientApi.bookBodyTextScale() : 1.0);
     }
 
     @Override
