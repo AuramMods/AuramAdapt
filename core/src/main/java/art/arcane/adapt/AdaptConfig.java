@@ -74,7 +74,7 @@ public class AdaptConfig {
   private String language = "en_US";
   @ConfigDoc(value = "Enables anonymous bStats usage reporting for Adapt.", impact = "Set to false to disable Adapt's bStats submissions entirely. Requires a restart to take effect.")
   private boolean metrics = true;
-  @ConfigDoc(value = "Reloads adapt.toml, models.toml, skill and adaptation configs and language files when they change on disk.", impact = "False starts no file watcher; edits then apply on /adapt reload or a restart. A change to this key applies like any other edit.")
+  @ConfigDoc(value = "Reloads adapt.toml, models.toml, skill and adaptation configs and language files when they change on disk.", impact = "False starts no file watcher; edits then apply on /adapt config reload or a restart. A change to this key applies like any other edit.")
   private boolean hotload = true;
   @ConfigDoc(value = "Applies language files Adapt downloads, updates and newly installed locales, to the running server right away.", impact = "False still writes them to the languages folder; they apply on /adapt reload or a restart.")
   private boolean applyLanguageUpdatesLive = true;
@@ -526,9 +526,9 @@ public class AdaptConfig {
   public static class Pack {
     @ConfigDoc(value = "Offers players without the Adapt client mod a resource pack that turns Adapt menus into book pages.", impact = "Unless required is on, players who decline or cannot load it keep the chest menus. Fabric, Forge and NeoForge servers for Minecraft 1.20.1 and 1.21.1 never offer it, since those clients cannot load it. Applies on restart.")
     private boolean enabled = true;
-    @ConfigDoc(value = "When the pack is offered: join, first-open or off.", impact = "join offers it on every join once the client mod handshake window has passed, first-open when the player first opens an Adapt menu on each join, off only through /adapt pack offer. A player the pack is required for is offered it at join under every value. Applies on restart.")
+    @ConfigDoc(value = "When the pack is offered: join, first-open or off.", impact = "join offers it on every join once the client mod handshake window has passed, first-open when the player first opens an Adapt menu on each join, off only through /adapt pack. A player the pack is required for is offered it at join under every value. Applies on restart.")
     private String offer = "join";
-    @ConfigDoc(value = "Offers the pack again on later joins to a player who declined it before.", impact = "Off remembers the declined pack and offers it unasked only once its hash changes or the player runs /adapt pack offer. Applies on config reload.")
+    @ConfigDoc(value = "Offers the pack again on later joins to a player who declined it before.", impact = "Off remembers the declined pack and offers it unasked only once its hash changes or the player runs /adapt pack. Applies on config reload.")
     private boolean reofferAfterDecline = true;
     @ConfigDoc(value = "Tells a player without the pack about it in chat once after joining: how to load it, or how to let their client accept server packs after a decline.", impact = "Players with the Adapt client mod, Bedrock players and players who loaded the pack hear nothing. Applies on config reload.")
     private boolean joinNudge = true;
@@ -566,6 +566,10 @@ public class AdaptConfig {
     private boolean export = true;
     @ConfigDoc(value = "Set when players get the Adapt pack inside another pack, such as one merged into Nexo, ItemsAdder or CraftEngine or set in server.properties.", impact = "Adapt then neither serves nor offers its own pack, but still bakes and exports it; a player gets book menus once their client reports any server pack loaded, until a pack is declined, fails or is discarded. A client that loaded an unrelated pack counts too. Bedrock players keep chest menus. Applies on restart.")
     private boolean merged = false;
+    @ConfigDoc(value = "Keeps Adapt's item art and another plugin's on the same vanilla item by sending a second, small pack on top of both.", impact = "Adapt reads the packs ItemsAdder, CraftEngine, Nexo and Oraxen build in their folders and the paths in neighborPacks, looks again every 30 seconds, and serves the small pack from the built-in listener, so serve must be on and externalUrl blank. Off, the pack loaded last wins on a shared item. Not used while merged is on. Applies on restart.")
+    private boolean itemBridge = true;
+    @ConfigDoc(value = "Other resource packs to keep item art next to: paths of pack zips or unzipped pack folders.", impact = "Read like the packs found in plugin folders. Applies on restart.")
+    private List<String> neighborPacks = List.of();
     @ConfigDoc(value = "Threads that bake the pack at start and after asset changes; 0 uses half the cores, at most four.", impact = "More threads bake faster and need more memory. Clamped to 0-16. Applies on restart.")
     private int bakeThreads = 0;
 
