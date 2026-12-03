@@ -1,11 +1,22 @@
 package art.arcane.adapt.client.insight;
 
+import art.arcane.adapt.api.client.InsightFocusTiming;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class InsightFocusTest {
+    @Test
+    void acceptsDifferentDurationsInEachDirection() {
+        InsightFocus focus = new InsightFocus();
+        InsightFocusTiming timing = new InsightFocusTiming(65, 155);
+        assertEquals(0D, focus.advance(7, true, 0, timing));
+        assertEquals(1D, focus.advance(7, true, 65, timing));
+        assertTrue(focus.advance(7, false, 130, timing) > 0D);
+        assertEquals(0D, focus.advance(7, false, 220, timing));
+    }
+
     @Test
     void expandsWhileFocusedAndCollapsesAfter() {
         InsightFocus focus = new InsightFocus();

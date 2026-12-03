@@ -3,6 +3,9 @@ package art.arcane.adapt.client.screen;
 import art.arcane.adapt.client.protocol.Route;
 import art.arcane.adapt.client.ui.kit.UiNode;
 import art.arcane.adapt.client.ui.kit.UiRect;
+import art.arcane.adapt.client.view.IconRef;
+import art.arcane.adapt.client.view.PreferenceChoiceView;
+import art.arcane.adapt.client.view.PreferenceView;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -21,6 +24,16 @@ class PreferenceGridTest {
     private static final int[][] SIZES = {{480, 270, 4}, {640, 352, 4}, {960, 540, 2}, {427, 240, 2}};
     private static final List<String> ADAPTATIONS = List.of(MaxCatalog.SWITCHES_ADAPTATION, MaxCatalog.CHOICES_ADAPTATION,
             MaxCatalog.GROUPED_ADAPTATION);
+
+    @Test
+    void aToggleWithNoReachableChoiceIsHiddenUntilItsFirstUnlock() {
+        var icon = IconRef.item("minecraft:lever");
+        var choices = List.of(new PreferenceChoiceView("ON", "On", icon, 5), new PreferenceChoiceView("OFF", "Off", icon, 3));
+        var preference = new PreferenceView("overlay", "Overlay", "OFF", choices, true);
+        assertFalse(PreferencePanel.visibleAtLevel(preference, 2));
+        assertTrue(PreferencePanel.visibleAtLevel(preference, 3));
+        assertTrue(PreferencePanel.visibleAtLevel(preference, 5));
+    }
 
     /** The checklist cells showing on the open leaf. */
     private static List<UiNode> cells(UiNode node, List<UiNode> found) {

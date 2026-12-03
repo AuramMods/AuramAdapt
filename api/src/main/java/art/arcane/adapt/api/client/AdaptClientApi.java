@@ -8,6 +8,8 @@ import art.arcane.adapt.api.internal.HudHooks;
 import art.arcane.adapt.platform.entity.PlayerRef;
 import org.jetbrains.annotations.ApiStatus;
 
+import java.util.Objects;
+
 /**
  * The client side of the API, for mods that draw their own skill art in code. Optional: an addon without client
  * code gets a themed page, hover frame and toast from the theme kit JSON in its asset bundle, or a generated theme
@@ -17,6 +19,8 @@ import org.jetbrains.annotations.ApiStatus;
  */
 @ApiStatus.Experimental
 public final class AdaptClientApi {
+  private static volatile InsightFocusTiming focusTiming = InsightFocusTiming.DEFAULT;
+
   private AdaptClientApi() {
   }
 
@@ -43,5 +47,14 @@ public final class AdaptClientApi {
 
   public static HudNotifications hud() {
     return HudHooks.INSTANCE;
+  }
+
+  public static InsightFocusTiming insightFocusTiming() {
+    return focusTiming;
+  }
+
+  /** Overrides the client readout's timing. The last registration wins. */
+  public static void insightFocusTiming(InsightFocusTiming timing) {
+    focusTiming = Objects.requireNonNull(timing, "timing");
   }
 }

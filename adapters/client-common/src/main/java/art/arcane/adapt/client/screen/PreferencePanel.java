@@ -113,11 +113,12 @@ final class PreferencePanel {
             if (grouped.contains(preference.id())) {
                 continue;
             }
+            if (!visibleAtLevel(preference, level)) continue;
             String value = CatalogIndex.preference(player, owner, ownerId, preference);
             UiNode cell;
             if (locked || !editable(preference)) {
                 cell = readOnly(preference, value, lockedText);
-            } else if (isToggle(preference)) {
+            } else if (isToggle(preference) && preference.choices().stream().allMatch(choice -> choice.minimumLevel() <= level)) {
                 cell = toggle(preference, value);
             } else {
                 rows.add(choices(ownerId, preference, value, level));
@@ -139,7 +140,7 @@ final class PreferencePanel {
         boolean rest = !cells.isEmpty() || !rows.isEmpty();
         boolean anyEditable = false;
         for (PreferenceView preference : preferences) {
-            anyEditable |= editable(preference);
+            anyEditable |= editable(preference) && visibleAtLevel(preference, level);
         }
         reset = null;
         if (!locked && anyEditable) {
@@ -151,6 +152,10 @@ final class PreferencePanel {
             mainLine.add(primaryCell);
         }
         rule = primaryCell != null && rest ? new Rule(id + ".rule") : null;
+    }
+
+    static boolean visibleAtLevel(PreferenceView preference, int level) {
+        return !isToggle(preference) || preference.choices().stream().anyMatch(choice -> choice.minimumLevel() <= level);
     }
 
     /** The button that puts every preference back to the server default, or null when there is nothing to reset. */

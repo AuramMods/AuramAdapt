@@ -12,6 +12,7 @@ import art.arcane.adapt.client.ui.UiCamera;
 import art.arcane.adapt.client.ui.UiEntityPose;
 import art.arcane.adapt.client.ui.UiWorld;
 import art.arcane.adapt.client.ui.kit.FakeHost;
+import art.arcane.adapt.api.client.InsightFocusTiming;
 import art.arcane.adapt.api.insight.InsightBond;
 import art.arcane.adapt.api.insight.InsightKind;
 import art.arcane.adapt.client.qa.UiProbe;
@@ -69,7 +70,7 @@ class InsightHudTest {
         hud.state().target(zombie());
 
         List<String> first = render();
-        clock.addAndGet(InsightFocus.DURATION_MILLIS);
+        clock.addAndGet(InsightFocusTiming.DEFAULT.expandMillis());
         List<String> open = render();
 
         assertFalse(first.stream().anyMatch((String call) -> call.contains(" Zombie")), "starts as a bar");
