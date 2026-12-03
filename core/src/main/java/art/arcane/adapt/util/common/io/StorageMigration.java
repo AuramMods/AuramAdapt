@@ -27,9 +27,10 @@ import java.util.UUID;
 
 /**
  * Moves every player profile into the store sql.mode selects before any player loads. The store last used is kept in
- * {@code <storage>/store}; a different selection is converted, read back and compared, then the old file store is
- * moved to {@code archive/<store>-<time>/}. A MySQL source is never touched. Any failure leaves the source and the
- * marker as they were.
+ * {@code <storage>/store}; a different selection is converted, read back and compared before it is committed, then the
+ * old file store is moved to {@code archive/<store>-<time>/}. A MySQL source is never touched. A MySQL target only
+ * gains the players it does not have yet; every existing network row is kept as it is. Any failure leaves the source and the marker as they were, and defaults loaded
+ * in place of an unreadable adapt.toml never convert anything.
  */
 public final class StorageMigration {
   static final String MARKER = "store";
@@ -45,6 +46,10 @@ public final class StorageMigration {
 
   /** Converts into the configured store when needed; throws when the server must not start. */
   public static void run(AdaptConfig config, Path storage) {
+    run(config, storage, new Network(MySqlDialect.INSTANCE, () -> MySqlDialect.INSTANCE.open(config)));
+  }
+
+  static void run(AdaptConfig config, Path storage, Network network) {
     Objects.requireNonNull(config, "config");
     Objects.requireNonNull(storage, "storage");
     Mode selected = config.getSql().getMode();
@@ -52,11 +57,10 @@ public final class StorageMigration {
     try {
       Mode current = readMarker(marker);
       if (current == null) {
-        Mode legacy = AdaptConfig.SqlSettings.legacyMode();
-        current = legacy == null ? Mode.JSON : legacy;
+        current = Mode.JSON;
       }
       if (current != selected) {
-        convert(config, storage, current, selected);
+        convert(config, storage, network, current, selected);
       }
       writeMarker(marker, selected);
     } catch (IOException | SQLException | RuntimeException failure) {
@@ -65,29 +69,30 @@ public final class StorageMigration {
     }
   }
 
-  private static void convert(AdaptConfig config, Path storage, Mode from, Mode to) throws IOException, SQLException {
-    Store source = store(config, storage, from);
+  private static void convert(AdaptConfig config, Path storage, Network network, Mode from, Mode to)
+      throws IOException, SQLException {
+    Store source = store(config, storage, network, from);
     if (!source.present()) {
       return;
     }
+    if (config.isFallback()) {
+      throw new IOException("adapt.toml could not be read, so these are default settings and the " + source.name()
+          + " store was not converted; fix adapt.toml and restart");
+    }
     refusePending(storage.resolve(PLAYERS));
-    Store target = store(config, storage, to);
+    Store target = store(config, storage, network, to);
     String stamp = LocalDateTime.now().format(STAMP);
     Path archive = storage.resolve(ARCHIVE);
     Map<UUID, String> profiles = source.read();
+    Path replaced = archive.resolve(target.name() + "-" + stamp + "-replaced");
     boolean created = false;
+    Outcome outcome;
     try {
       if (target.present() && target.archivable()) {
-        target.archive(archive.resolve(target.name() + "-" + stamp + "-replaced"));
+        target.archive(replaced);
       }
       created = target.archivable();
-      target.write(profiles);
-      Map<UUID, String> written = target.read();
-      for (Map.Entry<UUID, String> profile : profiles.entrySet()) {
-        if (!profile.getValue().equals(written.get(profile.getKey()))) {
-          throw new IOException("Profile " + profile.getKey() + " did not read back from " + target.name());
-        }
-      }
+      outcome = target.write(profiles);
     } catch (IOException | SQLException | RuntimeException failure) {
       if (created) {
         try {
@@ -98,13 +103,18 @@ public final class StorageMigration {
       }
       throw failure;
     }
+    int converted = profiles.size() - outcome.kept().size();
+    if (!outcome.kept().isEmpty()) {
+      AdaptEnvironment.warn("Kept the existing " + target.name() + " profile of " + outcome.kept().size() + " players; "
+          + "their " + source.name() + " copy was not converted: " + outcome.kept());
+    }
     if (source.archivable()) {
       source.archive(archive.resolve(source.name() + "-" + stamp));
-      AdaptEnvironment.info("Converted " + profiles.size() + " player profiles from " + source.name() + " to "
+      AdaptEnvironment.info("Converted " + converted + " player profiles from " + source.name() + " to "
           + target.name() + "; archived the " + source.name() + " store in " + ARCHIVE + "/"
           + source.name() + "-" + stamp);
     } else {
-      AdaptEnvironment.info("Converted " + profiles.size() + " player profiles from " + source.name() + " to "
+      AdaptEnvironment.info("Converted " + converted + " player profiles from " + source.name() + " to "
           + target.name() + "; the " + source.name() + " tables were left in place");
     }
   }
@@ -171,6 +181,14 @@ public final class StorageMigration {
     }
   }
 
+  /** Records {@code mode} as the store in use unless {@code storage} already names one. */
+  public static void recordStore(Path storage, Mode mode) throws IOException {
+    Path marker = storage.resolve(MARKER);
+    if (readMarker(marker) == null) {
+      writeMarker(marker, mode);
+    }
+  }
+
   private static void writeMarker(Path marker, Mode mode) throws IOException {
     if (mode == readMarker(marker)) {
       return;
@@ -181,13 +199,24 @@ public final class StorageMigration {
     Files.move(temporary, marker, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
   }
 
-  private static Store store(AdaptConfig config, Path storage, Mode mode) {
+  private static Store store(AdaptConfig config, Path storage, Network network, Mode mode) {
     return switch (mode) {
       case JSON -> new JsonStore(storage.resolve(PLAYERS));
-      case SQLITE -> new SqlStore(config, mode,
-          SqliteDialect.databaseFile(storage, config.getSql().getFile()));
-      case MYSQL -> new SqlStore(config, mode, null);
+      case SQLITE -> {
+        Path file = SqliteDialect.databaseFile(storage, config.getSql().getFile());
+        AdaptConfig.SqlSettings.JournalMode journal = config.getSql().getJournalMode();
+        yield new SqlStore(mode, SqliteDialect.INSTANCE, () -> SqliteDialect.open(file, journal), file);
+      }
+      case MYSQL -> new SqlStore(mode, network.dialect(), network.opener(), null);
     };
+  }
+
+  /** The shared database a MYSQL selection reads and writes. */
+  record Network(SqlDialect dialect, Opener opener) {
+  }
+
+  interface Opener {
+    Connection open() throws SQLException;
   }
 
   private interface Store {
@@ -200,12 +229,19 @@ public final class StorageMigration {
 
     Map<UUID, String> read() throws IOException, SQLException;
 
-    void write(Map<UUID, String> profiles) throws IOException, SQLException;
+    /**
+     * Writes {@code profiles} and reads every written one back before keeping it. A profile already present with a
+     * different value is never replaced; it is reported as kept.
+     */
+    Outcome write(Map<UUID, String> profiles) throws IOException, SQLException;
 
     void archive(Path into) throws IOException;
 
     /** Removes what a failed conversion wrote into a store this run created. */
     void discard() throws IOException;
+  }
+
+  private record Outcome(List<UUID> kept) {
   }
 
   private record JsonStore(Path folder) implements Store {
@@ -248,11 +284,18 @@ public final class StorageMigration {
     }
 
     @Override
-    public void write(Map<UUID, String> profiles) throws IOException {
+    public Outcome write(Map<UUID, String> profiles) throws IOException {
       Files.createDirectories(folder);
       for (Map.Entry<UUID, String> profile : profiles.entrySet()) {
         Files.writeString(folder.resolve(profile.getKey() + JSON_SUFFIX), profile.getValue(), StandardCharsets.UTF_8);
       }
+      for (Map.Entry<UUID, String> profile : profiles.entrySet()) {
+        Path file = folder.resolve(profile.getKey() + JSON_SUFFIX);
+        if (!profile.getValue().equals(Files.readString(file, StandardCharsets.UTF_8))) {
+          throw new IOException("Profile " + profile.getKey() + " did not read back from " + name());
+        }
+      }
+      return new Outcome(List.of());
     }
 
     @Override
@@ -275,8 +318,10 @@ public final class StorageMigration {
     }
   }
 
-  private record SqlStore(AdaptConfig config, Mode mode, Path file) implements Store {
+  private record SqlStore(Mode mode, SqlDialect dialect, Opener opener, Path file) implements Store {
     private static final String READ = "SELECT UUID, DATA FROM " + SqlDialect.TABLE_NAME;
+    private static final String SELECT_ONE = "SELECT DATA FROM " + SqlDialect.TABLE_NAME + " WHERE UUID=?";
+    private static final String INSERT = "INSERT INTO " + SqlDialect.TABLE_NAME + " (UUID, DATA) VALUES(?, ?)";
 
     @Override
     public String name() {
@@ -306,36 +351,54 @@ public final class StorageMigration {
     }
 
     @Override
-    public void write(Map<UUID, String> profiles) throws SQLException {
-      SqlDialect dialect = SqlDialect.of(mode);
+    public Outcome write(Map<UUID, String> profiles) throws IOException, SQLException {
       try (Connection connection = open()) {
         connection.setAutoCommit(false);
-        try (PreparedStatement upsert = connection.prepareStatement(dialect.upsertData());
+        try (PreparedStatement select = connection.prepareStatement(SELECT_ONE + dialect.lockClause());
+             PreparedStatement insert = connection.prepareStatement(INSERT);
              PreparedStatement fence = connection.prepareStatement(dialect.ensureFence())) {
+          List<UUID> kept = new ArrayList<>();
+          List<UUID> written = new ArrayList<>();
           for (Map.Entry<UUID, String> profile : profiles.entrySet()) {
             String id = profile.getKey().toString();
-            upsert.setString(1, id);
-            upsert.setString(2, profile.getValue());
-            upsert.setString(3, profile.getValue());
-            upsert.addBatch();
+            String existing = data(select, id);
+            if (existing == null) {
+              insert.setString(1, id);
+              insert.setString(2, profile.getValue());
+              insert.addBatch();
+              written.add(profile.getKey());
+            } else if (!existing.equals(profile.getValue())) {
+              kept.add(profile.getKey());
+              continue;
+            }
             fence.setString(1, id);
             fence.addBatch();
           }
-          upsert.executeBatch();
+          insert.executeBatch();
           fence.executeBatch();
+          for (UUID id : written) {
+            if (!profiles.get(id).equals(data(select, id.toString()))) {
+              throw new IOException("Profile " + id + " did not read back from " + name());
+            }
+          }
           connection.commit();
-        } catch (SQLException failure) {
+          return new Outcome(List.copyOf(kept));
+        } catch (IOException | SQLException | RuntimeException failure) {
           connection.rollback();
           throw failure;
         }
       }
     }
 
+    private static String data(PreparedStatement select, String id) throws SQLException {
+      select.setString(1, id);
+      try (ResultSet row = select.executeQuery()) {
+        return row.next() ? row.getString("DATA") : null;
+      }
+    }
+
     private Connection open() throws SQLException {
-      SqlDialect dialect = SqlDialect.of(mode);
-      Connection connection = file == null
-          ? dialect.open(config)
-          : SqliteDialect.open(file, config.getSql().getJournalMode());
+      Connection connection = opener.open();
       try (Statement statement = connection.createStatement()) {
         statement.executeUpdate(dialect.createDataTable());
         statement.executeUpdate(dialect.createFenceTable());

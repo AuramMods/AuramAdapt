@@ -17,11 +17,16 @@ import art.arcane.adapt.api.world.BreakWavePort;
 import art.arcane.adapt.api.world.BreakWaveSpec;
 import art.arcane.adapt.api.world.FlyInPort;
 import art.arcane.adapt.api.world.FlyInSpec;
+import art.arcane.adapt.content.adaptation.architect.TemporaryBlockJournal;
 import art.arcane.adapt.content.adaptation.tragoul.TragoulCues;
 import art.arcane.adapt.content.mutation.pairs.PairAbility;
 import art.arcane.adapt.content.skill.TragOulDeclarations;
 import art.arcane.adapt.platform.entity.EntityRef;
 import art.arcane.adapt.platform.entity.PlayerRef;
+import art.arcane.adapt.platform.event.EventPriority;
+import art.arcane.adapt.platform.event.Handle;
+import art.arcane.adapt.platform.event.block.BlockBreakEvent;
+import art.arcane.adapt.platform.event.world.ChunkEvent;
 import art.arcane.adapt.platform.value.Id;
 import art.arcane.adapt.platform.value.Loc;
 import art.arcane.adapt.platform.world.BlockRef;
@@ -38,6 +43,15 @@ public final class CaveIn extends RitesSaveAbility<CaveIn.Config> {
   private static final Id STONE = Id.minecraft("stone");
   private static final Id DEEPSLATE = Id.minecraft("deepslate");
   private static final int[][] SIDES = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {1, -1}, {-1, 1}, {-1, -1}};
+  private static final Id AIR = Id.minecraft("air");
+  private final StandingCells standing = new StandingCells();
+  private final TemporaryBlockJournal journal = new TemporaryBlockJournal(this, "tragoul-cave-in",
+      (BlockRef block, int tag) -> {
+        standing.remove(block);
+        if (block.type().equals(STONE) || block.type().equals(DEEPSLATE)) {
+          block.setType(AIR, false);
+        }
+      });
 
   public CaveIn(MutationSlot slot) {
     super(slot, Config.class, Id.minecraft("cobbled_deepslate"));
@@ -58,6 +72,29 @@ public final class CaveIn extends RitesSaveAbility<CaveIn.Config> {
     Loc at = save.at();
     if (at.world().highestBlockY(at.blockX(), at.blockZ()) > at.blockY() + 1) {
       super.saved(player, save);
+    }
+  }
+
+  @Override
+  protected void onRuntimeActivated() {
+    journal.recoverLoadedChunks();
+  }
+
+  @Override
+  public void unregister() {
+    journal.stop();
+    super.unregister();
+  }
+
+  @Handle(priority = EventPriority.MONITOR)
+  public void on(ChunkEvent e) {
+    journal.on(e);
+  }
+
+  @Handle(priority = EventPriority.HIGHEST)
+  public void on(BlockBreakEvent e) {
+    if (standing.contains(e.block())) {
+      e.setDropItems(false);
     }
   }
 
@@ -107,7 +144,7 @@ public final class CaveIn extends RitesSaveAbility<CaveIn.Config> {
   }
 
   /** The shell breaks off in order, top first, where staged breaking exists; elsewhere it opens at once. */
-  private static void crumble(PlayerRef player, List<Sealed> shell, Id rock) {
+  private void crumble(PlayerRef player, List<Sealed> shell, Id rock) {
     BreakWavePort waves = BreakWavePort.current();
     if (!waves.available()) {
       open(shell, rock);
@@ -139,28 +176,32 @@ public final class CaveIn extends RitesSaveAbility<CaveIn.Config> {
     List<Sealed> shell = new ArrayList<>();
     for (int dy = 0; dy <= 1; dy++) {
       for (int[] side : SIDES) {
-        close(world.blockAt(x + side[0], y + dy, z + side[1]), rock, occupied, shell);
+        close(player, world.blockAt(x + side[0], y + dy, z + side[1]), rock, occupied, shell);
       }
     }
-    close(world.blockAt(x, y + 2, z), rock, occupied, shell);
-    close(world.blockAt(x, y - 1, z), rock, occupied, shell);
+    close(player, world.blockAt(x, y + 2, z), rock, occupied, shell);
+    close(player, world.blockAt(x, y - 1, z), rock, occupied, shell);
     return shell;
   }
 
-  private static void close(BlockRef block, Id rock, Set<Long> occupied, List<Sealed> shell) {
+  private void close(PlayerRef player, BlockRef block, Id rock, Set<Long> occupied, List<Sealed> shell) {
     boolean open = block.isAir() || (block.isReplaceable() && !block.isLiquid());
-    if (!open || occupied.contains(key(block.x(), block.y(), block.z()))) {
+    if (!open || occupied.contains(key(block.x(), block.y(), block.z())) || !canBlockPlace(player, block.location())
+        || !journal.journal(block)) {
       return;
     }
     shell.add(new Sealed(block, block.state()));
     block.setType(rock, false);
+    standing.add(block);
   }
 
-  private static void open(List<Sealed> shell, Id rock) {
+  private void open(List<Sealed> shell, Id rock) {
     for (Sealed sealed : shell) {
+      standing.remove(sealed.block());
       if (sealed.block().type().equals(rock)) {
         sealed.block().setState(sealed.before(), false);
       }
+      journal.unjournal(sealed.block());
     }
   }
 

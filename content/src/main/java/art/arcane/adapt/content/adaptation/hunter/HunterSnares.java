@@ -35,6 +35,7 @@ import art.arcane.adapt.platform.world.BlockRef;
 import art.arcane.adapt.platform.world.WorldRef;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -51,6 +52,9 @@ import java.util.function.IntUnaryOperator;
 public final class HunterSnares {
   public static final Id TRIPWIRE_HOOK = Id.minecraft("tripwire_hook");
   private static final DataKey<Byte> SNARE_ITEM_KEY = DataKey.adapt("hunter-snare-item", DataCodecs.BYTE);
+  /** Big hostiles the BOSS trait misses on Bukkit and mod loaders alike. */
+  private static final Set<Id> ROOT_IMMUNE = Set.of(Id.minecraft("warden"), Id.minecraft("elder_guardian"),
+      Id.minecraft("wither"), Id.minecraft("ender_dragon"));
   private final Adaptation<?> owner;
   /** Told the owner and the mob each time any hunter snare roots or catches something. */
   public static final List<BiConsumer<PlayerRef, LivingRef>> CATCH_LISTENERS = new CopyOnWriteArrayList<>();
@@ -76,6 +80,16 @@ public final class HunterSnares {
 
   public record Settings(double triggerRadius, int rootAmplifier, long rearmBufferMillis, long snareLifetimeTicks,
                          int maxSnaresPerPlayer, int maxActiveSnares, int maxTargetsPerScan) {
+  }
+
+  /** A hostile mob a snare may root. */
+  public static boolean rootable(EntityRef entity) {
+    return entity instanceof LivingRef && entity.has(EntityTrait.MONSTER) && !rootImmune(entity);
+  }
+
+  /** Bosses, wardens and elder guardians shrug off every snare. */
+  public static boolean rootImmune(EntityRef entity) {
+    return entity.has(EntityTrait.BOSS) || ROOT_IMMUNE.contains(entity.type());
   }
 
   public static double rootSpeedScalar(int amplifier) {
@@ -132,7 +146,7 @@ public final class HunterSnares {
 
     BlockRef clicked = e.clickedBlock();
     Loc snareLocation = clicked.location().add(0.5D, 1.0D, 0.5D);
-    if (!owner.canInteract(p, snareLocation)) {
+    if (!owner.canInteract(p, snareLocation) || !owner.canBlockPlace(p, snareLocation)) {
       return false;
     }
 
@@ -167,7 +181,20 @@ public final class HunterSnares {
   }
 
   public void forget(UUID playerId) {
-    snares.removeIf((Snare snare) -> snare.owner.equals(playerId));
+    for (Snare snare : snares) {
+      if (snare.owner.equals(playerId) && snares.remove(snare)) {
+        emitSnareBreak(snare);
+      }
+    }
+  }
+
+  /** Ends every snare and takes its block down, for when the ability stops running. */
+  public void clear() {
+    for (Snare snare : snares) {
+      if (snares.remove(snare)) {
+        emitSnareBreak(snare);
+      }
+    }
   }
 
   public void tick(Settings settings) {
@@ -222,6 +249,14 @@ public final class HunterSnares {
       return;
     }
 
+    if (snare.block && !HunterFidelity.SNARE.is(world.blockAt(snare.location))) {
+      if (snares.remove(snare)) {
+        emitSnareBreak(snare);
+        publishSnares(snare.owner, settings);
+      }
+      return;
+    }
+
     double radius = settings.triggerRadius();
     if (!snare.block) {
       HunterSnareLine.snareArmedFx(owner, snare.location, radius);
@@ -237,7 +272,7 @@ public final class HunterSnares {
         AdaptApi.scheduler().runEntity(creature, () -> catchCreature(snare, creature, settings));
         continue;
       }
-      if (!(entity instanceof LivingRef monster) || !entity.has(EntityTrait.MONSTER)) {
+      if (!rootable(entity) || !(entity instanceof LivingRef monster)) {
         continue;
       }
       if (scheduled >= budget || snare.charges.get() <= 0) {

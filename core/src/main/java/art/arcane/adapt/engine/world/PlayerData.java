@@ -41,6 +41,7 @@ import art.arcane.adapt.client.protocol.ToastKind;
 import art.arcane.adapt.client.server.hud.ClientToasts;
 import art.arcane.adapt.client.server.hud.ToastNotification;
 import art.arcane.adapt.client.view.IconRef;
+import art.arcane.adapt.engine.adaptation.AdaptationLearningTransaction;
 import art.arcane.adapt.engine.adaptation.AdaptationRequirements;
 import art.arcane.adapt.engine.mutation.MutatedSkill;
 import art.arcane.adapt.engine.mutation.MutationNotice;
@@ -143,6 +144,8 @@ public class PlayerData {
   private String inspiredSkill = "";
   private long inspiredAssignedAt = 0;
   private PlayerPreferenceData preferences = new PlayerPreferenceData();
+  /** The region power bonus last applied, kept across sessions so a lower bonus next session still prunes. */
+  private volatile int lastRegionPowerBonus;
   @Getter(AccessLevel.NONE)
   @Setter(AccessLevel.NONE)
   @EqualsAndHashCode.Exclude
@@ -190,6 +193,7 @@ public class PlayerData {
       }
     }
     data.normalizeInspiredAssignment();
+    data.normalizeSeenBlocks();
     data.stripRegionGrantedAdaptations();
     return data;
   }
@@ -934,6 +938,22 @@ public class PlayerData {
     }
   }
 
+  /** Block discoveries are kept per block type; older files hold one entry per full block state. */
+  private void normalizeSeenBlocks() {
+    if (seenBlocks == null) {
+      seenBlocks = new Discovery<>();
+      return;
+    }
+    List<String> saved = List.copyOf(seenBlocks.getSeen());
+    seenBlocks = new Discovery<>();
+    for (String state : saved) {
+      if (state != null) {
+        int properties = state.indexOf('[');
+        seenBlocks.isNewDiscovery(properties < 0 ? state : state.substring(0, properties));
+      }
+    }
+  }
+
   public void addWisdom() {
     wisdom++;
   }
@@ -971,7 +991,7 @@ public class PlayerData {
       return;
     }
 
-    AdaptationRequirements.forfeitLevels(trimToPowerBudget(), this, ownerName());
+    AdaptationRequirements.forfeitLevels(trimToPowerBudget(), this, ownerName(), true);
   }
 
   private List<AdaptationRequirements.Lowering> trimToPowerBudget() {
@@ -986,7 +1006,14 @@ public class PlayerData {
       }
 
       removed.add(new AdaptationRequirements.Lowering(candidate.adaptation(), candidate.level()));
-      skillLines.get(candidate.line()).getAdaptations().remove(candidate.adaptation().getId().toString());
+      PlayerSkillLine line = skillLines.get(candidate.line());
+      int floor = SkillUpgrades.keptFloor(candidate.adaptation(), this);
+      PlayerRef player = ownerPlayer();
+      AdaptationLearningTransaction.refundRemoved(candidate.adaptation(), line, floor, player);
+      line.setAdaptation(candidate.adaptation(), 0);
+      if (floor > 0 && player != null) {
+        candidate.adaptation().onLevelChanged(player, floor);
+      }
       usedPower -= 1;
     }
     refreshLearnedIndex();

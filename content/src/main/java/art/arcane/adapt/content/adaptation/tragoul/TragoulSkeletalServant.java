@@ -19,6 +19,9 @@
 package art.arcane.adapt.content.adaptation.tragoul;
 
 import art.arcane.adapt.api.AdaptApi;
+import art.arcane.adapt.api.ability.AbilityCharge;
+import art.arcane.adapt.api.ability.AbilityDamage;
+import art.arcane.adapt.api.ability.AbilityRefundReason;
 import art.arcane.adapt.api.ability.MinionKind;
 import art.arcane.adapt.api.ability.Minions;
 import art.arcane.adapt.api.advancement.AdaptAdvancement;
@@ -42,6 +45,7 @@ import art.arcane.adapt.api.fx.Sounds;
 import art.arcane.adapt.api.hud.HudGlyph;
 import art.arcane.adapt.api.hud.HudStatus;
 import art.arcane.adapt.api.integration.Integrations;
+import art.arcane.adapt.api.mutation.Mutations;
 import art.arcane.adapt.api.player.PlayerProfile;
 import art.arcane.adapt.api.player.SkillProgress;
 import art.arcane.adapt.api.preference.CommonPreferences;
@@ -51,6 +55,7 @@ import art.arcane.adapt.api.text.Format;
 import art.arcane.adapt.api.text.Markup;
 import art.arcane.adapt.api.text.Text;
 import art.arcane.adapt.api.text.TextFormat;
+import art.arcane.adapt.content.adaptation.tragoul.upgraded.PlagueNova;
 import art.arcane.adapt.content.fx.Looks;
 import art.arcane.adapt.content.golem.GolemancyRuntime;
 import art.arcane.adapt.content.golem.ServantFrame;
@@ -457,22 +462,41 @@ public class TragoulSkeletalServant extends SimpleAdaptation<TragoulSkeletalServ
     }
 
     int boneCost = getBoneCost(level);
-    if (p.gameMode() != GameMode.CREATIVE) {
-      if (!p.inventory().containsAtLeast(bone(1), preference(p, TragoulPreferences.BONES).required(boneCost))) {
-        refuse(p, 0.6F);
-        return;
-      }
-      if (!payItemCost(p, "summon", bone(1), boneCost, () -> {
-        p.inventory().removeSimilar(bone(1), boneCost);
-        return true;
-      })) {
-        refuse(p, 0.6F);
-        return;
-      }
+    boolean creative = p.gameMode() == GameMode.CREATIVE;
+    if (!creative && !p.inventory().containsAtLeast(bone(1), preference(p, TragoulPreferences.BONES).required(boneCost))) {
+      refuse(p, 0.6F);
+      return;
+    }
+    AtomicBoolean bonesTaken = new AtomicBoolean();
+    AbilityCharge charge = creative ? null : payItemCostDeferred(p, "summon", bone(1), boneCost, () -> {
+      p.inventory().removeSimilar(bone(1), boneCost);
+      bonesTaken.set(true);
+      return true;
+    });
+    if (charge != null && !charge.allowed()) {
+      refuse(p, 0.6F);
+      return;
     }
 
-    while (list.size() >= room) {
-      MobRef oldest = list.remove(0);
+    List<MobRef> evicted = new ArrayList<>(list.subList(0, Math.max(0, Math.min(list.size(), list.size() - room + 1))));
+    packCaps.put(id, cap);
+    Loc at = ServantRise.available() ? SummonSpot.flank(p) : p.location();
+    if (raise(p, at, level, lifetime(level, getDurationTicks(level, golemancyLevel)), false, evicted) == null) {
+      if (charge != null) {
+        refundCost(charge.activationId(), AbilityRefundReason.ACTIVATION_FAILED);
+        if (bonesTaken.get()) {
+          p.inventory().addItem(bone(boneCost));
+        }
+      }
+      refuse(p, 0.6F);
+      return;
+    }
+    if (charge != null) {
+      settleCost(charge.activationId());
+    }
+
+    for (MobRef oldest : evicted) {
+      list.remove(oldest);
       UUID oldestId = servantIdsByEntity.get(oldest);
       if (oldestId == null) {
         if (!AdaptApi.scheduler().runEntity(oldest, () -> removeServantOwned(id, oldest, true))) {
@@ -489,13 +513,10 @@ public class TragoulSkeletalServant extends SimpleAdaptation<TragoulSkeletalServ
     }
 
     cooldowns.mark(id, getCooldownMillis(level));
-    packCaps.put(id, cap);
-    Loc at = ServantRise.available() ? SummonSpot.flank(p) : p.location();
-    if (raise(p, at, level, lifetime(level, getDurationTicks(level, golemancyLevel)), false) == null) {
-      return;
-    }
     addStat(p, "tragoul.skeletal-servant.servants-summoned", 1);
-    xp(p, getConfig().xpPerSummon);
+    if (evicted.isEmpty()) {
+      xp(p, getConfig().xpPerSummon);
+    }
   }
 
   /** The refusal click, at most once a second so a held right-click does not repeat it every use tick. */
@@ -538,13 +559,15 @@ public class TragoulSkeletalServant extends SimpleAdaptation<TragoulSkeletalServ
   /** As {@link #raise(PlayerRef, Loc, int, int)}; a {@code reassembled} servant gathers its bones on the spot. */
   public @Nullable MobRef raise(PlayerRef owner, Loc at, int level, int durationTicks, boolean reassembled) {
     return raise(owner, at, level, ServantLifetime.of(durationTicks, false, getConfig().lifetimeCeilingTicks,
-        getConfig().damageBonusPerExtraTenSeconds), reassembled);
+        getConfig().damageBonusPerExtraTenSeconds), reassembled, List.of());
   }
 
-  private @Nullable MobRef raise(PlayerRef owner, Loc at, int level, ServantLifetime lifetime, boolean reassembled) {
+  /** Raises one servant; the {@code leaving} servants give up their loadout slots to it. */
+  private @Nullable MobRef raise(PlayerRef owner, Loc at, int level, ServantLifetime lifetime, boolean reassembled,
+                                 List<MobRef> leaving) {
     UUID id = owner.uuid();
     stances.put(id, preference(owner, TragoulPreferences.STANCE));
-    int slot = ServantRoles.freeSlot(occupiedSlots(id));
+    int slot = ServantRoles.freeSlot(occupiedSlots(id, leaving));
     ServantRole role = preference(owner, TragoulPreferences.slot(slot));
     ThreadLocalRandom random = ThreadLocalRandom.current();
     Loc spot = SummonSpot.beside(owner, at);
@@ -555,10 +578,11 @@ public class TragoulSkeletalServant extends SimpleAdaptation<TragoulSkeletalServ
       if (created instanceof MobRef s) {
         s.setRemoveWhenFarAway(false);
         s.setBurnsInDaylight(false);
+        s.setCanPickupItems(false);
         equipServant(s, level, role, random);
       }
     });
-    if (!(spawned instanceof MobRef servant)) {
+    if (!(spawned instanceof MobRef servant) || !servant.isValid()) {
       return null;
     }
     long now = System.currentTimeMillis();
@@ -612,13 +636,16 @@ public class TragoulSkeletalServant extends SimpleAdaptation<TragoulSkeletalServ
     }
   }
 
-  private List<Integer> occupiedSlots(UUID ownerId) {
+  private List<Integer> occupiedSlots(UUID ownerId, List<MobRef> leaving) {
     CopyOnWriteArrayList<MobRef> pack = servants.get(ownerId);
     if (pack == null) {
       return List.of();
     }
     List<Integer> slots = new ArrayList<>(pack.size());
     for (MobRef servant : pack) {
+      if (leaving.contains(servant)) {
+        continue;
+      }
       ServantRecord record = records.get(servant.uuid());
       if (record != null) {
         slots.add(record.slot());
@@ -836,9 +863,11 @@ public class TragoulSkeletalServant extends SimpleAdaptation<TragoulSkeletalServ
       return;
     }
 
-    TragoulCorpseExplosion nova = perks().nova();
-    if (nova != null) {
-      TragoulCorpseExplosion.detonateServantKill(nova, owner, victim);
+    PerkRefs refs = perks();
+    if (refs.plagueNova() != null && refs.plagueNova().getActiveLevel(owner) > 0) {
+      refs.plagueNova().detonateServantKill(owner, victim);
+    } else if (refs.nova() != null) {
+      TragoulCorpseExplosion.detonateServantKill(refs.nova(), owner, victim);
     }
   }
 
@@ -1122,7 +1151,7 @@ public class TragoulSkeletalServant extends SimpleAdaptation<TragoulSkeletalServ
     Long thornsUntil = servantThornsCooldowns.get(servantId);
     if (thorns != null && (!(thorns.getConfig().ignorePassiveMobs || thorns.preferenceEnabled(owner, TragoulPreferences.PASSIVE)) || !attacker.passiveOrNeutral())
         && (thornsUntil == null || thornsUntil <= now)) {
-      int level = thorns.getActiveLevel(owner);
+      int level = perkLevel(thorns, owner);
       if (level > 0) {
         servantThornsCooldowns.put(servantId, now + 1500L);
         reflectedDamage = thorns.getConfig().damageMultiplierPerLevel * level;
@@ -1170,7 +1199,7 @@ public class TragoulSkeletalServant extends SimpleAdaptation<TragoulSkeletalServ
     TragoulThorns thorns = perks().thorns();
     if (effect.thornsApplied() && thorns != null
         && AdaptationDamageTargets.allows(target, thorns.getConfig().ignorePassiveMobs)) {
-      TragoulReactiveDamage.apply(() -> target.damage(effect.reflectedDamage(), effect.owner()));
+      TragoulReactiveDamage.apply(() -> AbilityDamage.deal(target, effect.reflectedDamage(), effect.owner()));
     }
     if (effect.frailtyApplied()) {
       target.addEffect(EffectInstance.of(WEAKNESS, effect.frailtyDuration(), effect.weaknessAmplifier()).withAmbient(true));
@@ -1251,7 +1280,7 @@ public class TragoulSkeletalServant extends SimpleAdaptation<TragoulSkeletalServ
     double heal = 0D;
     TragoulSoulSiphon siphon = refs.siphon();
     if (siphon != null) {
-      int level = siphon.getActiveLevel(owner);
+      int level = perkLevel(siphon, owner);
       if (level > 0) {
         TragoulSoulSiphon.Config config = siphon.getConfig();
         double levelPercent = siphon.getLevelPercent(level);
@@ -1264,7 +1293,7 @@ public class TragoulSkeletalServant extends SimpleAdaptation<TragoulSkeletalServ
     boolean plague = false;
     TragoulPlagueBearer plagueBearer = refs.plague();
     if (plagueBearer != null && victim.mob() && victim.afflicted()) {
-      plague = plagueBearer.getActiveLevel(owner) > 0;
+      plague = perkLevel(plagueBearer, owner) > 0;
     }
 
     if (heal <= 0D && !plague) {
@@ -1885,7 +1914,7 @@ public class TragoulSkeletalServant extends SimpleAdaptation<TragoulSkeletalServ
     }
 
     if (getSkill() == null) {
-      return new PerkRefs(null, null, null, null, null);
+      return new PerkRefs(null, null, null, null, null, null);
     }
 
     TragoulThorns thornsRef = null;
@@ -1893,6 +1922,7 @@ public class TragoulSkeletalServant extends SimpleAdaptation<TragoulSkeletalServ
     TragoulCurseOfFrailty frailtyRef = null;
     TragoulCorpseExplosion novaRef = null;
     TragoulPlagueBearer plagueRef = null;
+    PlagueNova plagueNovaRef = null;
     for (Adaptation<?> adaptation : getSkill().getAdaptations()) {
       if (adaptation instanceof TragoulThorns found) {
         thornsRef = found;
@@ -1907,9 +1937,20 @@ public class TragoulSkeletalServant extends SimpleAdaptation<TragoulSkeletalServ
       }
     }
 
-    local = new PerkRefs(thornsRef, siphonRef, frailtyRef, novaRef, plagueRef);
+    for (Adaptation<?> upgrade : getSkill().getUpgrades()) {
+      if (upgrade instanceof PlagueNova found) {
+        plagueNovaRef = found;
+      }
+    }
+
+    local = new PerkRefs(thornsRef, siphonRef, frailtyRef, novaRef, plagueRef, plagueNovaRef);
     perkRefs = local;
     return local;
+  }
+
+  /** The perk's own level, or the level the upgrade that replaced it lends, so servants keep it after an upgrade. */
+  private static int perkLevel(Adaptation<?> perk, PlayerRef owner) {
+    return Mutations.level(perk, (Adaptation<?> held) -> held.getActiveLevel(owner));
   }
 
   private static LivingRef resolveLivingDamager(EntityRef damager) {
@@ -2160,7 +2201,8 @@ public class TragoulSkeletalServant extends SimpleAdaptation<TragoulSkeletalServ
   private record PerkRefs(TragoulThorns thorns, TragoulSoulSiphon siphon,
                           TragoulCurseOfFrailty frailty,
                           TragoulCorpseExplosion nova,
-                          TragoulPlagueBearer plague) {
+                          TragoulPlagueBearer plague,
+                          PlagueNova plagueNova) {
   }
 
   static final class ServantRecord {
@@ -2311,7 +2353,7 @@ public class TragoulSkeletalServant extends SimpleAdaptation<TragoulSkeletalServ
     int retargetIntervalTicks = 20;
     @ConfigDoc(value = "Radius the servant scans for hostile mobs to attack, capped at 24 blocks.", impact = "Higher values let the servant acquire targets further away up to the bounded search radius.")
     double targetSearchRadius = 12;
-    @ConfigDoc(value = "XP granted per servant summon.", impact = "Higher values accelerate skill progression from this adaptation.")
+    @ConfigDoc(value = "XP granted per servant summon into a free pack slot; a summon that replaces the oldest servant pays none.", impact = "Higher values accelerate skill progression from this adaptation.")
     double xpPerSummon = 30;
     @ConfigDoc(value = "Enables the owner max health upkeep while servants are alive.", impact = "False lets the necromancer field servants with no health cost.")
     boolean healthCostEnabled = true;

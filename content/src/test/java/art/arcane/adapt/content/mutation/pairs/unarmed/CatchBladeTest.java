@@ -5,7 +5,10 @@ import art.arcane.adapt.content.mutation.signature.SignatureBench;
 import art.arcane.adapt.content.skill.SkillSwords;
 import art.arcane.adapt.content.skill.SkillUnarmed;
 import art.arcane.adapt.platform.entity.EquipmentSlot;
+import art.arcane.adapt.platform.entity.ItemEntityRef;
+import art.arcane.adapt.platform.event.entity.CreatureSpawnEvent;
 import art.arcane.adapt.platform.value.Id;
+import art.arcane.adapt.platform.value.Vec3;
 import art.arcane.adapt.testkit.FakeItem;
 import art.arcane.adapt.testkit.FakeLiving;
 import art.arcane.adapt.testkit.MutationKit;
@@ -52,6 +55,7 @@ class CatchBladeTest {
   void theTopLevelCatchesTheSwordAndItsFirstHitExecutes() {
     learn(3);
     zombie.setEquipment(EquipmentSlot.MAIN_HAND, FakeItem.of("iron_sword"));
+    zombie.setEquipmentDropChance(EquipmentSlot.MAIN_HAND, 1F);
 
     moves.finish(zombie, 1);
 
@@ -62,9 +66,25 @@ class CatchBladeTest {
   }
 
   @Test
+  void aFarmedDisarmNeverCatchesAShopDisplayLyingNearby() {
+    learn(3);
+    bench.adapt.post(new CreatureSpawnEvent(zombie, zombie.location(), CreatureSpawnEvent.Reason.SPAWNER));
+    zombie.setEquipment(EquipmentSlot.MAIN_HAND, FakeItem.of("iron_sword"));
+    zombie.setEquipmentDropChance(EquipmentSlot.MAIN_HAND, 1F);
+    ItemEntityRef display = bench.world.dropItem(new Vec3(1.5D, SignatureBench.Y, 2.5D), FakeItem.of("iron_sword"));
+    display.setPickupDelay(Short.MAX_VALUE);
+
+    moves.finish(zombie, 1);
+
+    assertThat(display.isValid()).isTrue();
+    assertThat(bench.player.inventory().mainHand().isEmpty()).isTrue();
+  }
+
+  @Test
   void aShieldIsNotCaught() {
     learn(3);
     zombie.setEquipment(EquipmentSlot.OFF_HAND, FakeItem.of("shield"));
+    zombie.setEquipmentDropChance(EquipmentSlot.OFF_HAND, 1F);
 
     moves.finish(zombie, 1);
 

@@ -42,6 +42,7 @@ import art.arcane.adapt.engine.skill.SkillHost;
 import art.arcane.adapt.engine.world.AdaptPlayer;
 import art.arcane.adapt.engine.world.AdaptServer;
 import art.arcane.adapt.engine.world.AdaptStatTracker;
+import art.arcane.adapt.engine.world.PlayerAdaptation;
 import art.arcane.adapt.engine.xp.XpTuning;
 import art.arcane.adapt.localization.AdaptLanguage;
 import art.arcane.adapt.localization.catalog.RuntimeMessages;
@@ -414,7 +415,8 @@ public final class AdaptationHost extends ComponentHost implements AdaptationRun
 
   @Override
   public void xp(PlayerRef player, @Nullable Loc at, double amount, @Nullable String rewardKey, boolean silent) {
-    if (!isPlayerEnabled(player) || !Double.isFinite(amount) || amount <= 0D) {
+    if (!isPlayerEnabled(player) || !Double.isFinite(amount) || amount <= 0D
+        || !AdaptationRuntimeGuards.paysCombatXp(adaptation, player)) {
       return;
     }
     double payable = adaptation.payableXp(player, amount);
@@ -723,13 +725,19 @@ public final class AdaptationHost extends ComponentHost implements AdaptationRun
     return AdaptationGuiSupport.unlearn(adaptation, player, level, force);
   }
 
-  /** The knowledge refunded when {@code myLevel} drops to {@code level}. */
-  public static int refundCostFor(Adaptation<?> adaptation, int level, int myLevel) {
+  /**
+   * The knowledge refunded when {@code myLevel} drops to {@code level}: what those levels cost, less any that
+   * {@code held} records as granted. A null {@code held} counts every level as paid.
+   */
+  public static int refundCostFor(Adaptation<?> adaptation, PlayerAdaptation held, int level, int myLevel) {
     if (myLevel <= level) {
       return 0;
     }
     long cost = 0L;
     for (int index = level + 1; index <= myLevel; index++) {
+      if (held != null && held.isGrantedLevel(index)) {
+        continue;
+      }
       cost += adaptation.getCostFor(index);
       if (cost >= Integer.MAX_VALUE) {
         return Integer.MAX_VALUE;

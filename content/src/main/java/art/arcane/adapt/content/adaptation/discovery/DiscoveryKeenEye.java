@@ -27,6 +27,7 @@ import art.arcane.adapt.api.content.Cooldowns;
 import art.arcane.adapt.api.content.SimpleAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.player.PlayerProfile;
+import art.arcane.adapt.api.player.PlayerSection;
 import art.arcane.adapt.api.preference.CommonPreferences;
 import art.arcane.adapt.api.preference.PlayerPreference;
 import art.arcane.adapt.api.text.Format;
@@ -130,13 +131,24 @@ public class DiscoveryKeenEye extends SimpleAdaptation<DiscoveryKeenEye.Config> 
     int glimmerTicks = glimmerDurationTicks(getLevelPercent(level), getConfig().glimmerDurationTicksBase, getConfig().glimmerDurationTicksFactor);
     List<BlockRef> seen = KeenEyeScan.scan(player, range, getConfig().viewConeCos, getConfig().maxHighlightsPerScan,
         (Id type) -> preferenceEnabled(player, KeenEyeScan.isSpawner(type) ? SPAWNERS : CHESTS));
+    KeenEyeGlimmers counted = glimmers(player);
+    int cap = getConfig().maxRememberedGlimmers;
+    int found = 0;
     for (BlockRef state : seen) {
       glimmer(player, state, glimmerTicks);
+      if (counted != null && counted.remember(state.world().uid() + ":" + state.x() + ":" + state.y() + ":" + state.z(), cap)) {
+        found++;
+      }
     }
-    int found = seen.size();
     if (found > 0) {
       addStat(player, "discovery.keen-eye.glimmers", found);
     }
+  }
+
+  private static KeenEyeGlimmers glimmers(PlayerRef player) {
+    PlayerSection<KeenEyeGlimmers> section = KeenEyeGlimmers.section();
+    PlayerProfile profile = section == null ? null : AdaptApi.players().find(player.uuid()).orElse(null);
+    return profile == null ? null : profile.section(section);
   }
 
   private void glimmer(PlayerRef player, BlockRef state, int ticks) {
@@ -183,6 +195,8 @@ public class DiscoveryKeenEye extends SimpleAdaptation<DiscoveryKeenEye.Config> 
     int maxHighlightsPerScan = 6;
     @ConfigDoc(value = "Milliseconds between line-of-sight scans for a single player.", impact = "Higher values scan less often and reduce ray tracing work.")
     long scanIntervalMillis = 1500;
+    @ConfigDoc(value = "Most chests and spawners remembered per player as already counted toward the glimmer milestones.", impact = "Higher values stop more revisits from counting again, at the cost of a larger player save.")
+    int maxRememberedGlimmers = 2048;
 
     public Config() {
       baseCost = 2;

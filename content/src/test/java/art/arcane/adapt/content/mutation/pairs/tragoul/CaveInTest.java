@@ -1,11 +1,20 @@
 package art.arcane.adapt.content.mutation.pairs.tragoul;
 
+import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.mutation.AbilitySlot;
+import art.arcane.adapt.api.protection.Protector;
+import art.arcane.adapt.platform.entity.EntityRef;
+import art.arcane.adapt.platform.entity.PlayerRef;
+import art.arcane.adapt.platform.event.block.BlockBreakEvent;
+import art.arcane.adapt.platform.protection.ProtectionCheck;
+import art.arcane.adapt.platform.value.Loc;
 import art.arcane.adapt.content.adaptation.tragoul.upgraded.Deathless;
 import art.arcane.adapt.content.mutation.signature.SignatureBench;
 import art.arcane.adapt.content.skill.SkillPickaxes;
 import art.arcane.adapt.content.skill.SkillTragOul;
+import art.arcane.adapt.platform.event.world.ChunkEvent;
 import art.arcane.adapt.platform.value.BlockPos;
+import art.arcane.adapt.platform.value.ChunkPos;
 import art.arcane.adapt.platform.value.Id;
 import art.arcane.adapt.testkit.FakeBlockState;
 import org.junit.jupiter.api.AfterEach;
@@ -56,6 +65,22 @@ class CaveInTest {
   }
 
   @Test
+  void aShellLeftStandingByACrashIsClearedWhenItsChunkLoads() {
+    bench.ability("tragoul", "pickaxe", AbilitySlot.THIRD, 1);
+    bench.upgrade("tragoul", Deathless.class, 1);
+    bench.world.set(new BlockPos(0, Y + 6, 0), FakeBlockState.of("stone"));
+    RitesTestKit.lethal(bench);
+    assertThat(bench.world.blockAt(1, Y, 0).type()).isEqualTo(STONE);
+
+    bench.adapt.post(new ChunkEvent(bench.world, new ChunkPos(0, 0), ChunkEvent.Phase.LOAD, false));
+    bench.advance(2);
+
+    assertThat(bench.world.blockAt(1, Y, 0).isAir()).isTrue();
+    assertThat(bench.world.blockAt(0, Y + 2, 0).isAir()).isTrue();
+    assertThat(bench.world.blockAt(0, Y + 6, 0).type()).isEqualTo(STONE);
+  }
+
+  @Test
   void theTopLevelHoldsTheStoneForFourSeconds() {
     bench.ability("tragoul", "pickaxe", AbilitySlot.THIRD, 3);
     bench.upgrade("tragoul", Deathless.class, 1);
@@ -87,5 +112,54 @@ class CaveInTest {
     RitesTestKit.lethal(bench);
 
     assertThat(bench.world.blockAt(1, Y, 0).isAir()).isTrue();
+  }
+
+  @Test
+  void aSaveInsideLandYouMayNotBuildOnSealsNothing() {
+    bench.ability("tragoul", "pickaxe", AbilitySlot.THIRD, 3);
+    bench.upgrade("tragoul", Deathless.class, 1);
+    bench.world.set(new BlockPos(0, Y + 6, 0), FakeBlockState.of("stone"));
+    Protector noBuilding = new NoBuilding();
+    AdaptApi.protection().register(noBuilding);
+    try {
+      RitesTestKit.lethal(bench);
+    } finally {
+      AdaptApi.protection().unregister(noBuilding);
+    }
+
+    assertThat(bench.world.blockAt(1, Y, 0).isAir()).isTrue();
+    assertThat(bench.world.blockAt(0, Y + 2, 0).isAir()).isTrue();
+  }
+
+  @Test
+  void miningTheShellWhileSealedDropsNothing() {
+    bench.ability("tragoul", "pickaxe", AbilitySlot.THIRD, 3);
+    bench.upgrade("tragoul", Deathless.class, 1);
+    bench.world.set(new BlockPos(0, Y + 6, 0), FakeBlockState.of("stone"));
+    RitesTestKit.lethal(bench);
+
+    BlockBreakEvent mined = bench.breakBlock(bench.world.blockAt(1, Y, 0));
+    BlockBreakEvent other = bench.breakBlock(bench.world.blockAt(0, Y + 6, 0));
+
+    assertThat(mined.dropItems()).isFalse();
+    assertThat(other.dropItems()).isTrue();
+  }
+
+  /** Land where the player may neither break nor place blocks. */
+  private static final class NoBuilding implements Protector {
+    @Override
+    public String name() {
+      return "claims";
+    }
+
+    @Override
+    public boolean enabledByDefault() {
+      return true;
+    }
+
+    @Override
+    public boolean allows(ProtectionCheck check, PlayerRef player, Loc location, EntityRef victim, Id adaptation) {
+      return check != ProtectionCheck.BLOCK_BREAK && check != ProtectionCheck.BLOCK_PLACE;
+    }
   }
 }

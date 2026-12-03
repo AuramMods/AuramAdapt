@@ -2,33 +2,33 @@ package art.arcane.adapt.client.world;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.gizmos.Gizmos;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3fc;
 
 import java.util.List;
 
 /**
- * Draws world line segments as depth-tested gizmos of the frame being collected, an eighth value setting the width, and
- * world meshes as unlit translucent entity geometry through the frame's buffers.
+ * Draws world meshes, line ribbons among them, as unlit translucent entity geometry through the frame's buffers. Each
+ * batch is placed the way an entity is: the pose moves from the camera to the batch's origin.
  */
 final class WorldDraw {
-    private static final float LINE_WIDTH = 2.0F;
     private static final int FULL_BRIGHT = 0xF000F0;
 
     private WorldDraw() {
     }
 
-    static void lines(WorldLayers.Frame frame, List<double[]> lines) {
-        for (double[] line : lines) {
-            Gizmos.line(new Vec3(line[0], line[1], line[2]), new Vec3(line[3], line[4], line[5]), (int) (long) line[6],
-                    line.length > 7 ? (float) line[7] : LINE_WIDTH);
-        }
+    /** The main camera's look and field of view, which line ribbons size their width by. */
+    static LineRibbons.View view() {
+        Minecraft minecraft = Minecraft.getInstance();
+        Camera camera = minecraft.gameRenderer.getMainCamera();
+        Vector3fc forward = camera.forwardVector();
+        return LineRibbons.View.of(forward.x(), forward.y(), forward.z(), camera.getFov(), minecraft.getWindow().getHeight());
     }
 
     static void meshes(WorldLayers.Frame frame, List<WorldMeshes.Batch> batches) {
@@ -36,8 +36,12 @@ final class WorldDraw {
             return;
         }
         MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
-        PoseStack.Pose pose = frame.poseStack().last();
+        PoseStack poseStack = frame.poseStack();
         for (WorldMeshes.Batch batch : batches) {
+            poseStack.pushPose();
+            poseStack.translate(batch.originX() - frame.cameraX(), batch.originY() - frame.cameraY(),
+                    batch.originZ() - frame.cameraZ());
+            PoseStack.Pose pose = poseStack.last();
             RenderType type = RenderTypes.entityTranslucentEmissive(
                     Identifier.fromNamespaceAndPath(batch.texture().namespace(), batch.texture().path()));
             VertexConsumer buffer = buffers.getBuffer(type);
@@ -50,6 +54,7 @@ final class WorldDraw {
                         .setNormal(pose, 0.0F, 1.0F, 0.0F);
             }
             buffers.endBatch(type);
+            poseStack.popPose();
         }
     }
 }

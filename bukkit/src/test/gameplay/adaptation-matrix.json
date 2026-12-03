@@ -411,8 +411,13 @@
       },
       "triggers": [
         "BlockBreakEvent",
+        "BlockBurnEvent",
         "BlockDamageEvent",
+        "BlockExplodeEvent",
+        "BlockPistonEvent",
         "BlockPlaceEvent",
+        "EntityChangeBlockEvent",
+        "EntityExplodeEvent",
         "PlayerQuitEvent"
       ],
       "expectation": "Blocks you recently placed break near-instantly and hand the placed item plus any stored contents straight back to you.",
@@ -583,7 +588,12 @@
       },
       "triggers": [
         "BlockBreakEvent",
-        "BlockPlaceEvent"
+        "BlockBurnEvent",
+        "BlockExplodeEvent",
+        "BlockPistonEvent",
+        "BlockPlaceEvent",
+        "EntityChangeBlockEvent",
+        "EntityExplodeEvent"
       ],
       "expectation": "Sneak-place blocks as temporary scaffolds that dissolve and refund themselves, with an optional material filter and hunger cost.",
       "expectationSource": "../content/src/main/java/art/arcane/adapt/content/adaptation/architect/ArchitectScaffolder.java",
@@ -1045,6 +1055,7 @@
       },
       "triggers": [
         "EntityDamageByEntityEvent",
+        "PlayerQuitEvent",
         "PlayerToggleSprintEvent"
       ],
       "expectation": "Sprint, jump, and land a shielded crit to unleash a bash shockwave.",
@@ -1355,6 +1366,7 @@
         "kind": "always"
       },
       "triggers": [
+        "EntityDamageByEntityEvent",
         "PlayerItemDamageEvent"
       ],
       "expectation": "Blocked hits can temper your gear, restoring a sliver of shield and armor durability.",
@@ -1921,6 +1933,7 @@
         "kind": "always"
       },
       "triggers": [
+        "ChunkEntitiesEvent",
         "EntityDamageEvent",
         "EntityRemoveEvent",
         "PlayerInteractEvent",
@@ -2732,7 +2745,8 @@
         "kind": "always"
       },
       "triggers": [
-        "EntityDeathEvent"
+        "EntityDeathEvent",
+        "PlayerDeathEvent"
       ],
       "expectation": "Killing entities in enchanted gear grants bonus XP and can siphon a book of their enchantments; player victims require max level.",
       "expectationSource": "../content/src/main/java/art/arcane/adapt/content/adaptation/enchanting/EnchantingArcaneSiphon.java",
@@ -2755,6 +2769,7 @@
       },
       "triggers": [
         "EnchantItemEvent",
+        "PlayerQuitEvent",
         "PrepareItemEnchantEvent"
       ],
       "expectation": "Gain virtual bookshelf power to improve enchanting table offer quality.",
@@ -4280,7 +4295,8 @@
         "kind": "always"
       },
       "triggers": [
-        "EntityDamageEvent"
+        "EntityDamageEvent",
+        "PlayerDeathEvent"
       ],
       "expectation": "Gain jump boost when struck, at the cost of hunger.",
       "expectationSource": "../content/src/main/java/art/arcane/adapt/content/adaptation/hunter/HunterJumpBoost.java",
@@ -4718,7 +4734,10 @@
       },
       "triggers": [
         "PlayerAnimationEvent",
-        "PlayerItemHeldEvent"
+        "PlayerDropItemEvent",
+        "PlayerInventorySlotChangeEvent",
+        "PlayerItemHeldEvent",
+        "PlayerSwapHandItemsEvent"
       ],
       "expectation": "Spears strike farther in your hands.",
       "expectationSource": "../content/src/main/java/art/arcane/adapt/content/adaptation/kinetics/KineticsPhalanxReach.java",
@@ -4833,7 +4852,9 @@
         "kind": "always"
       },
       "triggers": [
+        "AdaptationUnlearnEvent",
         "PlayerMoveEvent",
+        "PlayerQuitEvent",
         "PlayerToggleSneakEvent"
       ],
       "expectation": "Sneak in midair to switch between a hard dive and a drifting hang.",
@@ -5104,6 +5125,7 @@
       "triggers": [
         "EntityDamageByEntityEvent",
         "EntityDeathEvent",
+        "EntityExplodeEvent",
         "EntityRemoveEvent",
         "PlayerInteractEvent"
       ],
@@ -5424,6 +5446,7 @@
         "kind": "always"
       },
       "triggers": [
+        "BlockBreakEvent",
         "BlockDropItemEvent"
       ],
       "expectation": "Spawners drop when broken with silk touch or while sneaking.",
@@ -5475,6 +5498,7 @@
       },
       "triggers": [
         "BlockBreakEvent",
+        "BlockPlaceEvent",
         "PlayerChangedWorldEvent",
         "PlayerQuitEvent"
       ],
@@ -5544,7 +5568,7 @@
       "triggers": [
         "BlockBreakEvent"
       ],
-      "expectation": "Break connected ore veins at once while sneaking.",
+      "expectation": "Break connected ore veins, or connected obsidian, at once while sneaking.",
       "expectationSource": "../content/src/main/java/art/arcane/adapt/content/adaptation/pickaxe/PickaxeVeinminer.java",
       "sounds": [
         "BLOCK_AMETHYST_BLOCK_HIT",
@@ -6213,7 +6237,7 @@
         "PlayerToggleSneakEvent",
         "tick"
       ],
-      "expectation": "Sneak to periodically pull nearby dropped items into your ender chest first.",
+      "expectation": "Sneak to periodically pull nearby dropped items into your ender chest or inventory.",
       "expectationSource": "../content/src/main/java/art/arcane/adapt/content/adaptation/rift/RiftVoidMagnet.java",
       "sounds": [
         "BLOCK_BEACON_POWER_SELECT",
@@ -7230,6 +7254,7 @@
       },
       "triggers": [
         "EntityDamageByEntityEvent",
+        "PlayerItemHeldEvent",
         "tick"
       ],
       "expectation": "Sprint-attacking with a sword lunges you into the strike with extra reach.",
@@ -7330,6 +7355,7 @@
         "kind": "always"
       },
       "triggers": [
+        "EntityDamageByEntityEvent",
         "PlayerInteractEvent"
       ],
       "expectation": "Sneak-right-click a grindstone with a sword to grind a temporary sharpness buff for durability and XP.",
@@ -7450,6 +7476,7 @@
         "kind": "always"
       },
       "triggers": [
+        "ChunkEntitiesEvent",
         "PlayerQuitEvent",
         "tick"
       ],
@@ -7802,6 +7829,7 @@
         "ChunkEntitiesEvent",
         "EntityDamageEvent",
         "EntityDeathEvent",
+        "EntityRemoveEvent",
         "PlayerQuitEvent",
         "tick"
       ],

@@ -1,16 +1,22 @@
 package art.arcane.adapt.content.skill;
 
+import art.arcane.adapt.AdaptCore;
 import art.arcane.adapt.engine.world.AdaptPlayer;
+import art.arcane.adapt.engine.world.PlayerSkillLine;
 import art.arcane.adapt.platform.entity.EntityRef;
 import art.arcane.adapt.platform.entity.Hand;
 import art.arcane.adapt.platform.event.inventory.InventoryCloseEvent;
 import art.arcane.adapt.platform.event.inventory.InventoryKind;
 import art.arcane.adapt.platform.event.inventory.InventoryOpenEvent;
 import art.arcane.adapt.platform.event.player.InteractAction;
+import art.arcane.adapt.platform.event.player.PlayerExpChangeEvent;
 import art.arcane.adapt.platform.event.player.PlayerInteractEvent;
 import art.arcane.adapt.platform.event.player.PlayerItemConsumeEvent;
 import art.arcane.adapt.platform.event.player.UseResult;
+import art.arcane.adapt.platform.value.Id;
+import art.arcane.adapt.platform.value.Loc;
 import art.arcane.adapt.platform.world.BlockRef;
+import art.arcane.adapt.platform.world.BlockStateRef;
 import art.arcane.adapt.testkit.FakeContainer;
 import art.arcane.adapt.testkit.FakeItem;
 import art.arcane.adapt.testkit.FakePlayer;
@@ -68,6 +74,25 @@ class SkillDiscoveryRuntimeTest {
   }
 
   @Test
+  void anotherStateOfTheSameBlockIsNotANewDiscovery() {
+    SkillDiscovery skill = (SkillDiscovery) AdaptCore.get().getAdaptServer().getSkillRegistry().getSkill("discovery");
+    Loc at = new Loc(world, 2D, 60D, 0D);
+
+    skill.seeBlock(player, noteBlock(3), at);
+    skill.seeBlock(player, noteBlock(4), at);
+
+    assertThat(profile.getData().getStat("discovery.blocks")).isEqualTo(1D);
+    assertThat(profile.getData().getSeenBlocks().getSeen()).containsExactly("minecraft:note_block");
+  }
+
+  private static BlockStateRef noteBlock(int note) {
+    BlockStateRef state = mock(BlockStateRef.class);
+    when(state.type()).thenReturn(Id.minecraft("note_block"));
+    when(state.asString()).thenReturn("minecraft:note_block[instrument=harp,note=" + note + ",powered=false]");
+    return state;
+  }
+
+  @Test
   void aKeylessEntityTypeIsRecordedAsUnknownAndAKeylessBiomeIsSkipped() {
     SkillDiscovery discovery = (SkillDiscovery) adapt.core().getAdaptServer().getSkillRegistry().getSkill("discovery");
     EntityRef keyless = mock(EntityRef.class);
@@ -79,6 +104,23 @@ class SkillDiscoveryRuntimeTest {
     assertThat(profile.getData().getStat("discovery.mobs")).isEqualTo(1D);
     assertThat(discovery.seeBiome(player, null)).isFalse();
     assertThat(profile.getData().getStat("discovery.biomes")).isZero();
+  }
+
+  @Test
+  void vanillaXpPastTheBurstCapPaysNoDiscoveryXp() {
+    player.setLevel(5);
+    PlayerSkillLine line = profile.getData().getSkillLine("discovery");
+    adapt.post(new PlayerExpChangeEvent(player, 250));
+    adapt.platform().scheduler().advance(2);
+    line.flushXpPool(null);
+    double capped = line.getXp();
+    assertThat(capped).isPositive();
+
+    adapt.post(new PlayerExpChangeEvent(player, 400));
+    adapt.platform().scheduler().advance(2);
+    line.flushXpPool(null);
+
+    assertThat(line.getXp()).isEqualTo(capped);
   }
 
   @Test
