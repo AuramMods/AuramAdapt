@@ -57,8 +57,26 @@ packagedJar.configure {
     destinationDirectory.set(layout.buildDirectory.dir('devlibs'))
     archiveFileName.set("${baseName}-dev.jar".toString())
 }
+Provider<RegularFile> mixinMappings = layout.buildDirectory.file("mixin/${refmap}.mappings.tsrg")
+Provider<RegularFile> shadedMixinMappings = layout.buildDirectory.file("mixin/shaded/${refmap}.mappings.tsrg")
+TaskProvider<Task> relocateOpticsMixinMappings = tasks.register('relocateOpticsMixinMappings') {
+    dependsOn(tasks.named('compileJava'))
+    inputs.file(mixinMappings)
+    outputs.file(shadedMixinMappings)
+    doLast {
+        String opticsOwnerPrefix = 'art/arcane/optics/'
+        String relocatedOwnerPrefix = 'art/arcane/adapt/shadow/optics/'
+        List<String> mappings = mixinMappings.get().asFile.readLines('UTF-8')
+            .findAll { String line -> line.startsWith(opticsOwnerPrefix) }
+            .collect { String line -> relocatedOwnerPrefix + line.substring(opticsOwnerPrefix.length()) }
+        File output = shadedMixinMappings.get().asFile
+        output.parentFile.mkdirs()
+        output.setText(mappings.collect { String line -> line + '\n' }.join(), 'UTF-8')
+    }
+}
 TaskProvider<Jar> reobfuscated = obfuscation.reobfuscate(packagedJar, sourceSets.main) {
     archiveFileName.set((String) distributionName)
+    remapOperation.mappings.from(relocateOpticsMixinMappings)
 }
 tasks.named('reobfJar').configure { enabled = false }
 tasks.named('assemble').configure { dependsOn(reobfuscated) }
