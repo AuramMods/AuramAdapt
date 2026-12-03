@@ -41,7 +41,7 @@ import art.arcane.adapt.engine.notification.TitleNotification;
 import art.arcane.adapt.engine.player.ProgressEvents;
 import art.arcane.adapt.engine.skill.SkillHost;
 import art.arcane.adapt.engine.telemetry.AdaptRuntimeTelemetry;
-import art.arcane.adapt.engine.xp.Curves;
+import art.arcane.adapt.engine.xp.NewtonCurve;
 import art.arcane.adapt.engine.xp.XP;
 import art.arcane.adapt.engine.xp.XPMultiplier;
 import art.arcane.adapt.engine.xp.XpEarnings;
@@ -743,7 +743,7 @@ public class PlayerSkillLine {
 
   public double getAbsoluteLevel() {
     AdaptConfig config = AdaptConfig.get();
-    Curves curve = config.getXpCurve();
+    NewtonCurve curve = XP.curve();
     int maximumLevel = config.experienceMaxLevel;
     long xpBits = Double.doubleToLongBits(xp);
     LevelCache cached = levelCache;
@@ -757,7 +757,7 @@ public class PlayerSkillLine {
   }
 
   public double getLevelProgress() {
-    return getAbsoluteLevel() - getLevel();
+    return XP.getLevelProgress(xp, getAbsoluteLevel());
   }
 
   public double getLevelProgressRemaining() {
@@ -806,7 +806,7 @@ public class PlayerSkillLine {
   }
 
   private static double maximumXp(AdaptConfig config) {
-    Curves curve = config.getXpCurve();
+    NewtonCurve curve = XP.curve();
     int maximumLevel = config.experienceMaxLevel;
     MaximumXpCache cached = maximumXpCache;
     if (cached != null && cached.matches(curve, maximumLevel)) {
@@ -826,14 +826,14 @@ public class PlayerSkillLine {
     private long lastDecayAt = 0;
   }
 
-  private record LevelCache(long xpBits, Curves curve, int maximumLevel, double level) {
-    private boolean matches(long candidateXpBits, Curves candidateCurve, int candidateMaximumLevel) {
+  private record LevelCache(long xpBits, NewtonCurve curve, int maximumLevel, double level) {
+    private boolean matches(long candidateXpBits, NewtonCurve candidateCurve, int candidateMaximumLevel) {
       return xpBits == candidateXpBits && curve == candidateCurve && maximumLevel == candidateMaximumLevel;
     }
   }
 
-  private record MaximumXpCache(Curves curve, int maximumLevel, double xp) {
-    private boolean matches(Curves candidateCurve, int candidateMaximumLevel) {
+  private record MaximumXpCache(NewtonCurve curve, int maximumLevel, double xp) {
+    private boolean matches(NewtonCurve candidateCurve, int candidateMaximumLevel) {
       return curve == candidateCurve && maximumLevel == candidateMaximumLevel;
     }
   }

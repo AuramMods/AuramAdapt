@@ -54,8 +54,8 @@ import art.arcane.adapt.engine.notification.TitleNotification;
 import art.arcane.adapt.engine.preference.PlayerPreferenceData;
 import art.arcane.adapt.engine.skill.SkillRegistry;
 import art.arcane.adapt.engine.xp.CombatXpLedger;
-import art.arcane.adapt.engine.xp.Curves;
 import art.arcane.adapt.engine.xp.ItemTransferXpLedger;
+import art.arcane.adapt.engine.xp.NewtonCurve;
 import art.arcane.adapt.engine.xp.XP;
 import art.arcane.adapt.engine.xp.XPMultiplier;
 import art.arcane.adapt.engine.xp.XpEarnings;
@@ -1019,7 +1019,7 @@ public class PlayerData {
 
   private double masterLevel() {
     AdaptConfig config = AdaptConfig.get();
-    Curves curve = config.getXpCurve();
+    NewtonCurve curve = XP.curve();
     int maximumLevel = config.experienceMaxLevel;
     long xpBits = Double.doubleToLongBits(masterXp);
     MasterLevelCache cached = masterLevelCache;
@@ -1034,7 +1034,7 @@ public class PlayerData {
 
   private double previousMasterLevel() {
     AdaptConfig config = AdaptConfig.get();
-    Curves curve = config.getXpCurve();
+    NewtonCurve curve = XP.curve();
     int maximumLevel = config.experienceMaxLevel;
     long xpBits = Double.doubleToLongBits(lastMasterXp);
     MasterLevelCache cached = previousMasterLevelCache;
@@ -1086,8 +1086,8 @@ public class PlayerData {
   private record TrimCandidate(HeldAdaptation held, boolean required) {
   }
 
-  private record MasterLevelCache(long xpBits, Curves curve, int maximumLevel, double level) {
-    private boolean matches(long candidateXpBits, Curves candidateCurve, int candidateMaximumLevel) {
+  private record MasterLevelCache(long xpBits, NewtonCurve curve, int maximumLevel, double level) {
+    private boolean matches(long candidateXpBits, NewtonCurve candidateCurve, int candidateMaximumLevel) {
       return xpBits == candidateXpBits && curve == candidateCurve && maximumLevel == candidateMaximumLevel;
     }
   }

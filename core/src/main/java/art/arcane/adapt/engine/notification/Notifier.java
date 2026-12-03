@@ -265,7 +265,7 @@ public class Notifier extends TickedObject {
     double total = line.getXp() + line.getPooledXp();
     double absoluteLevel = XP.getLevelForXp(total);
     int level = (int) Math.floor(absoluteLevel);
-    AdaptHud.xpEarned(playerId, new ServerFrame.XpEarned(line.getLine(), amount, total, level, absoluteLevel - level));
+    AdaptHud.xpEarned(playerId, new ServerFrame.XpEarned(line.getLine(), amount, total, level, XP.getLevelProgress(total, absoluteLevel)));
   }
 
   private void flushXpNotification() {

@@ -21,9 +21,11 @@ package art.arcane.adapt.engine.xp;
 import art.arcane.adapt.AdaptConfig;
 import art.arcane.adapt.AdaptCore;
 import art.arcane.adapt.api.content.Skill;
+import art.arcane.adapt.api.internal.CurveHooks;
 import art.arcane.adapt.api.mutation.SkillPair;
 import art.arcane.adapt.api.policy.AdaptPolicies;
 import art.arcane.adapt.api.xp.XpAward;
+import art.arcane.adapt.api.xp.XpCurve;
 import art.arcane.adapt.engine.protection.RegionPolicyService;
 import art.arcane.adapt.engine.runtime.AdaptationGate;
 import art.arcane.adapt.engine.skill.SkillHost;
@@ -35,6 +37,7 @@ import art.arcane.adapt.util.common.scheduling.Tasks;
 import art.arcane.volmlib.util.math.M;
 
 public class XP {
+  private static volatile AddonCurve addonCurve;
   private static final int MAX_SOURCE = 160;
 
   public static void xp(PlayerRef p, Skill<?> skill, double xp) {
@@ -198,7 +201,7 @@ public class XP {
       boundedLevel = level;
     }
 
-    double xp = config.getXpCurve().getCurve().getXPForLevel(boundedLevel);
+    double xp = curve().getXPForLevel(boundedLevel);
     if (Double.isFinite(xp)) {
       return xp;
     }
@@ -215,11 +218,41 @@ public class XP {
       return maximumLevel;
     }
 
-    double level = config.getXpCurve().getCurve().computeLevelForXP(xp, 0.000001);
+    double level = curve().computeLevelForXP(xp, 0.000001);
     if (!Double.isFinite(level)) {
       level = Curves.ADAPT_BALANCED.getCurve().computeLevelForXP(xp, 0.000001);
     }
     return Math.max(0D, Math.min(maximumLevel, level));
+  }
+
+  /** The curve levels follow: the addon curve {@code addonXpCurve} names once it is registered, else {@code xpCurve}. */
+  public static NewtonCurve curve() {
+    AdaptConfig config = AdaptConfig.get();
+    XpCurve addon = CurveHooks.find(config.getAddonXpCurve());
+    if (addon == null) {
+      return config.getXpCurve().getCurve();
+    }
+    AddonCurve bound = addonCurve;
+    if (bound == null || bound.source() != addon) {
+      bound = new AddonCurve(addon);
+      addonCurve = bound;
+    }
+    return bound;
+  }
+
+  /**
+   * Progress from 0 to 1 through the level {@code absoluteLevel} is in. A curve that resolves whole levels reports it
+   * from the xp between this level and the next.
+   */
+  public static double getLevelProgress(double xp, double absoluteLevel) {
+    int level = (int) Math.floor(absoluteLevel);
+    double progress = absoluteLevel - level;
+    if (progress > 0D || level >= Math.max(1, AdaptConfig.get().experienceMaxLevel)) {
+      return progress;
+    }
+    double start = getXpForLevel(level);
+    double end = getXpForLevel(level + 1);
+    return end > start ? Math.max(0D, Math.min(1D, (xp - start) / (end - start))) : progress;
   }
 
   private static AdaptPlayer runtimePlayer(PlayerRef player) {
@@ -234,5 +267,17 @@ public class XP {
 
   private static boolean runtimeReady(AdaptPlayer player) {
     return player != null && player.isRuntimeReady();
+  }
+
+  private record AddonCurve(XpCurve source) implements NewtonCurve {
+    @Override
+    public double getXPForLevel(double level) {
+      return source.xpForLevel(level);
+    }
+
+    @Override
+    public double computeLevelForXP(double xp, double maxError) {
+      return source.levelForXp(xp, Math.max(1, AdaptConfig.get().experienceMaxLevel));
+    }
   }
 }

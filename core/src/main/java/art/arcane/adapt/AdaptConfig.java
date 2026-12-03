@@ -102,6 +102,8 @@ public class AdaptConfig {
   private ValueConfig value = new ValueConfig();
   @ConfigDoc(value = "Level curve mapping skill xp to skill level. Default ADAPT_BALANCED is xp(L) = 100*L^2 + 1200*L, inverted as L(xp) = (sqrt(1440000 + 400*xp) - 1200) / 200.", impact = "Every family in the Curves enum is selectable and each one changes xp-per-level for skills, master xp and power; docs/05 - Configuration Math.md lists the formulas.")
   private Curves xpCurve = Curves.ADAPT_BALANCED;
+  @ConfigDoc(value = "Name of a level curve an addon registers, used instead of xpCurve while that addon is installed. Blank uses xpCurve.", impact = "A name no installed addon registers leaves xpCurve in charge. Like xpCurve it changes xp-per-level for skills, master xp and power.")
+  private String addonXpCurve = "";
   @ConfigDoc(value = "Flat master xp granted for each skill level a player gains.", impact = "Clamped to a finite non-negative value. Master xp for skill level i is playerXpPerSkillLevelUpBase + i*playerXpPerSkillLevelUpLevelMultiplier.")
   private double playerXpPerSkillLevelUpBase = 489;
   @ConfigDoc(value = "Master xp added per skill level already reached when a skill levels up.", impact = "Clamped to a finite non-negative value. Increasing it back-loads master progression toward high skill levels.")
@@ -383,6 +385,7 @@ public class AdaptConfig {
     playerXpPerSkillLevelUpLevelMultiplier = normalizeNonNegativeFinite(playerXpPerSkillLevelUpLevelMultiplier, 44D);
     maxPowerScale = normalizeNonNegativeFinite(maxPowerScale, 1.6D);
     xpCurve = xpCurve == null ? Curves.ADAPT_BALANCED : xpCurve;
+    addonXpCurve = addonXpCurve == null ? "" : addonXpCurve.trim();
     levelMilestoneSoundVolume = normalizeVolume(levelMilestoneSoundVolume, 0.175D);
     actionbarXpDurationMillis = normalizePopupDuration(actionbarXpDurationMillis);
     actionbarLevelDurationMillis = normalizePopupDuration(actionbarLevelDurationMillis);

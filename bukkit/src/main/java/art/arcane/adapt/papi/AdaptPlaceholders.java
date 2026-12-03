@@ -6,6 +6,7 @@ import art.arcane.adapt.api.content.Skill;
 import art.arcane.adapt.engine.world.AdaptPlayer;
 import art.arcane.adapt.engine.world.PlayerData;
 import art.arcane.adapt.engine.xp.NewtonCurve;
+import art.arcane.adapt.engine.xp.XP;
 import art.arcane.volmlib.util.bukkit.papi.PlaceholderSnapshot;
 import art.arcane.volmlib.util.bukkit.papi.PlayerSnapshotStore;
 
@@ -69,7 +70,7 @@ public final class AdaptPlaceholders {
 
     try {
       AdaptConfig config = AdaptConfig.get();
-      NewtonCurve curve = config.getXpCurve().getCurve();
+      NewtonCurve curve = XP.curve();
       players.publish(playerId, AdaptPlayerSnapshotBuilder.build(
           players.get(playerId),
           data,
