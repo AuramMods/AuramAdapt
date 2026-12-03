@@ -1,12 +1,15 @@
 package art.arcane.adapt.api.policy;
 
 import art.arcane.adapt.api.internal.PolicyHooks;
+import art.arcane.adapt.api.player.PlayerSection;
 import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.adapt.platform.value.Id;
 import org.jetbrains.annotations.ApiStatus;
 
+import java.util.function.ToIntFunction;
+
 /**
- * Server policies that change who Adapt applies to. Registrations outlive restarts of Adapt's core, like ability
+ * Server policies that change who Adapt applies to and what players may hold. Registrations outlive restarts of Adapt's core, like ability
  * hooks; keep the returned {@link Registration} to remove one. A policy that throws is skipped.
  */
 @ApiStatus.Experimental
@@ -20,6 +23,14 @@ public final class AdaptPolicies {
 
   public static Registration skillAccess(SkillAccess policy) {
     return PolicyHooks.skillAccess(policy);
+  }
+
+  /**
+   * Adds what {@code bonus} reads from the addon's {@code section} of a player's profile to their maximum power, such
+   * as power a quest reward granted. Bonuses add up; the maximum never drops below 0.
+   */
+  public static <T> Registration powerBonus(PlayerSection<T> section, ToIntFunction<? super T> bonus) {
+    return PolicyHooks.powerBonus(section, bonus);
   }
 
   /** Whether any {@link PlayerSuspension} suspends the player. */

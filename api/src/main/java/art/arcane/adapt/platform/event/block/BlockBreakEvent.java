@@ -2,6 +2,7 @@ package art.arcane.adapt.platform.event.block;
 
 import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.adapt.platform.event.player.PlayerEvent;
+import art.arcane.adapt.platform.item.ItemRef;
 import art.arcane.adapt.platform.world.BlockRef;
 import org.jetbrains.annotations.ApiStatus;
 
@@ -15,12 +16,20 @@ import java.util.Objects;
 @ApiStatus.AvailableSince("1.0.0")
 public class BlockBreakEvent extends PlayerEvent {
   private final BlockRef block;
+  private final ItemRef tool;
   private boolean dropItems;
   private int experience;
 
   public BlockBreakEvent(PlayerRef player, BlockRef block, boolean dropItems, int experience) {
+    this(player, block, dropItems, experience, null);
+  }
+
+  /** A break made with {@code tool}, which may no longer be in the player's hand, such as one that broke. */
+  @ApiStatus.Experimental
+  public BlockBreakEvent(PlayerRef player, BlockRef block, boolean dropItems, int experience, ItemRef tool) {
     super(player);
     this.block = Objects.requireNonNull(block, "block");
+    this.tool = tool;
     this.dropItems = dropItems;
     this.experience = experience;
   }
@@ -28,6 +37,12 @@ public class BlockBreakEvent extends PlayerEvent {
   /** The block being broken, still in its old state. */
   public BlockRef block() {
     return block;
+  }
+
+  /** The tool that broke the block: the one the break was made with, else the player's main hand item. */
+  @ApiStatus.Experimental
+  public ItemRef tool() {
+    return tool != null ? tool : player().inventory().mainHand();
   }
 
   /** True when the block will drop its items. */

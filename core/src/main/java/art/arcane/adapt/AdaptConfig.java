@@ -74,6 +74,8 @@ public class AdaptConfig {
   private boolean metrics = true;
   @ConfigDoc(value = "Reloads adapt.toml, models.toml, skill and adaptation configs and language files when they change on disk.", impact = "False starts no file watcher; edits then apply on /adapt reload or a restart. A change to this key applies like any other edit.")
   private boolean hotload = true;
+  @ConfigDoc(value = "Applies language files Adapt downloads, updates and newly installed locales, to the running server right away.", impact = "False still writes them to the languages folder; they apply on /adapt reload or a restart.")
+  private boolean applyLanguageUpdatesLive = true;
   @ConfigDoc(value = "Maximum distinct metrics retained for integration snapshot demand.", impact = "Clamped to 1 through 65536. Changes clear cached publications on the next one-second collection cycle.")
   private int integrationSnapshotMaxMetrics = 65_536;
   public boolean debug = false;

@@ -203,7 +203,7 @@ public class SkillAxes extends SimpleSkill<SkillAxes.Config> {
   public void on(BlockBreakEvent e) {
     PlayerRef p = e.player();
     BlockStateRef state = e.block().state();
-    if (!Tools.serves(p.inventory().mainHand(), state, ToolKind.AXE)) {
+    if (!Tools.serves(e.tool(), state, ToolKind.AXE)) {
       return;
     }
 

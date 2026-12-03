@@ -72,10 +72,17 @@ public final class ModBlockRef implements BlockRef {
 
     private final ModWorldRef world;
     private final BlockPos pos;
+    private final BlockState brokenState;
 
     public ModBlockRef(ModWorldRef world, BlockPos pos) {
+        this(world, pos, null);
+    }
+
+    /** A block already broken, which reports {@code brokenState} instead of what is there now. */
+    public ModBlockRef(ModWorldRef world, BlockPos pos, BlockState brokenState) {
         this.world = Objects.requireNonNull(world, "world");
         this.pos = pos.immutable();
+        this.brokenState = brokenState;
     }
 
     public BlockPos blockPos() {
@@ -87,7 +94,7 @@ public final class ModBlockRef implements BlockRef {
     }
 
     public BlockState blockState() {
-        return level().getBlockState(pos);
+        return brokenState != null ? brokenState : level().getBlockState(pos);
     }
 
     @Override

@@ -102,6 +102,11 @@ public final class ModRefs {
         return new ModBlockRef((ModWorldRef) world(level), pos);
     }
 
+    /** The block at {@code pos} as it was before it broke, for crediting a break after the block is gone. */
+    public static BlockRef brokenBlock(ServerLevel level, net.minecraft.core.BlockPos pos, BlockState state) {
+        return new ModBlockRef((ModWorldRef) world(level), pos, state);
+    }
+
     public static BlockStateRef state(BlockState state) {
         return new ModBlockStateRef(state);
     }

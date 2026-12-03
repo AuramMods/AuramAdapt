@@ -20,6 +20,7 @@ package art.arcane.adapt.engine.world;
 
 import art.arcane.adapt.api.content.Adaptation;
 import art.arcane.adapt.api.content.Skill;
+import art.arcane.adapt.api.internal.PolicyHooks;
 import art.arcane.adapt.api.player.PlayerSection;
 import art.arcane.adapt.engine.addon.DeclaredData;
 import art.arcane.adapt.engine.addon.EnginePlayerSection;
@@ -633,7 +634,8 @@ public class PlayerData {
   }
 
   public int getMaxPower() {
-    return Math.max(0, maxPowerFor(masterLevel(), AdaptConfig.get().getMaxPowerScale()) + regionPowerBonus);
+    return Math.max(0, maxPowerFor(masterLevel(), AdaptConfig.get().getMaxPowerScale()) + regionPowerBonus
+        + PolicyHooks.powerBonus(this::section));
   }
 
   /** Power earned at a master level, before region bonuses: floor(scale * sqrt(level)). */

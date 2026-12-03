@@ -785,7 +785,7 @@ public final class AdaptLanguage {
     if (!LanguageDirectory.sameLocale(locale, normalizeLocale(AdaptConfig.get().getLanguage()))) {
       return;
     }
-    if (!runGlobal(AdaptLanguage::activateConfiguredLocale)) {
+    if (!AdaptConfig.get().isApplyLanguageUpdatesLive() || !runGlobal(AdaptLanguage::activateConfiguredLocale)) {
       AdaptLog.warn("Installed Adapt language " + locale + " activates on the next reload or restart.");
     }
   }
@@ -917,6 +917,9 @@ public final class AdaptLanguage {
 
   private static void applyUpstream(String locale, String content, LanguageCatalogMerge.MergeResult result)
       throws Exception {
+    if (!AdaptConfig.get().isApplyLanguageUpdatesLive()) {
+      return;
+    }
     File file = new File(languageFolder(), locale + ".toml");
     LocalizationSnapshot prepared = LocalizationSnapshot.create(loadCandidate(locale, file, content));
     LOCALE_SNAPSHOTS.remove(locale);
