@@ -88,9 +88,9 @@ public final class ModPlayerRef extends ModLivingRef implements PlayerRef {
         this.name = player.getGameProfile().getName();
     }
 
-    /** Rebinds to a newer player object for the same UUID. */
+    /** Rebinds to a newer player object for the same UUID. A fake player sharing it never replaces the real one. */
     public void rebind(ServerPlayer player) {
-        if (player.getUUID().equals(uuid())) {
+        if (player.getUUID().equals(uuid()) && (player.getClass() == ServerPlayer.class || current.getClass() != ServerPlayer.class)) {
             current = player;
         }
     }

@@ -468,7 +468,7 @@ public final class PlayerHooks {
         ItemStack stack = FOOD_ITEMS.current();
         FoodLevelChangeEvent event = ModEvents.post(new FoodLevelChangeEvent(ModRefs.player(player), target,
             stack == null ? null : ModRefs.item(stack.copy())));
-        return event.isCancelled() ? Integer.MIN_VALUE : event.foodLevel() - current;
+        return event.isCancelled() ? Integer.MIN_VALUE : FoodRules.nutrition(current, nutrition, target, event.foodLevel());
     }
 
     /** Hunger loss from exhaustion and peaceful regeneration. Returns the food level handlers chose, or -1 when they cancelled. */
