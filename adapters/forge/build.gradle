@@ -9,6 +9,19 @@ plugins {
 }
 apply from: '../../gradle/mod.gradle'
 
+if (adapt.minecraftVersion == '1.20.1') {
+    repositories {
+        exclusiveContent {
+            forRepository { maven { url = uri('https://www.cursemaven.com') } }
+            filter { includeModule('curse.maven', 'lucent-493280') }
+        }
+    }
+    dependencies {
+        compileOnly('curse.maven:lucent-493280:4951434') { transitive = false }
+    }
+    sourceSets.test.java.srcDir('src/versions/1.20.1/test/java')
+}
+
 // Forge and NeoForge patch Bootstrap, the block registry and the feature flags to start their event buses or load
 // modded flags, which only works under FML; the tests that touch them run on Fabric against the same mod-common sources.
 tasks.named('test', Test).configure {

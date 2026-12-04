@@ -6,6 +6,7 @@ import art.arcane.adapt.platform.value.Id;
 import art.arcane.adapt.platform.value.Rgb;
 import art.arcane.adapt.platform.value.Vec3;
 
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 /** Discovery's coded cues: short ink, glint and stamp marks for fired abilities, and sounds where a mark adds nothing. */
@@ -16,8 +17,14 @@ public final class DiscoveryCues {
     private static final Rgb LORE = Rgb.of(0xC8A2FF);
     private static final Rgb INSIGHT = Rgb.of(0xA8E6F0);
     private static final int XP_GREEN = 0x9CF05A;
+    private static volatile BiConsumer<Vec3, Boolean> discoveryLight;
 
     private DiscoveryCues() {
+    }
+
+    /** Installs a client-side world light renderer; the second argument distinguishes entity from block discoveries. */
+    public static void installDiscoveryLight(BiConsumer<Vec3, Boolean> renderer) {
+        discoveryLight = renderer;
     }
 
     public static void register(CueSet cues) {
@@ -264,8 +271,20 @@ public final class DiscoveryCues {
         }
     }
 
-    /** A rare first find stamps a gold ring over the block; a common one shows nothing. */
+    /** Lights first finds for the discovering player; clients without dynamic lighting keep the rare block effect. */
     private static void discoveryFind(CueKit k) {
+        var light = discoveryLight;
+        if (k.at(0)) {
+            if (light != null && DiscoveryHud.forMe(k.args())) {
+                light.accept(k.anchor(), k.flag("entity"));
+            }
+            if (k.flag("rare")) {
+                k.sound("minecraft:block.amethyst_block.chime", 0.6D, 1.5D);
+            }
+        }
+        if (light != null) {
+            return;
+        }
         if (!k.flag("rare")) {
             return;
         }
@@ -275,7 +294,6 @@ public final class DiscoveryCues {
             CueKit.Brush mote = k.flag("force") ? k.brush("adapt:insight_mote", "minecraft:end_rod").always()
                     : k.brush("adapt:insight_mote", "minecraft:end_rod");
             k.cone(mote, k.at(0, 0.6D, 0), Vec3.UP, 60.0D, 3, 0.03D, 0.06D);
-            k.sound("minecraft:block.amethyst_block.chime", 0.6D, 1.5D);
         }
     }
 }

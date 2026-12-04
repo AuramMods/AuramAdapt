@@ -107,6 +107,30 @@ class SkillDiscoveryRuntimeTest {
   }
 
   @Test
+  void lookingAtAnEntityDiscoversItWithoutInteracting() {
+    SkillDiscovery discovery = (SkillDiscovery) adapt.core().getAdaptServer().getSkillRegistry().getSkill("discovery");
+    world.spawn(Id.minecraft("cow"), new Loc(world, 0.5D, 62D, 3.5D), entity -> {});
+
+    discovery.onTick();
+    adapt.platform().scheduler().advance(2);
+
+    assertThat(profile.getData().getStat("discovery.mobs")).isEqualTo(1D);
+    assertThat(profile.getData().getSeenMobs().getSeen()).containsExactly("COW");
+  }
+
+  @Test
+  void lookingTowardAnEntityBehindABlockDoesNotDiscoverIt() {
+    SkillDiscovery discovery = (SkillDiscovery) adapt.core().getAdaptServer().getSkillRegistry().getSkill("discovery");
+    world.set(0, 62, 2, "stone");
+    world.spawn(Id.minecraft("cow"), new Loc(world, 0.5D, 62D, 3.5D), entity -> {});
+
+    discovery.onTick();
+    adapt.platform().scheduler().advance(2);
+
+    assertThat(profile.getData().getStat("discovery.mobs")).isZero();
+  }
+
+  @Test
   void vanillaXpPastTheBurstCapPaysNoDiscoveryXp() {
     player.setLevel(5);
     PlayerSkillLine line = profile.getData().getSkillLine("discovery");

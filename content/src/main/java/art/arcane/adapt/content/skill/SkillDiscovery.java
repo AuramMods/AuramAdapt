@@ -89,6 +89,7 @@ import art.arcane.adapt.platform.value.Vec3;
 import art.arcane.adapt.platform.world.BlockRef;
 import art.arcane.adapt.platform.world.BlockStateRef;
 import art.arcane.adapt.platform.world.Environment;
+import art.arcane.adapt.platform.world.RayHit;
 import art.arcane.adapt.platform.world.WorldRef;
 
 import java.util.List;
@@ -398,15 +399,13 @@ public class SkillDiscovery extends SimpleSkill<SkillDiscovery.Config> {
   }
 
   private void celebrateDiscovery(PlayerRef cause, Loc loc, double value, Id found) {
-    boolean force = getConfig().forceDiscoveryParticles;
-    FxPriority priority = force ? FxPriority.GAMEPLAY : FxPriority.AMBIENT;
+    boolean rare = value >= DISCOVERY_RARE_VALUE;
     if (Declarations.registered()) {
-      cue(loc, new FxCue(DiscoveryDeclarations.CUE_DISCOVERY_FIND, FxArgs.builder().flag("rare", value >= DISCOVERY_RARE_VALUE)
-          .flag("force", force).build()), priority, FxKind.AESTHETIC, cause, (FxEmitter fallback) -> {
-      });
+      discoveryCue(cause, loc, false, rare);
       return;
     }
-    boolean rare = value >= DISCOVERY_RARE_VALUE;
+    boolean force = getConfig().forceDiscoveryParticles;
+    FxPriority priority = force ? FxPriority.GAMEPLAY : FxPriority.AMBIENT;
     FxPresets.discovery(this, cause, loc.add(0D, 0.75D, 0D), FxArgs.builder().id("item", found).build(), found, priority,
         (FxEmitter accents) -> {
       if (force) {
@@ -416,6 +415,14 @@ public class SkillDiscovery extends SimpleSkill<SkillDiscovery.Config> {
         accents.chord(Sounds.BLOCK_AMETHYST_BLOCK_CHIME, 0.6F, 1.0F, Sounds.UI_TOAST_CHALLENGE_COMPLETE, 0.3F, 1.0F);
       }
     });
+  }
+
+  private void discoveryCue(PlayerRef player, Loc at, boolean entity, boolean rare) {
+    boolean force = getConfig().forceDiscoveryParticles;
+    FxArgs args = FxArgs.builder().entity("viewer", player.uuid()).flag("entity", entity)
+        .flag("rare", rare).flag("force", force).build();
+    cue(at, new FxCue(DiscoveryDeclarations.CUE_DISCOVERY_FIND, args),
+        force ? FxPriority.GAMEPLAY : FxPriority.AMBIENT, FxKind.AESTHETIC, player, fallback -> {});
   }
 
   /** A compass that floats up in front of the player and turns, with the biome named to clients that draw it. */
@@ -490,6 +497,10 @@ public class SkillDiscovery extends SimpleSkill<SkillDiscovery.Config> {
         new DiscoverySubject.Mob(bd))) {
       discovered.award(p, getConfig().discoverEntityTypeXP);
       addStat(p, "discovery.mobs", 1);
+      Loc feet = bd.location();
+      if (feet != null && Declarations.registered()) {
+        discoveryCue(p, feet.add(0D, bd.height() * 0.5D, 0D), true, false);
+      }
       found(p, p.location(), false);
     }
 
@@ -622,13 +633,22 @@ public class SkillDiscovery extends SimpleSkill<SkillDiscovery.Config> {
     }
 
     targetCheckThrottle.mark(playerId);
-    shouldReturnForPlayer(player, () -> seeTargetBlock(player));
+    shouldReturnForPlayer(player, () -> seeTarget(player));
   }
 
-  private void seeTargetBlock(PlayerRef player) {
+  private void seeTarget(PlayerRef player) {
     try {
-      BlockRef block = player.targetBlock(5);
       UUID playerId = player.uuid();
+      Loc eyes = player.eyeLocation();
+      RayHit sight = eyes.world().rayTrace(eyes.position(), eyes.direction(), 5D, false, 0D,
+          entity -> entity.isValid() && !playerId.equals(entity.uuid()));
+      if (sight != null && sight.entity() != null) {
+        lastTargetObservations.remove(playerId);
+        seeEntity(player, sight.entity());
+        return;
+      }
+
+      BlockRef block = player.targetBlock(5);
       if (block == null) {
         lastTargetObservations.remove(playerId);
         return;
@@ -657,7 +677,7 @@ public class SkillDiscovery extends SimpleSkill<SkillDiscovery.Config> {
         celebrateBiome(player, biome);
       }
     } catch (Throwable ex) {
-      AdaptApi.log().verbose("Failed to get target block for " + player.name() + ": "
+      AdaptApi.log().verbose("Failed to get discovery target for " + player.name() + ": "
           + ex.getClass().getSimpleName()
           + (ex.getMessage() == null ? "" : " - " + ex.getMessage()));
     }
