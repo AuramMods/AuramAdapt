@@ -53,6 +53,7 @@ import art.arcane.adapt.platform.event.EventPriority;
 import art.arcane.adapt.platform.event.Handle;
 import art.arcane.adapt.platform.event.entity.EntityDismountEvent;
 import art.arcane.adapt.platform.event.player.PlayerMoveEvent;
+import art.arcane.adapt.platform.protection.ProtectionCheck;
 import art.arcane.adapt.platform.value.Id;
 import art.arcane.adapt.platform.value.Loc;
 import art.arcane.adapt.platform.value.Rgb;
@@ -188,7 +189,7 @@ public class NetherStriderBond extends SimpleAdaptation<NetherStriderBond.Config
         return;
       }
 
-      Loc safe = findSafeLanding(loc, radius);
+      Loc safe = findSafeLanding(p, loc, radius);
       if (safe == null) {
         return;
       }
@@ -258,7 +259,11 @@ public class NetherStriderBond extends SimpleAdaptation<NetherStriderBond.Config
 
       p.setFallDistance(0F);
       addStat(p, "nether.strider-bond.lava-rescues", 1);
-      xp(p, getConfig().xpPerRescue);
+      long now = System.currentTimeMillis();
+      if (getStorageLong(p, "striderBondRescueXpNext", 0L) <= now) {
+        setStorage(p, "striderBondRescueXpNext", now + getConfig().rescueXpCooldownMillis);
+        xp(p, getConfig().xpPerRescue);
+      }
       cue(p.location(), FxCue.of(NetherDeclarations.Cues.RESCUE), FxPriority.TRANSITION, FxKind.AESTHETIC, p,
           (FxEmitter fx) -> {
             Looks.waveRig(this, p.location(), 0.4D, 1.6D, 12, new Rgb(230, 230, 234), FxKind.AESTHETIC, p);
@@ -293,7 +298,7 @@ public class NetherStriderBond extends SimpleAdaptation<NetherStriderBond.Config
         || (RESCUE_AIR.contains(feet) && (below.equals(LAVA) || (RESCUE_AIR.contains(below) && belowStriderHeight.equals(LAVA))));
   }
 
-  private Loc findSafeLanding(Loc origin, int radius) {
+  private Loc findSafeLanding(PlayerRef p, Loc origin, int radius) {
     WorldRef world = origin.world();
     if (world == null) {
       return null;
@@ -322,7 +327,10 @@ public class NetherStriderBond extends SimpleAdaptation<NetherStriderBond.Config
             }
 
             if (isPassable(world.blockAt(x, y + 1, z)) && isPassable(world.blockAt(x, y + 2, z))) {
-              return new Loc(world, x + 0.5D, y + 1D, z + 0.5D, origin.yaw(), origin.pitch());
+              Loc landing = new Loc(world, x + 0.5D, y + 1D, z + 0.5D, origin.yaw(), origin.pitch());
+              if (reachable(p, landing)) {
+                return landing;
+              }
             }
           }
         }
@@ -330,6 +338,17 @@ public class NetherStriderBond extends SimpleAdaptation<NetherStriderBond.Config
     }
 
     return null;
+  }
+
+  /** A landing the player may enter and can see from the eyes, so no rescue lands behind a wall or in a closed room. */
+  private boolean reachable(PlayerRef p, Loc landing) {
+    if (!allows(ProtectionCheck.REGION, p, landing, null)) {
+      return false;
+    }
+    Vec3 eye = p.eyeLocation().position();
+    Vec3 gap = landing.position().add(0D, 1D, 0D).subtract(eye);
+    double distance = gap.length();
+    return distance < 1.0E-6D || landing.world().rayTraceBlock(eye, gap, distance, false) == null;
   }
 
   private boolean isSolidGround(BlockRef b) {
@@ -420,6 +439,8 @@ public class NetherStriderBond extends SimpleAdaptation<NetherStriderBond.Config
     long xpIntervalMillis = 1500;
     @ConfigDoc(value = "Controls Xp Per Rescue for the Nether Strider Bond adaptation.", impact = "Higher values usually increase intensity, limits, or frequency; lower values reduce it.")
     double xpPerRescue = 30;
+    @ConfigDoc(value = "Milliseconds after a paid lava rescue before another rescue pays XP again; the rescue itself always happens.", impact = "Higher values stop mount-and-dismount loops from farming rescue XP.")
+    long rescueXpCooldownMillis = 60_000;
 
     public Config() {
       baseCost = 1;

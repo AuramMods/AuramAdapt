@@ -58,8 +58,9 @@ import java.util.function.DoubleSupplier;
 import java.util.function.Supplier;
 
 /**
- * Time in a Bottle's bottle: carried chrono bottles fill with time on a pulse, and right-clicking a furnace, brewing
- * stand, campfire, growable or baby animal spends that time to hurry it along.
+ * Time in a Bottle's bottle: the first carried chrono bottle that is not full (every one, if the server allows) fills
+ * with time on a pulse, and right-clicking a furnace, brewing stand, campfire, growable or baby animal spends that time
+ * to hurry it along.
  */
 public final class ChronosBottle {
   static final long CHARGE_INTERVAL_MILLIS = 1000L;
@@ -626,7 +627,8 @@ public final class ChronosBottle {
 
     int totalCookTime = furnace.cookTimeTotal();
     int currentCookTime = furnace.cookTime();
-    int remainingCookTime = Math.max(0, totalCookTime - currentCookTime);
+    // Stops one tick short so the furnace finishes the item itself; Spigot only completes on an exact match.
+    int remainingCookTime = Math.max(0, totalCookTime - 1 - currentCookTime);
     if (remainingCookTime <= 0) {
       return TimeSpendResult.none();
     }
@@ -639,27 +641,28 @@ public final class ChronosBottle {
       return TimeSpendResult.none();
     }
 
-    furnace.setCookTime((short) Math.min(totalCookTime, currentCookTime + advanceTicks));
+    furnace.setCookTime((short) (currentCookTime + advanceTicks));
 
     double spentSeconds = (advanceTicks / cookTicksPerStoredSecond) * spendMultiplier;
     return new TimeSpendResult(spentSeconds, advanceTicks, advanceTicks * config.get().xpPerCookTick);
   }
 
   private TimeSpendResult accelerateBrewingStand(BrewingStandRef stand, double storedSeconds, int level) {
+    // A brew time of 0 reads as idle and starts a fresh brew on new fuel, so the stand keeps its last tick.
     int brewingTime = stand.brewingTime();
-    if (brewingTime <= 0) {
+    if (brewingTime <= 1) {
       return TimeSpendResult.none();
     }
 
     double brewTicksPerStoredSecond = getBrewingTicksPerStoredSecond(level);
     double spendMultiplier = getBrewingSpendMultiplier();
     int affordableTicks = (int) Math.floor((storedSeconds / spendMultiplier) * brewTicksPerStoredSecond);
-    int advanceTicks = Math.min(brewingTime, Math.min(affordableTicks, getMaxBrewingTicksPerUse(level)));
+    int advanceTicks = Math.min(brewingTime - 1, Math.min(affordableTicks, getMaxBrewingTicksPerUse(level)));
     if (advanceTicks <= 0) {
       return TimeSpendResult.none();
     }
 
-    stand.setBrewingTime(Math.max(0, brewingTime - advanceTicks));
+    stand.setBrewingTime(brewingTime - advanceTicks);
 
     double spentSeconds = (advanceTicks / brewTicksPerStoredSecond) * spendMultiplier;
     return new TimeSpendResult(spentSeconds, advanceTicks, advanceTicks * config.get().xpPerBrewTick);
@@ -969,6 +972,9 @@ public final class ChronosBottle {
       TimeBottleFill.mark(stack, capped / Math.max(1D, maximum));
       inventory.setItem(slot, stack);
       reachedFull = reachedFull || (stored < maximum && capped >= maximum);
+      if (!config.get().chargeAllCarriedBottles) {
+        break;
+      }
     }
 
     if (reachedFull) {

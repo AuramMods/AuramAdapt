@@ -3355,7 +3355,7 @@ lore3 = "Erfordert eine Steinsäge in deiner Zweithand"
 lore = ["Tragbare Steinsäge auf Abruf", "Erfordert eine Steinsäge in deinem Inventar", "Erfordert eine Steinsäge in deiner Zweithand"]
 
 [adapt.axe.chop]
-usage = "Rechtsklick auf den untersten Stamm eines Baums"
+usage = "Schleichen und auf den untersten Stamm eines Baums rechtsklicken"
 name = "Axtschlag"
 short_name = "Schlag"
 description = "Fälle einen ganzen Baum von seinem untersten Stamm aus."
@@ -3390,8 +3390,7 @@ name = "Blattfresser"
 description = "Baue ganze Laubbüschel auf einmal ab."
 lore1 = "Baut verbundenes Laub ab"
 lore2 = "Reichweite in Blöcken"
-lore3 = "So abgebautes Laub droppt nichts"
-lore = ["Baut verbundenes Laub ab", "Reichweite in Blöcken", "So abgebautes Laub droppt nichts"]
+lore = ["Baut verbundenes Laub ab", "Reichweite in Blöcken"]
 
 [adapt.axe.wood_miner]
 usage = "Schleichen und mit einer Axt einen Stamm abbauen"
@@ -3535,7 +3534,8 @@ name = "Gehärtete Deckung"
 description = "Geblockte Treffer können deine Ausrüstung härten und stellen ein wenig Schild- und Rüstungshaltbarkeit wieder her."
 lore1 = "Reparaturchance pro geblocktem Treffer"
 lore2 = "Wiederhergestellte Haltbarkeit pro Reparatur"
-lore = ["Reparaturchance pro geblocktem Treffer", "Wiederhergestellte Haltbarkeit pro Reparatur"]
+lore3 = "Höchstanteil des Trefferverschleißes, der wiederhergestellt wird"
+lore = ["Reparaturchance pro geblocktem Treffer", "Wiederhergestellte Haltbarkeit pro Reparatur", "Höchstanteil des Trefferverschleißes, der wiederhergestellt wird"]
 
 [adapt.blocking.shieldbearers_resolve]
 name = "Entschlossenheit des Schildträgers"
@@ -3644,11 +3644,12 @@ max_stored_lore = "Maximal gespeicherte Zeit"
 
 [adapt.chronos.aberrant_touch]
 name = "Abweichende Berührung"
-description = "Nahkampftreffer stapeln Langsamkeit auf Kosten von Hunger, mit strengen PvP-Grenzen. Fünf Stapel halten das Ziel fest."
+description = "Nahkampftreffer stapeln Langsamkeit auf Kosten von Hunger, mit strengen PvP-Grenzen. Fünf Stapel halten eine Kreatur fest und verlangsamen einen Spieler stärker."
 lore1 = "Nahkampfangriffe verursachen stapelbare Langsamkeit"
 lore2 = "Obergrenze der Langsamkeitsdauer bei Mobs"
 lore3 = "Obergrenze der Langsamkeitsstufe bei Spielern"
-root_lore = "{stacks} Stapel verwurzeln das Ziel für {seconds} s"
+root_lore = "{stacks} Stapel verwurzeln eine Kreatur für {seconds} s"
+root_player_lore = "Spieler erhalten stattdessen Langsamkeit {level} für {seconds} s"
 lore = ["Nahkampfangriffe verursachen stapelbare Langsamkeit", "Obergrenze der Langsamkeitsdauer bei Mobs", "Obergrenze der Langsamkeitsstufe bei Spielern"]
 
 [adapt.chronos.instant_recall]
@@ -3940,7 +3941,7 @@ lore = ["Stapelherstellungen ziehen auch passende Zutaten aus deinem Inventar", 
 
 [adapt.crafting.thrifty_hands]
 name = "Sparsame Hände"
-description = "Herstellungen mit mindestens drei verschiedenen Materialien haben eine Chance, eine Zutateneinheit zu erstatten."
+description = "Herstellungen mit mindestens drei verschiedenen Materialien haben eine Chance, eine Zutateneinheit zu erstatten. Seltene Zutaten wie Schmiedevorlagen und Netherstern kommen fast nie zurück."
 lore1 = "Chance, eine Zutateneinheit zurückzuerhalten (3+ verschiedene Materialien)"
 lore = ["Chance, eine Zutateneinheit zurückzuerhalten (3+ verschiedene Materialien)"]
 
@@ -4123,9 +4124,9 @@ lore = ["Max. Gesamtstufen der Verzauberungen", "Kann keinen Gegenstand verzaube
 [adapt.enchanting.return]
 name = "XP-Rückgabe"
 description = "Ausgeführte Verzauberungen geben regelmäßig eine begrenzte normale Erfahrungskugel zurück."
-lore1 = "Abgeschlossene Verzauberungen geben nach einer Abklingzeit Vanilla-XP zurück"
-lore2 = "Erfahrungspunkte pro Verzauberung"
-lore = ["Abgeschlossene Verzauberungen geben nach einer Abklingzeit Vanilla-XP zurück", "Erfahrungspunkte pro Verzauberung"]
+lore1 = "Verzauberungen im Überlebensmodus geben nach einer Abklingzeit Vanilla-XP zurück, nie mehr als sie gekostet haben"
+lore2 = "Max. Erfahrungspunkte pro Verzauberung"
+lore = ["Verzauberungen im Überlebensmodus geben nach einer Abklingzeit Vanilla-XP zurück, nie mehr als sie gekostet haben", "Max. Erfahrungspunkte pro Verzauberung"]
 
 [adapt.enchanting.anvil_savant]
 name = "Amboss-Meister"
@@ -5409,7 +5410,7 @@ lore = ["Sekunden, die die Spur hält", "Blöcke, aus denen du die Spur sehen ka
 [adapt.hunter.snare_line]
 usage = "Die Schlinge aus Faden und Eisen herstellen, dann auf den Boden rechtsklicken"
 name = "Schlingenfalle"
-description = "Schlingen des Jägers halten feindselige Mobs, die hineinlaufen, kurz fest."
+description = "Schlingen des Jägers halten feindselige Mobs, die hineinlaufen, kurz fest. Bosse, Wärter und Großwächter sind immun."
 item = "Schlinge des Jägers"
 lore1 = "Sekunden, die Kreaturen festgehalten werden"
 lore2 = "Auslösungen pro Schlinge"
@@ -6013,8 +6014,8 @@ lore = ["Perlen, Augen und Rissbewegungen geben Resistenz", "Auch bei Blinzeln, 
 [adapt.rift.visage]
 name = "Riss-Antlitz"
 description = "Endermen bleiben ruhig, solange du Enderperlen trägst."
-lore1 = "Endermen werden nicht aggressiv, wenn du Enderperlen in deinem Inventar hast."
-lore = ["Endermen werden nicht aggressiv, wenn du Enderperlen in deinem Inventar hast."]
+lore1 = "Endermen werden nicht aggressiv, wenn du Enderperlen in deinem Inventar hast, außer du schlägst sie."
+lore = ["Endermen werden nicht aggressiv, wenn du Enderperlen in deinem Inventar hast, außer du schlägst sie."]
 
 [adapt.rift.void_magnet]
 usage = "Schleichen, um Gegenstände anzuziehen."
@@ -6537,6 +6538,10 @@ xporb = "Erfahrungskugel"
 contents = "Enthält {experience} {skill}-Erfahrung"
 use = "Rechtsklick, um diese Erfahrung zu erlangen"
 
+[adapt.snippets.orb]
+skipped = "Übersprungen: {skills}."
+unusable = "Nichts in dieser Kugel kann verwendet werden."
+
 [adapt.snippets.effects]
 enabled = "Ästhetische Effekte deiner Fähigkeiten sind an."
 disabled = "Ästhetische Effekte deiner Fähigkeiten sind aus."
@@ -6592,11 +6597,12 @@ lore = ["Endermen ignorieren dich beim Schleichen", "Endermen ignorieren dich im
 
 [adapt.stealth.silent_step]
 name = "Leiser Schritt"
-description = "Grundlegende Tarnung für Rückenstiche, Taschendieb und Meucheln. Schleichen, Unsichtbarkeit oder ein Schattenköder halten dich unentdeckt."
+description = "Grundlegende Tarnung für Rückenstiche, Taschendieb und Meucheln. Schleichen, Unsichtbarkeit oder ein Schattenköder halten dich unentdeckt. Mobs, die dich entdecken oder die du triffst, wehren sich weiterhin, und Bosse, Wärter und Phantome durchschauen sie."
 lore1 = "Zusätzlicher Radius zum Abschütteln von Mobs"
 lore2 = "Rückenstich-Schadensbonus gegen Kreaturen"
 lore3 = "Rückenstich-Schadensbonus gegen Spieler"
-lore = ["Zusätzlicher Radius zum Abschütteln von Mobs", "Rückenstich-Schadensbonus gegen Kreaturen", "Rückenstich-Schadensbonus gegen Spieler"]
+lore4 = "Zusätzliche Blöcke, die du beim Schleichen fallen kannst"
+lore = ["Zusätzlicher Radius zum Abschütteln von Mobs", "Rückenstich-Schadensbonus gegen Kreaturen", "Rückenstich-Schadensbonus gegen Spieler", "Zusätzliche Blöcke, die du beim Schleichen fallen kannst"]
 
 [adapt.stealth.shadow_decoy]
 usage = "Aufhören zu schleichen."
@@ -6744,9 +6750,9 @@ lore = ["Bonusschaden", "Schadensverringerung"]
 usage = "Schleichen und mit einem Schwert auf einen Schleifstein rechtsklicken"
 name = "Schleifstein-Ritual"
 description = "Schleife für Haltbarkeit und Erfahrungsstufen einen vorübergehenden Schärfebonus auf dein Schwert."
-lore1 = "Schärfe-Stufe"
+lore1 = "Bonusschaden bei Schwerttreffern"
 lore2 = "Buff-Dauer"
-lore = ["Schärfe-Stufe", "Buff-Dauer"]
+lore = ["Bonusschaden bei Schwerttreffern", "Buff-Dauer"]
 
 [adapt.sword.crescent_guard]
 name = "Halbmondwache"
@@ -6899,6 +6905,7 @@ lore1 = "Tödliche Schläge schleudern suchende Leichenlanzen, auch bei Kettent�
 lore2 = "Die festen Lebenskosten sinken von 3 Herzen auf 1 Herz und unterliegen normaler Schadensminderung"
 lore3 = "Max. Lanzen pro Kette: "
 max = "Max. Lanzen pro Kette: {level}"
+max_damage = "Max. Lanzenschaden: {damage}"
 lore = ["Tödliche Schläge schleudern suchende Leichenlanzen, auch bei Kettentötungen durch Lanzen", "Die festen Lebenskosten sinken von 3 Herzen auf 1 Herz und unterliegen normaler Schadensminderung", "Max. Lanzen pro Kette: "]
 
 [adapt.tragoul.blood_pact]
@@ -7085,10 +7092,6 @@ lore = ["Max. Absorption", "Absorption pro Sekunde", "Kampfsperre"]
 merge_two_of_your_skills = "Zwei deiner Fertigkeiten zu einer mutierten Fertigkeit verschmelzen. Das lässt sich nicht rückgängig machen."
 lead_skill = "Fertigkeit, die die Mutation anführt und ihr den Namen gibt"
 partner_skill = "Fertigkeit, die in die führende verschmilzt"
-remove_a_player_s_mutations = "Alle Mutationen eines Spielers entfernen; beide Ausgangsfertigkeiten jeder Mutation kehren zurück"
-unmutate = "Eine Mutation eines Spielers entfernen; beide Ausgangsfertigkeiten kehren zurück"
-unmutate_player = "Der Spieler, dessen Mutation entfernt wird"
-mutated_skill = "Die mutierte Fertigkeit, ihre führende oder ihre Partnerfertigkeit"
 orphans = "Gespeicherter Fortschritt, dessen Addon nicht installiert ist"
 orphans_list = "Gespeicherten Fortschritt eines Namensraums auflisten, den kein installierter Inhalt nutzt"
 orphans_refund = "Verwaiste Anpassungen eines Namensraums löschen und ihr Wissen erstatten"
@@ -7101,16 +7104,9 @@ debug_dump = "Einen Diagnosebericht erstellen und optional hochladen"
 debug_upload = "Den Bericht zu mclo.gs hochladen"
 adapt_debug_command = "Adapt-Debug-Befehl"
 adapt_skills_adaptations_and_admin_tools = "Adapt-Fähigkeiten, Anpassungen und Verwaltungstools"
-adaptation_level_to_apply = "Anzuwendende Anpassungsstufe"
-adaptation_to_modify_as_skill_adaptation = "Zu ändernde Anpassung, als herbalism/luck"
-adaptation_to_reset_skill_adaptation = "Zurückzusetzende Anpassung (herbalism/luck)"
 adaptation_to_set_as_skill_adaptation = "Festzulegende Anpassung, als herbalism/luck"
 amount_of_seconds = "Positive Dauer in Sekunden"
-assign_or_unassign_an_adaptation_for_a_player_as_if_learning_unlearning_it = "Einem Spieler eine Anpassung zuweisen oder entziehen, als würde er sie lernen / verlernen."
-boost_global_experience_gain = "Globalen Erfahrungsgewinn erhöhen."
-boost_target_player_experience_gain = "Erfahrungsgewinn des Zielspielers erhöhen."
 bypass_adapt_use_permission_checks_when_opening = "adapt.use-Berechtigungsprüfung beim Öffnen umgehen"
-bypass_costs_and_permanence_prerequisites_still_apply = "Kosten und Dauerhaftigkeit umgehen; Voraussetzungen gelten weiterhin"
 bypass_power_knowledge_and_permanence_checks = "Kraft-, Wissens- und Dauerhaftigkeitsprüfungen umgehen"
 clear_all_discovery_data_biomes_mobs_foods_items_recipes_etc = "Alle Entdeckungsdaten (Biome, Kreaturen, Nahrung, Gegenstände, Rezepte usw.) löschen"
 clear_all_player_data_xp_knowledge_adaptations_stats_discoveries_advancements_wisdom = "Alle Spielerdaten (XP, Wissen, Anpassungen, Statistiken, Entdeckungen, Fortschritte, Weisheit) löschen"
@@ -7120,11 +7116,8 @@ clear_the_stats_map = "Die Statistikkarte löschen"
 clear_xp_across_all_skill_lines = "XP in allen Fähigkeitslinien löschen"
 experience_per_orb = "Erfahrung pro Kugel"
 explicit_on_off_state_omit_to_toggle = "Expliziter An-/Aus-Zustand, weglassen zum Umschalten"
-generate_perms_for_adaptations = "Berechtigungen für Anpassungen erzeugen!"
-generate_perms_for_skills = "Berechtigungen für Fähigkeiten erzeugen!"
 give_a_knowledge_orb_to_yourself_or_a_target_player = "Dir selbst oder einem Zielspieler eine Wissenskugel geben"
 give_an_experience_orb_to_yourself_or_a_target_player = "Dir selbst oder einem Zielspieler eine Erfahrungskugel geben"
-gui_to_open_main_skill_name_or_adaptation_name = "Zu öffnende GUI: main, skill:<name> oder adaptation:<name>"
 knowledge_per_orb = "Wissen pro Kugel"
 level_between_0_and_100 = "Stufe zwischen 0 und 100"
 level_between_0_and_100_clamped_to_the_adaptation_max = "Stufe zwischen 0 und 100, begrenzt auf das Maximum der Anpassung"
@@ -7132,20 +7125,12 @@ open_the_adapt_gui = "Adapt-GUI öffnen"
 open_the_in_game_adapt_config_editor = "Adapt-Konfigurationseditor im Spiel öffnen"
 particle_type_to_spawn = "Zu erzeugender Partikeltyp"
 permanently_delete_all_adapt_data_for_a_player = "Alle Adapt-Daten eines Spielers dauerhaft löschen"
-permanently_delete_all_adapt_data_for_a_player_requires_adapt_clear_run_twice_to_confirm = "Löscht alle Adapt-Daten eines Spielers dauerhaft. Erfordert die Berechtigung adapt.clear. Zur Bestätigung zweimal ausführen."
 play_a_sound_at_your_location_for_testing = "Zum Testen einen Sound an deinem Standort abspielen!"
-reset_a_skill_config_to_defaults = "Konfiguration einer Fähigkeit auf Standard zurücksetzen"
-reset_all_configs_to_defaults_and_archive_the_old_settings = "ALLE Konfigurationen auf Standard zurücksetzen und die alten Einstellungen archivieren"
-reset_an_adaptation_config_to_defaults = "Konfiguration einer Anpassung auf Standard zurücksetzen"
 apply_config_files_edited_on_disk = "Auf der Festplatte bearbeitete Konfigurationsdateien übernehmen"
-reset_configs_to_defaults = "Konfigurationen auf Standard-Einstellungen zurücksetzen"
 reset_metrics_after_printing = "Metriken nach der Ausgabe zurücksetzen"
-set_a_player_s_skill_line_level_between_0_and_100_for_custom_ui_integration = "Fähigkeitslinien-Stufe eines Spielers für eigene UI-Integrationen zwischen 0 und 100 festlegen."
 set_an_adaptation_level_between_0_and_100_if_the_player_can_afford_it = "Eine Anpassungsstufe zwischen 0 und 100 festlegen, wenn der Spieler sie sich leisten kann."
 show_adapt_ticker_hotspots = "Adapt-Ticker-Hotspots anzeigen"
-skill_line_to_set = "Festzulegende Fähigkeitslinie"
 skill_name_or_all_random = "Name der Fähigkeit oder alle / zufällig"
-skill_to_reset = "Zurückzusetzende Fähigkeit"
 sound_to_play = "Abzuspielender Sound"
 strength_of_the_boost = "Additiver XP-Multiplikator von -0.99 bis 999"
 summon_a_particle_at_your_location_for_testing = "Zum Testen einen Partikel an deinem Standort erzeugen!"
@@ -7156,7 +7141,6 @@ theme_tone = "light oder dark, weglassen zum Umschalten"
 toggle_debug_mode_reveals_every_skill_and_adaptation_and_makes_learning_free_and_uncapped = "Debug-Modus umschalten: zeigt jede Fähigkeit und Anpassung an und macht das Lernen kostenlos und unbegrenzt"
 toggle_verbose_mode = "Ausführlichen Modus umschalten"
 top_results_to_print = "Anzahl der auszugebenden Top-Ergebnisse"
-true_to_learn_false_to_unlearn = "true zum Lernen, false zum Verlernen"
 unlearn_all_adaptations_across_all_skill_lines = "Alle Anpassungen in allen Fähigkeitslinien verlernen"
 golem_roster_and_admin_tools = "Golem-Liste und Verwaltungswerkzeuge"
 open_your_golem_roster = "Deine Golem-Liste öffnen"
@@ -7169,6 +7153,25 @@ item_id_a_category_such_as_golemancy_or_all = "Gegenstands-ID, eine Kategorie wi
 amount_of_each_item_defaults_to_1 = "Menge je Gegenstand, Standard 1"
 adapt_resource_pack = "Adapt-Ressourcenpaket"
 send_the_adapt_pack_again = "Das Adapt-Paket erneut senden"
+boost = "Den XP-Gewinn eines Spielers verstärken, oder aller Spieler mit global=true"
+boost_global = "Stattdessen alle Spieler verstärken; erfordert adapt.boost.global"
+gui_target = "main, eine Fähigkeit oder eine Anpassung"
+remove_mutations = "Eine oder alle Fähigkeitsmutationen eines Spielers entfernen; beide Ausgangsfähigkeiten kehren jeweils zurück"
+mutation_or_all = "Die mutierte Fähigkeit, ihre führende oder ihre Partnerfähigkeit, oder all"
+set = "Die Fähigkeits- oder Anpassungsstufe eines Spielers festlegen"
+set_skill = "Die Stufe einer oder aller Fähigkeitslinien eines Spielers festlegen"
+skill_or_all = "Eine Fähigkeit, oder all"
+add = "Einem Spieler XP oder Wissen geben"
+add_xp = "XP zu einer oder allen Fähigkeitslinien eines Spielers hinzufügen"
+xp_amount = "Hinzuzufügende XP, über 0"
+add_knowledge = "Wissen zu einer oder allen Fähigkeitslinien eines Spielers hinzufügen; ein negativer Betrag entfernt es"
+knowledge_amount = "Hinzuzufügendes Wissen, nicht 0"
+orb = "Erfahrungs- oder Wissenskugeln geben"
+config = "Die Adapt-Konfigurationen bearbeiten, neu laden und zurücksetzen"
+config_reset = "Eine Fähigkeit, eine Anpassung oder alle Konfigurationen auf Standardwerte zurücksetzen; all archiviert zuerst die alten Dateien"
+config_reset_target = "Eine Fähigkeits-ID, eine Anpassungs-ID oder all"
+debug_adaptation_permissions = "Die Nutzungsberechtigung jeder Anpassung in der Konsole ausgeben"
+debug_skill_permissions = "Die Nutzungsberechtigung jeder Fähigkeit in der Konsole ausgeben"
 
 [adapt.command.runtime]
 mutation_created = "{lead} und {partner} sind jetzt {mutation}."
@@ -7196,8 +7199,6 @@ power_held = "{skill}: {adaptation} auf Stufe {level} nutzt 1 Kraft."
 power_free = "{skill}: {adaptation} auf Stufe {level} nutzt keine Kraft."
 missing_permission = "Dir fehlt die Berechtigung '{permission}'."
 player_required_from_console = "Du musst einen Spieler angeben, wenn du diesen Befehl über die Konsole verwendest."
-player_required_from_console_short = "Du musst über die Konsole einen Spieler angeben."
-player_only_or_reference = "Du musst ein Spieler sein, um diesen Befehl zu verwenden, oder einen Spieler angeben."
 player_only = "Du musst ein Spieler sein, um diesen Befehl zu verwenden."
 operator_only = "Dieser Befehl kann nur von Server-Operatoren ausgeführt werden."
 boosted_xp = "XP für {seconds} Sekunden um {multiplier} erhöht."
@@ -7206,29 +7207,18 @@ skill_disabled = "Die Fähigkeit {skill} ist auf diesem Server deaktiviert."
 adaptation_disabled = "Die Anpassung {adaptation} ist auf diesem Server deaktiviert."
 gui_opened = "GUI für {target} für {player} geöffnet."
 gui_open_denied = "GUI {target} konnte für {player} nicht geöffnet werden – Berechtigung durch den Knoten adapt.use verweigert."
-unknown_gui_target = "Unbekanntes GUI-Ziel '{target}'. Verwende main, skill:<name> oder adaptation:<name>."
-configurator_required = "Du brauchst Operator-Status oder die Berechtigung 'adapt.configurator'."
-giving_all_orbs = "Alle Kugeln werden vergeben."
 giving_random_orb = "Eine zufällige Kugel wird vergeben."
 giving_skill_orb = "Eine {skill}-Kugel wird vergeben."
 no_skills_registered = "Es sind keine Fähigkeiten registriert."
 unknown_skill_orb = "Unbekannte Fähigkeit '{skill}'. Verwende einen Fähigkeitsnamen, all oder random."
 unknown_adaptation = "Unbekannte Anpassung: {adaptation}."
 no_adaptation_change = "Keine Änderung: {adaptation} bleibt für {player} auf Stufe {level}. Die Anfrage wurde abgelehnt (Kraft, Wissen oder Dauerhaftigkeit) oder war bereits angewendet; verwende force=true, um dies zu übergehen."
-learned_adaptation = "{adaptation} für {player} gelernt, jetzt auf Stufe {level}."
-unlearned_adaptation = "{adaptation} für {player} verlernt, jetzt auf Stufe {level}."
-unknown_adaptation_in_skill = "Unbekannte Anpassung \"{adaptation}\" in der Fähigkeit {skill}."
-unknown_adaptation_in_skill_plain = "Unbekannte Anpassung: {adaptation} in Fähigkeit {skill}."
 unknown_skill = "Unbekannte Fähigkeit: {skill}."
-unknown_skill_quoted = "Unbekannte Fähigkeit \"{skill}\"."
-skill_level_range = "Die Stufe der Fähigkeit muss zwischen 0 und 100 liegen."
-adaptation_level_range = "Die Stufe der Anpassung muss zwischen 0 und 100 liegen."
 skill_line_unavailable = "Fähigkeitslinie für {skill} konnte nicht ermittelt werden."
 set_skill_level = "{skill}-Stufe von {player} auf {level} gesetzt."
 adaptation_already_level = "Keine Änderung: {adaptation} ist bereits auf Stufe {level}."
 power_insufficient = "Nicht genug verfügbare Kraft. Benötigt: {needed}, vorhanden: {available}."
 knowledge_insufficient = "Nicht genug Wissen in {skill}. Benötigt: {needed}, vorhanden: {available}."
-knowledge_spend_failed = "Das benötigte Wissen ({knowledge}) konnte nicht ausgegeben werden."
 vault_insufficient_funds = "Der Spieler hat nicht genug Vault-Guthaben."
 vault_transaction_failed = "Die Vault-Transaktion ist fehlgeschlagen; der Fortschritt wurde nicht geändert."
 set_adaptation_level = "{adaptation} von {player} auf Stufe {level} gesetzt."
@@ -7258,15 +7248,11 @@ configs_archived = "{count} Konfigurationsdateien nach config-archive/{timestamp
 configs_reset = "{count} Konfigurationen auf Standard zurückgesetzt."
 unknown_toggle_state = "Unbekannter Zustand '{state}'. Verwende on oder off, oder lass ihn weg, um umzuschalten."
 debug_enabled = "Debug-Modus für {player} aktiviert: Alle Fähigkeiten und Anpassungen sind sichtbar, und das Lernen ist kostenlos und unbegrenzt. Der Schalter wird beim Ausloggen zurückgesetzt; währenddessen gelernte Anpassungen bleiben erhalten."
-debug_disabled = "Debug-Modus für {player} deaktiviert. Im Debug-Modus gelernte Anpassungen bleiben erhalten; verwende /adapt clear adaptations oder /adapt determine, um sie zu entfernen."
 verbose_enabled = "Ausführlicher Modus ist jetzt aktiviert."
 verbose_disabled = "Ausführlicher Modus ist jetzt deaktiviert."
 permissions_printed = "Die Berechtigungen wurden in der Konsole ausgegeben."
 particle_data_required = "Partikel {particle} benötigt Daten vom Typ {type} und kann mit diesem Befehl nicht erzeugt werden."
 unknown_adapt_command = "Unbekannter Adapt-Befehl."
-insufficient_permissions = "Unzureichende Berechtigungen."
-parameters_ignored = "Parameter ignoriert: {parameters}"
-no_description = "Keine Beschreibung"
 perf_ability_checks = "Fähigkeitsprüfungen: {perSecond}/s ({perMinute}/m)"
 perf_successful_checks = "Erfolgreiche Prüfungen: {perSecond}/s ({perMinute}/m)"
 perf_cache_hit_ratio = "Trefferquote des Aktivlevel-Caches: {ratio} ({hits} Treffer, {misses} Fehlschläge)"
@@ -7294,6 +7280,24 @@ golem_return_entry = "{id}: Besitzer {owner}, Knoten {type}."
 golem_return_outcome = "Nutze outcome=list, delivered oder missing. missing nur wählen, wenn sicher kein Gegenstand geliefert wurde."
 golem_return_unavailable = "Die Knotenrückgabe ist nicht verfügbar, bereits geklärt oder noch in Bearbeitung. Lade ihren Chunk und versuche es erneut."
 golem_return_resolved = "Knotenrückgabe {id} als {outcome} erfasst."
+gui_target_unknown = "Unbekanntes GUI-Ziel '{target}'. Verwende main, eine Fähigkeit oder eine Anpassung."
+debug_mode_disabled = "Debug-Modus für {player} deaktiviert. Im Debug-Modus gelernte Anpassungen bleiben erhalten; entferne sie mit /adapt clear adaptations oder /adapt set adaptation."
+command_failed = "Der Befehl ist fehlgeschlagen: {reason}"
+not_applied = "Fehlgeschlagen für {items}."
+reason_unavailable = "nicht verfügbar"
+reason_disabled = "deaktiviert"
+reason_cancelled = "von einem anderen Plugin gestoppt"
+level_range = "Die Stufe muss zwischen 0 und 100 liegen."
+amount_not_positive = "Der Betrag muss über 0 liegen."
+amount_zero = "Der Betrag darf nicht 0 sein."
+set_skill_levels = "{count} Fähigkeitslinien von {player} auf Stufe {level} gesetzt."
+added_xp = "{amount} XP zu {skill} für {player} hinzugefügt."
+added_xp_all = "{amount} XP zu {count} Fähigkeitslinien von {player} hinzugefügt."
+added_knowledge = "{skill}-Wissen von {player} um {amount} geändert."
+added_knowledge_all = "Wissen von {count} Fähigkeitslinien von {player} um {amount} geändert."
+giving_orbs = "Eine Kugel für {count} Fähigkeiten wird gegeben."
+global_boost_with_player = "Ein globaler Boost gilt für alle Spieler. Lass player= weg."
+unknown_config_target = "Unbekannte Fähigkeit oder Anpassung: {target}."
 [adapt.language.menu]
 your_language = "Deine Sprache"
 reset_your_language = "Eigene Sprachauswahl zurücksetzen"
@@ -8623,7 +8627,7 @@ water = "Atmet unter Wasser; schützt Frost vor Wasserschaden"
 swim = "Bewegungseffizienz im Wasser: +{value}"
 channels = "Bis zu {value} Kanäle auswählen"
 retry = "Wartezeit nach fehlgeschlagenen Aufgaben: {value}% kürzer"
-yield = "Geeignete Arbeitsbeute: {value}% Verdopplungschance"
+yield = "Geeignete Arbeitsbeute: {value}% Verdopplungschance (verzauberte Gegenstände ausgenommen)"
 weakness = "Angriffe verursachen Schwäche {level} für {value} Sekunden"
 armor = "Rüstung: +{value}"
 toughness = "Rüstungshärte: +{value}"
@@ -8898,6 +8902,10 @@ description = ["Vom Server erlaubte Präferenzwerte.", "Auswirkung: Nur aufgefü
 [adapt.config.fields.core.effects]
 label = "Effekte"
 description = ["Steuert Effekte im Abschnitt core.effects."]
+
+[adapt.config.fields.core.effects.mode]
+label = "Effektmodus"
+description = ["Wie Effekte von Fähigkeiten und Anpassungen gezeichnet werden: FULL, SIMPLE oder PER_PLAYER.", "Auswirkung: FULL zeichnet jeden Effekt wie vorgesehen: Client-Modelle auf dem Mod-Client, sonst Display-Entity-Aufbauten. SIMPLE ersetzt Modelle und Aufbauten durch kleine Vanilla-Partikel in der Farbe der Fähigkeit samt den Klängen des Effekts, sichtbar für alle in der Nähe. PER_PLAYER zeichnet dieselben Partikel und spielt die Klänge nur für den Spieler, der den Effekt ausgelöst hat; Effekte ohne auslösenden Spieler sieht niemand. Funktionale Effekte wie Pings, Reichweitenmarkierungen und Vorwarnungen werden in jedem Modus wie bei FULL gezeichnet. Im laufenden Betrieb neu ladbar."]
 
 [adapt.config.fields.core.effects.aestheticParticles]
 label = "Ästhetische Partikel"
@@ -9523,6 +9531,10 @@ description = ["Abklingzeit zwischen Aktivierungen der Fähigkeit Brauen."]
 label = "Wurftrank-Multiplikator"
 description = ["Skalierung für die Fähigkeit Brauen."]
 
+[adapt.config.fields.skills.brewing.drinkEffectPowerCap]
+label = "Obergrenze der Effektstärke beim Trinken"
+description = ["Höchste Stärke eigener Effekte, die Summe aus (Verstärkung + 1) mal Sekunden, die zu Trink-XP zählt.", "Auswirkung: Niedrigere Werte verhindern, dass verlängerte Tränke viel mehr einbringen als normale."]
+
 [adapt.config.fields.skills.chronos.playerPreferences]
 label = "Spielerpräferenzen"
 description = ["Steuert „Spielerpräferenzen“ für die Fähigkeit Chronos."]
@@ -9630,6 +9642,10 @@ description = ["Steuert „Abnehmender Ertrag: Untergrenze (Trank der Schnelligk
 [adapt.config.fields.skills.chronos.speedPotionResetWindow]
 label = "Rücksetzfenster für Trank der Schnelligkeit"
 description = ["Steuert „Rücksetzfenster für Trank der Schnelligkeit“ für die Fähigkeit Chronos."]
+
+[adapt.config.fields.skills.chronos.speedPotionClockXpCap]
+label = "Uhr-XP-Obergrenze für Trank der Schnelligkeit"
+description = ["Höchste Chronos-XP, auf die eine Uhr einen Trank der Schnelligkeit anheben kann.", "Auswirkung: Die Uhr senkt die XP eines Tranks nie; niedrigere Werte machen Trank-Spam mit Uhr weniger lohnend."]
 
 [adapt.config.fields.skills.chronos.survivalXPPerMinute]
 label = "Überlebens-XP pro Minute"
@@ -14247,6 +14263,10 @@ description = ["Skalierung für die Anpassung „Gehärtete Deckung“."]
 label = "XP pro reparierter Haltbarkeit"
 description = ["XP-Gewinn-Einstellung für die Anpassung „Gehärtete Deckung“."]
 
+[adapt.config.fields.adaptations.blocking.tempered_guard.maxWearShareRepaired]
+label = "Max. reparierter Verschleißanteil"
+description = ["Größter Anteil des Schildverschleißes eines geblockten Treffers, den eine Härtung wiederherstellen kann, aufgeteilt auf Schild und Rüstung.", "Auswirkung: Höhere Werte reparieren mehr pro Treffer; ab 1 macht eine glückliche Härtung den ganzen Treffer ungeschehen."]
+
 [adapt.config.fields.adaptations.brewing.absorption.playerPreferences]
 label = "Spielerpräferenzen"
 description = ["Server-Standardwerte und erlaubte Auswahlmöglichkeiten für die Spielerpräferenzen dieser Anpassung.", "Auswirkung: Jedes registrierte Steuerelement kann gesperrt oder eingeschränkt werden, ohne die gespeicherten Auswahlen anderer Spieler zu ändern."]
@@ -14890,6 +14910,14 @@ description = ["Dauer oder Zeitsteuerung für die Anpassung „Abweichende Berü
 [adapt.config.fields.adaptations.chronos.aberrant_touch.rootAmplifier]
 label = "Festwurzel-Verstärker"
 description = ["Steuert „Festwurzel-Verstärker“ für die Anpassung „Abweichende Berührung“."]
+
+[adapt.config.fields.adaptations.chronos.aberrant_touch.playerRootDurationTicks]
+label = "Spieler-Wurzeldauer (Ticks)"
+description = ["Ticks der starken Verlangsamung, die ein Spieler statt der Verwurzelung erhält.", "Auswirkung: Höhere Werte halten Spieler länger fest."]
+
+[adapt.config.fields.adaptations.chronos.aberrant_touch.playerRootAmplifier]
+label = "Spieler-Wurzelverstärker"
+description = ["Langsamkeitsverstärker, den ein Spieler statt der Verwurzelung erhält; 3 ist Langsamkeit IV.", "Auswirkung: Höhere Werte verlangsamen Spieler stärker; ab 10 werden sie wie Kreaturen verwurzelt."]
 
 [adapt.config.fields.adaptations.chronos.aberrant_touch.stackResetMillis]
 label = "Stapel-Zurücksetzung (ms)"
@@ -15875,6 +15903,10 @@ description = ["Steuert „Ladung pro Sekunde“ für die Anpassung „Zeit in e
 label = "Ladung pro Sekunde pro Stufe"
 description = ["Steuert „Ladung pro Sekunde pro Stufe“ für die Anpassung „Zeit in einer Flasche“."]
 
+[adapt.config.fields.adaptations.chronos.time_bottle.chargeAllCarriedBottles]
+label = "Alle getragenen Flaschen laden"
+description = ["Lässt jede getragene Flasche jede Sekunde laden statt nur der ersten, die nicht voll ist.", "Auswirkung: Wahr vervielfacht die gespeicherte Zeit mit der Anzahl getragener Flaschen."]
+
 [adapt.config.fields.adaptations.chronos.time_bottle.maxPlayersPerPass]
 label = "Max. Spieler pro Durchlauf"
 description = ["Maximale Anzahl von Spielern mit dieser Anpassung, die in einem Flaschen-Ladedurchlauf verarbeitet werden.", "Auswirkung: Höhere Werte aktualisieren mehr Inventare sofort; niedrigere Werte verteilen die Inventararbeit auf dem Besitzer-Thread über mehrere Durchläufe."]
@@ -16679,6 +16711,14 @@ description = ["Zusätzliche Rückerstattungschance über die Stufen hinweg.", "
 label = "Rückerstattungschance (Max.)"
 description = ["Maximale Rückerstattungschance auf voller Stufe.", "Auswirkung: Höhere Werte heben die Obergrenze der Rückerstattungschance an."]
 
+[adapt.config.fields.adaptations.crafting.thrifty_hands.rareIngredients]
+label = "Seltene Zutaten"
+description = ["Zutaten, die nur selten erstattet werden. Gegenstands-IDs verwenden; ein führendes * passt auf jede ID, die mit dem Rest endet.", "Auswirkung: Füge Gegenstände hinzu, die fast nie durch eine Erstattung zurückkommen sollen."]
+
+[adapt.config.fields.adaptations.crafting.thrifty_hands.rareRefundChance]
+label = "Chance auf seltene Erstattung"
+description = ["Chance, dass eine Erstattung, die auf eine seltene Zutat fällt, diese zurückgibt; sonst kommt stattdessen eine gewöhnliche Zutat zurück.", "Auswirkung: Höhere Werte geben Schmiedevorlagen, Netherstern und andere seltene Teile öfter zurück."]
+
 [adapt.config.fields.adaptations.crafting.tinkerer.playerPreferences]
 label = "Spielerpräferenzen"
 description = ["Server-Standardwerte und erlaubte Auswahlmöglichkeiten für die Spielerpräferenzen dieser Anpassung.", "Auswirkung: Jedes registrierte Steuerelement kann gesperrt oder eingeschränkt werden, ohne die gespeicherten Auswahlen anderer Spieler zu ändern."]
@@ -17230,6 +17270,10 @@ description = ["Maximale Anzahl hervorgehobener Behälter pro Scan, intern auf 8
 [adapt.config.fields.adaptations.discovery.keen_eye.scanIntervalMillis]
 label = "Scanintervall (ms)"
 description = ["Millisekunden zwischen Sichtlinien-Scans für einen einzelnen Spieler.", "Auswirkung: Höhere Werte scannen seltener und verringern die Raytracing-Arbeit."]
+
+[adapt.config.fields.adaptations.discovery.keen_eye.maxRememberedGlimmers]
+label = "Höchstzahl gemerkter Schimmer"
+description = ["Höchstzahl an Truhen und Spawnern, die pro Spieler als bereits für die Schimmer-Meilensteine gezählt gemerkt werden.", "Auswirkung: Höhere Werte verhindern, dass mehr erneute Besuche wieder zählen, auf Kosten einer größeren Spielerdatei."]
 
 [adapt.config.fields.adaptations.discovery.polymath.playerPreferences]
 label = "Spielerpräferenzen"
@@ -25471,6 +25515,10 @@ description = ["XP-Gewinn-Einstellung für die Anpassung „Schreiter-Bindung“
 label = "XP pro Rettung"
 description = ["XP-Gewinn-Einstellung für die Anpassung „Schreiter-Bindung“."]
 
+[adapt.config.fields.adaptations.nether.strider_bond.rescueXpCooldownMillis]
+label = "Rettungs-XP-Abklingzeit (ms)"
+description = ["Millisekunden nach einer bezahlten Lavarettung, bevor eine weitere Rettung wieder XP gibt; die Rettung selbst findet immer statt.", "Auswirkung: Höhere Werte verhindern, dass Auf- und Absteigeschleifen Rettungs-XP farmen."]
+
 [adapt.config.fields.adaptations.nether.wither_harvest.playerPreferences]
 label = "Spielerpräferenzen"
 description = ["Server-Standardwerte und erlaubte Auswahlmöglichkeiten für die Spielerpräferenzen dieser Anpassung.", "Auswirkung: Jedes registrierte Steuerelement kann gesperrt oder eingeschränkt werden, ohne die gespeicherten Auswahlen anderer Spieler zu ändern."]
@@ -29235,6 +29283,14 @@ description = ["Bei true können alle nahen Kreaturen (auch friedliche) den verb
 label = "Sperrliste der Zieltypen"
 description = ["Entitätstypen, die von der Zielunterdrückung der Heimlichkeit NICHT ignoriert werden.", "Auswirkung: Hier gelistete Kreaturen können schleichende Spieler mit Heimlichkeit weiterhin entdecken oder anvisieren."]
 
+[adapt.config.fields.adaptations.stealth.silent_step.safeFallBlocksPerLevel]
+label = "Sichere Fallblöcke pro Stufe"
+description = ["Zusätzliche Blöcke, die ein schleichender Spieler pro Stufe von Leiser Schritt ohne Schaden fallen kann.", "Auswirkung: Höhere Werte mildern längere Stürze beim Schleichen."]
+
+[adapt.config.fields.adaptations.stealth.silent_step.retaliationMemoryMillis]
+label = "Gedächtnis für Vergeltung (ms)"
+description = ["Millisekunden, in denen ein vom Spieler verletzter Mob ihn beim Schleichen weiter anvisieren darf.", "Auswirkung: Höhere Werte lassen getroffene Mobs länger zurückschlagen."]
+
 [adapt.config.fields.adaptations.stealth.silent_step.threatScanIntervalMillis]
 label = "Bedrohungsscan-Intervall (ms)"
 description = ["Millisekunden zwischen Scans der Bedrohungswahrnehmung in der Nähe beim Schleichen.", "Auswirkung: Niedrigere Werte aktualisieren das Bedrohungsleuchten schneller, erhöhen aber die Häufigkeit von Scans naher Entitäten."]
@@ -32615,6 +32671,10 @@ description = ["Fester Schaden am Wirker, wenn eine Lanze der maximalen Stufe tr
 label = "Schadensmultiplikator gegen Ungerüstete"
 description = ["Schadensmultiplikator, wenn der Besitzer keine Rüstung trägt.", "Auswirkung: Höhere Werte belohnen das Kämpfen ohne angelegte Rüstung."]
 
+[adapt.config.fields.adaptations.tragoul.lance.maxLanceDamage]
+label = "Max. Lanzenschaden"
+description = ["Höchster Schaden einer Lanze nach allen Multiplikatoren.", "Auswirkung: Höhere Werte lassen Lanzen aus schweren tödlichen Schlägen härter treffen; Paarlanzen gehen ebenfalls von dieser Obergrenze aus."]
+
 [adapt.config.fields.adaptations.tragoul.last_rites.playerPreferences]
 label = "Spielerpräferenzen"
 description = ["Server-Standardwerte und erlaubte Auswahlmöglichkeiten für die Spielerpräferenzen dieser Anpassung.", "Auswirkung: Jedes registrierte Steuerelement kann gesperrt oder eingeschränkt werden, ohne die gespeicherten Auswahlen anderer Spieler zu ändern."]
@@ -32929,7 +32989,7 @@ description = ["Radius, in dem der Diener nach feindlichen Kreaturen zum Angreif
 
 [adapt.config.fields.adaptations.tragoul.skeletal_servant.xpPerSummon]
 label = "XP pro Beschwörung"
-description = ["XP pro Diener-Beschwörung.", "Auswirkung: Höhere Werte beschleunigen den Fähigkeitsfortschritt durch diese Anpassung."]
+description = ["XP pro Diener-Beschwörung in einen freien Rudelplatz; eine Beschwörung, die den ältesten Diener ersetzt, bringt nichts.", "Auswirkung: Höhere Werte beschleunigen den Fähigkeitsfortschritt durch diese Anpassung."]
 
 [adapt.config.fields.adaptations.tragoul.skeletal_servant.healthCostEnabled]
 label = "Gesundheitskosten aktiviert"
@@ -34507,6 +34567,7 @@ lore5 = "Salvenabklingzeit"
 name = "Köcher"
 arrows = "Pfeile"
 spectral_arrows = "Spektralpfeile"
+stacked = "Halte einen Köcher, keinen Stapel"
 
 [adapt.tool.ranged.snare_arrow]
 name = "Fangpfeil"
@@ -34711,7 +34772,7 @@ lore8 = "Anker wirken über Dimensionen hinweg"
 
 [adapt.upgrade.rift.voidborn]
 name = "Leerengeboren"
-description = "Tödlicher Schaden blinzelt dich in Sicherheit, Endermen ignorieren dich, und Schwebekraft gehorcht dir."
+description = "Tödlicher Schaden blinzelt dich in Sicherheit, Endermen ignorieren dich, außer du schlägst sie, und Schwebekraft gehorcht dir."
 lore1 = "Abklingzeit der Flucht"
 lore2 = "Dauer der Resistenz nach einer Flucht"
 lore3 = "Abklingzeit zum Lösen der Schwebekraft"
@@ -34798,6 +34859,7 @@ spawner_mob = "Kreatur: {mob}"
 spawner_worn = "Braucht {durability} Spitzhackenhaltbarkeit"
 
 [adapt.upgrade.pickaxe.earthshaker]
+usage = "Schleichen und Stein, Tiefenschiefer oder Obsidian abbauen"
 name = "Erderschütterer"
 description = "Bohre eine 3x3-Fläche mit Steintempo durch Stein, Tiefenschiefer und Obsidian und sprenge Erz mit Schürferladungen."
 lore1 = "Bohrgröße"
@@ -35063,6 +35125,7 @@ full = "Bandelier voll"
 nothing = "Kein Trank zum Laden"
 unreadable = "Tränke im Bandelier unlesbar"
 unstorable = "Dieser Trank kann nicht verstaut werden"
+stacked = "Halte ein Bandelier, keinen Stapel"
 
 [adapt.upgrade.discovery.omniscience]
 name = "Allwissenheit"
@@ -35425,8 +35488,7 @@ name = "Erdbrockenwerfer"
 description = "Schleudert abgebaute weiche Blöcke auf den nächsten feindseligen Mob. Der Drop fliegt zu dir zurück."
 lore1 = "Schadensmultiplikator"
 lore2 = "Wurfweite"
-lore3 = "Wurf-Abklingzeit"
-lore = ["Schadensmultiplikator", "Wurfweite", "Wurf-Abklingzeit"]
+lore = ["Schadensmultiplikator", "Wurfweite"]
 
 [adapt.pack]
 prompt = "Adapt-Buchmenüs"
@@ -35846,7 +35908,7 @@ lore2 = "Zeit nach der Herstellung"
 
 [adapt.mutated.signature.crafting.chronos.third]
 name = "Vertrautes Muster"
-description = "Dasselbe Rezept kurz darauf erneut herzustellen gibt einige Zutaten zurück. Jede Wiederholung erneuert das Zeitfenster."
+description = "Dasselbe Rezept kurz darauf erneut herzustellen gibt einige Zutaten zurück. Jede Wiederholung erneuert das Zeitfenster. Seltene Teile wie Netherstern kommen fast nie zurück."
 lore1 = "Zutaten zurück pro Wiederholung"
 lore2 = "Zeit bis zur Wiederholung der Herstellung"
 
@@ -37076,7 +37138,7 @@ lore3 = "Anteil des geheilten Schadens"
 
 [adapt.mutated.signature.architect.tragoul.second]
 name = "Knochenmarkmauerwerk"
-description = "Wenn Magisches Fundament ausläuft und dich über dem Abgrund lässt, läuft es auf Kosten deiner Gesundheit weiter und legt stattdessen Knochenblöcke."
+description = "Wenn Magisches Fundament ausläuft und dich über dem Abgrund lässt, läuft es auf Kosten deiner Gesundheit weiter und legt stattdessen Knochenblöcke. Es legt nur eine begrenzte Zahl alle paar Minuten."
 lore1 = "Knochenblöcke pro halbem Herz"
 lore2 = "Verbleibende Herzen beim Stoppen"
 
@@ -40123,7 +40185,7 @@ lore2 = "Zusätzliche Suchreichweite"
 
 [adapt.mutated.signature.ranged.hunter.second]
 name = "Fangbolzen"
-description = "Der Pfeil trägt die Schlinge. Ein getroffener Mob wird an Ort und Stelle gefangen, und ein Fehlschuss stellt die Schlinge am Landepunkt auf."
+description = "Der Pfeil trägt die Schlinge. Ein getroffener Mob wird an Ort und Stelle gefangen, und ein Fehlschuss stellt die Schlinge am Landepunkt auf. Bosse, Wärter und Großwächter schütteln sie ab."
 lore1 = "Festgehalten für"
 
 [adapt.mutated.signature.ranged.hunter.third]
@@ -42614,7 +42676,7 @@ lore1 = "Gesundheitsgrenze von Todesmal erhöht auf"
 
 [adapt.mutated.signature.stealth.hunter.first]
 name = "Pirschsteigerung"
-description = "Ein ungesehener Treffer beginnt eine Raubtierfokus-Steigerung auf dem Ziel schon teilweise aufgebaut und öffnet eine Blutspur, sodass die Jagd nach einem Hinterhalt ab dem ersten Hieb hart trifft."
+description = "Ein ungesehener Treffer beginnt die Steigerung von Spitzenräuber, das für Raubtierfokus steht, auf dem Ziel schon teilweise aufgebaut und öffnet eine Blutspur, sodass die Jagd nach einem Hinterhalt ab dem ersten Hieb hart trifft."
 lore1 = "Start der Steigerung, Anteil der vollen Steigerung"
 
 [adapt.mutated.signature.stealth.hunter.third]
@@ -42657,7 +42719,7 @@ lore1 = "Multiplikator der Trankdauer"
 
 [adapt.mutated.signature.stealth.enchanting.first]
 name = "Gestohlene Verzauberung"
-description = "Ein ungesehener Treffer auf einen Mob, der verzauberte Ausrüstung trägt oder hält, hebt dessen höchste Verzauberung auf ein Buch in deinem Inventar, und der Gegenstand des Mobs verliert sie. Einmal pro Mob."
+description = "Ein ungesehener Treffer auf einen Mob, der verzauberte Ausrüstung trägt oder hält, hebt dessen höchste Verzauberung auf ein Buch in deinem Inventar, und der Gegenstand des Mobs verliert sie. Einmal pro Mob. Ausrüstung, die der Mob aufgehoben hat, bleibt unberührt."
 lore1 = "Auf dem Buch verlorene Verzauberungsstufen"
 
 [adapt.mutated.signature.stealth.kinetics.second]
@@ -44231,15 +44293,15 @@ lost = "Die Adapt-Mod antwortet nicht mehr: {reason}. Verbinde dich neu, um weit
 
 [adapt.architect.gravity_shift]
 unlimited = "Kein Zeitlimit abseits der Weltschwerkraft"
-usage = "Shift plus Pfeiltaste: eine Richtung dreht auf diese Wand, Oben kippt an die Decke, Unten kehrt zurück, Links geht einen Schritt zurück"
+usage = "Shift plus Pfeiltaste dreht dich auf die Wand in dieser Richtung; der Pfeil zum Weltboden bringt dich zur normalen Schwerkraft zurück"
 name = "Schwerkraftwechsel"
-description = "Lenke deine eigene Schwerkraft mit den Pfeiltasten auf eine Wand oder die Decke. Shift und ein Pfeil dreht dich auf diese Wand, Hoch kippt dich an die Decke, Runter kehrt zurück, Links geht einen Schritt zurück."
+description = "Lenke deine eigene Schwerkraft mit den Pfeiltasten auf eine Wand oder die Decke. Shift und ein Pfeil dreht dich auf diese Wand, der Pfeil zum Weltboden bringt dich zur normalen Schwerkraft zurück."
 lore1 = "Sekunden ohne Weltschwerkraft"
 lore2 = "Vergebene Fallblöcke nach einem Wechsel"
 lore3 = "Dreht dich auf eine Wand in bis zu 3 Blöcken"
-lore4 = "Fügt den Deckenwechsel hinzu, Flächen in bis zu 8 Blöcken"
-lore5 = "Keine Fläche nötig; Flächenwahl bis 16 Blöcke"
-lore = ["Sekunden ohne Weltschwerkraft", "Vergebene Fallblöcke nach einem Wechsel", "Dreht dich auf eine Wand in bis zu 3 Blöcken", "Fügt den Deckenwechsel hinzu, Flächen in bis zu 8 Blöcken", "Keine Fläche nötig; Flächenwahl bis 16 Blöcke"]
+lore4 = "Dreht dich auf Flächen in bis zu 8 Blöcken"
+lore5 = "Drehungen brauchen keine Fläche in der Nähe"
+lore = ["Sekunden ohne Weltschwerkraft", "Vergebene Fallblöcke nach einem Wechsel", "Dreht dich auf eine Wand in bis zu 3 Blöcken", "Dreht dich auf Flächen in bis zu 8 Blöcken", "Drehungen brauchen keine Fläche in der Nähe"]
 
 [adapt.skill.architect.group]
 building = "Bauen"

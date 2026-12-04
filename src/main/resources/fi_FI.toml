@@ -3355,7 +3355,7 @@ lore3 = "Vaatii kivileikkurin toisessa kädessäsi"
 lore = ["Kannettava kivileikkuri tarvittaessa", "Vaatii kivileikkurin tavaraluettelossasi", "Vaatii kivileikkurin toisessa kädessäsi"]
 
 [adapt.axe.chop]
-usage = "Napsauta puun alinta tukkia oikealla"
+usage = "Hiivi ja napsauta puun alinta tukkia oikealla"
 name = "Kirveenhakkuu"
 short_name = "Hakkuu"
 description = "Kaada koko puu sen alimmasta tukista."
@@ -3390,8 +3390,7 @@ name = "Lehtilouhija"
 description = "Riko kokonaiset lehtirykelmät kerralla."
 lore1 = "Louhii yhtenäiset lehdet"
 lore2 = "Kantama lohkoina"
-lore3 = "Näin rikotut lehdet eivät pudota mitään"
-lore = ["Louhii yhtenäiset lehdet", "Kantama lohkoina", "Näin rikotut lehdet eivät pudota mitään"]
+lore = ["Louhii yhtenäiset lehdet", "Kantama lohkoina"]
 
 [adapt.axe.wood_miner]
 usage = "Hiivi ja riko tukki kirveellä"
@@ -3535,7 +3534,8 @@ name = "Karaistu torjunta"
 description = "Torjutut osumat voivat karaista varusteitasi ja palauttaa hieman kilven ja panssarin kestävyyttä."
 lore1 = "Korjausmahdollisuus torjuttua osumaa kohden"
 lore2 = "Korjausta kohden palautuva kestävyys"
-lore = ["Korjausmahdollisuus torjuttua osumaa kohden", "Korjausta kohden palautuva kestävyys"]
+lore3 = "Iskun kulumasta palautettava enimmäisosuus"
+lore = ["Korjausmahdollisuus torjuttua osumaa kohden", "Korjausta kohden palautuva kestävyys", "Iskun kulumasta palautettava enimmäisosuus"]
 
 [adapt.blocking.shieldbearers_resolve]
 name = "Kilvenkantajan päättäväisyys"
@@ -3644,11 +3644,12 @@ max_stored_lore = "Suurin tallennettu aika"
 
 [adapt.chronos.aberrant_touch]
 name = "Poikkeava kosketus"
-description = "Lähitaisteluosumat kasauttavat hitautta nälän hinnalla, tiukoin PvP-rajoin. Viisi pinoa juurruttaa kohteen paikalleen."
+description = "Lähitaisteluosumat kasauttavat hitautta nälän hinnalla, tiukoin PvP-rajoin. Viisi pinoa juurruttaa olennon paikalleen ja hidastaa pelaajaa enemmän."
 lore1 = "Lähitaisteluiskut lisäävät pinoutuvaa hitautta"
 lore2 = "Hitauden keston raja olennoille"
 lore3 = "Hitauden tason raja pelaajille"
-root_lore = "{stacks} pinoa juurruttaa kohteen {seconds} s ajaksi"
+root_lore = "{stacks} pinoa juurruttaa olennon {seconds} s ajaksi"
+root_player_lore = "Pelaajat saavat sen sijaan Hitauden {level} {seconds} s ajaksi"
 lore = ["Lähitaisteluiskut lisäävät pinoutuvaa hitautta", "Hitauden keston raja olennoille", "Hitauden tason raja pelaajille"]
 
 [adapt.chronos.instant_recall]
@@ -3940,7 +3941,7 @@ lore = ["Erävalmistukset vetävät myös vastaavat raaka-aineet tavaraluettelos
 
 [adapt.crafting.thrifty_hands]
 name = "Säästäväiset kädet"
-description = "Vähintään kolmesta eri materiaalista tehdyt valmistukset voivat palauttaa yhden raaka-aineen."
+description = "Vähintään kolmesta eri materiaalista tehdyt valmistukset voivat palauttaa yhden raaka-aineen. Harvinaiset raaka-aineet, kuten takomamallit ja Netherin tähdet, palaavat tuskin koskaan."
 lore1 = "mahdollisuus palauttaa yksi raaka-aineyksikkö (3+ eri materiaalia)"
 lore = ["mahdollisuus palauttaa yksi raaka-aineyksikkö (3+ eri materiaalia)"]
 
@@ -4123,9 +4124,9 @@ lore = ["Lumoustasojen kokonaisenimmäismäärä", "Esinettä ei voi lumota yli 
 [adapt.enchanting.return]
 name = "Kokemuksen palautus"
 description = "Tehdyt lumoukset palauttavat ajoittain rajatun peruspelin kokemuspallon."
-lore1 = "Valmiit lumoukset palauttavat vanilla-kokemusta jäähyajan jälkeen"
-lore2 = "Kokemuspisteet lumousta kohden"
-lore = ["Valmiit lumoukset palauttavat vanilla-kokemusta jäähyajan jälkeen", "Kokemuspisteet lumousta kohden"]
+lore1 = "Selviytymistilan lumoukset palauttavat vanilla-kokemusta jäähyajan jälkeen, ei koskaan enempää kuin ne maksoivat"
+lore2 = "Enintään kokemuspisteitä lumousta kohden"
+lore = ["Selviytymistilan lumoukset palauttavat vanilla-kokemusta jäähyajan jälkeen, ei koskaan enempää kuin ne maksoivat", "Enintään kokemuspisteitä lumousta kohden"]
 
 [adapt.enchanting.anvil_savant]
 name = "Alasimen taituri"
@@ -5409,7 +5410,7 @@ lore = ["Sekuntia, jotka jälki kestää", "Lohkoja, joiden päästä näet jäl
 [adapt.hunter.snare_line]
 usage = "Valmista ansa langasta ja raudasta ja napsauta sitten maata oikealla"
 name = "Ansalinja"
-description = "Metsästäjän ansat juurruttavat ne ylittävät vihamieliset olennot hetkeksi paikalleen."
+description = "Metsästäjän ansat juurruttavat ne ylittävät vihamieliset olennot hetkeksi paikalleen. Pomot, vartijat ja vanhimmat vartijat ovat immuuneja."
 item = "Metsästäjän ansa"
 lore1 = "Sekuntia, jotka olennot ovat juurtuneina"
 lore2 = "Laukaisukertoja ansaa kohden"
@@ -6013,8 +6014,8 @@ lore = ["Helmet, silmät ja repeämäliikkeet antavat Vastustuksen", "Myös väl
 [adapt.rift.visage]
 name = "Repeämänaamio"
 description = "Endermiehet pysyvät rauhallisina, kun kannat äärihelmiä."
-lore1 = "Endermiehet eivät muutu aggressiivisiksi, jos sinulla on enderhelmiä tavaraluettelossasi."
-lore = ["Endermiehet eivät muutu aggressiivisiksi, jos sinulla on enderhelmiä tavaraluettelossasi."]
+lore1 = "Endermiehet eivät muutu aggressiivisiksi, jos sinulla on enderhelmiä tavaraluettelossasi, ellet lyö niitä."
+lore = ["Endermiehet eivät muutu aggressiivisiksi, jos sinulla on enderhelmiä tavaraluettelossasi, ellet lyö niitä."]
 
 [adapt.rift.void_magnet]
 usage = "Hiivi vetääksesi esineitä."
@@ -6537,6 +6538,10 @@ xporb = "Kokemuspallo"
 contents = "Sisältää {experience} kokemusta ({skill})"
 use = "Napsauta hiiren oikealla painikkeella saadaksesi tämän kokemuksen"
 
+[adapt.snippets.orb]
+skipped = "Ohitettu: {skills}."
+unusable = "Mitään tässä pallossa ei voi käyttää."
+
 [adapt.snippets.effects]
 enabled = "Kykyjesi esteettiset tehosteet ovat päällä."
 disabled = "Kykyjesi esteettiset tehosteet ovat pois päältä."
@@ -6592,11 +6597,12 @@ lore = ["Endermanit eivät huomioi sinua hiipiessäsi", "Endermanit eivät huomi
 
 [adapt.stealth.silent_step]
 name = "Hiljainen askel"
-description = "Selkäpuukotusten, Taskuvarkaan ja Salamurhan peruspiiloutuminen. Hiipiminen, näkymättömyys tai Varjohoukutin pitää sinut huomaamattomana."
+description = "Selkäpuukotusten, Taskuvarkaan ja Salamurhan peruspiiloutuminen. Hiipiminen, näkymättömyys tai Varjohoukutin pitää sinut huomaamattomana. Olennot, jotka huomaavat sinut tai joita lyöt, puolustautuvat silti, ja pomot, vartijat ja aaveet näkevät sen läpi."
 lore1 = "Lisäsäde olentojen karistamiseen"
 lore2 = "Olentoihin kohdistuvan selkäänpuukotuksen vahinkobonus"
 lore3 = "Pelaajiin kohdistuvan selkäänpuukotuksen vahinkobonus"
-lore = ["Lisäsäde olentojen karistamiseen", "Olentoihin kohdistuvan selkäänpuukotuksen vahinkobonus", "Pelaajiin kohdistuvan selkäänpuukotuksen vahinkobonus"]
+lore4 = "Lisäpalikat, jotka voit pudota hiipiessä"
+lore = ["Lisäsäde olentojen karistamiseen", "Olentoihin kohdistuvan selkäänpuukotuksen vahinkobonus", "Pelaajiin kohdistuvan selkäänpuukotuksen vahinkobonus", "Lisäpalikat, jotka voit pudota hiipiessä"]
 
 [adapt.stealth.shadow_decoy]
 usage = "Lopeta hiipiminen."
@@ -6744,9 +6750,9 @@ lore = ["Lisävahinko", "Vahingon vähennys"]
 usage = "Hiivi ja napsauta tahkokiveä oikealla miekka kädessä"
 name = "Hiomakiven rituaali"
 description = "Hio miekkaasi tilapäinen terävyysvahvistus kestävyyden ja kokemustasojen hinnalla."
-lore1 = "Terävyystaso"
+lore1 = "Lisävahinko miekkaosumilla"
 lore2 = "Tehosteen kesto"
-lore = ["Terävyystaso", "Tehosteen kesto"]
+lore = ["Lisävahinko miekkaosumilla", "Tehosteen kesto"]
 
 [adapt.sword.crescent_guard]
 name = "Puolikuun suoja"
@@ -6899,6 +6905,7 @@ lore1 = "Tappoiskut laukaisevat kohteisiin hakeutuvia ruumiskeihäitä, myös ke
 lore2 = "Kiinteä elämäkustannus laskee 3 sydämestä 1 sydämeen, ja siihen sovelletaan tavallista vahingon lievennystä"
 lore3 = "Peitsiä enintään ketjussa: "
 max = "Peitsiä enintään ketjussa: {level}"
+max_damage = "Peitsen enimmäisvahinko: {damage}"
 lore = ["Tappoiskut laukaisevat kohteisiin hakeutuvia ruumiskeihäitä, myös keihäiden ketjutapoista", "Kiinteä elämäkustannus laskee 3 sydämestä 1 sydämeen, ja siihen sovelletaan tavallista vahingon lievennystä", "Peitsiä enintään ketjussa: "]
 
 [adapt.tragoul.blood_pact]
@@ -7085,10 +7092,6 @@ lore = ["Absorption enimmäismäärä", "Absorptiota sekunnissa", "Taistelun est
 merge_two_of_your_skills = "Yhdistä kaksi taitoasi yhdeksi mutatoituneeksi taidoksi. Tätä ei voi perua."
 lead_skill = "Taito, joka johtaa mutaatiota ja antaa sille nimen"
 partner_skill = "Taito, joka yhdistetään johtavaan taitoon"
-remove_a_player_s_mutations = "Poista pelaajan kaikki mutaatiot; kunkin mutaation molemmat lähtötaidot palaavat"
-unmutate = "Poista yksi pelaajan mutaatio; sen molemmat lähtötaidot palaavat"
-unmutate_player = "Pelaaja, jonka mutaatio poistetaan"
-mutated_skill = "Mutatoitunut taito, sen johtava taito tai kumppanitaito"
 orphans = "Tallennettu edistyminen, jonka lisäosaa ei ole asennettu"
 orphans_list = "Luettele nimiavaruuden tallennettu edistyminen, jota mikään asennettu sisältö ei käytä"
 orphans_refund = "Poista nimiavaruuden orvot sopeutumat ja palauta niiden tieto"
@@ -7101,16 +7104,9 @@ debug_dump = "Luo diagnostiikkaraportti ja lähetä se halutessasi"
 debug_upload = "Lähetä raportti mclo.gs-palveluun"
 adapt_debug_command = "Adapt-vianetsintäkomento"
 adapt_skills_adaptations_and_admin_tools = "Adapt-taidot, -mukautukset ja -ylläpitotyökalut"
-adaptation_level_to_apply = "Sovellettava mukautustaso"
-adaptation_to_modify_as_skill_adaptation = "Muokattava mukautus muodossa herbalism/luck"
-adaptation_to_reset_skill_adaptation = "nollattava mukautus (herbalism/luck)"
 adaptation_to_set_as_skill_adaptation = "Asetettava mukautus muodossa herbalism/luck"
 amount_of_seconds = "Positiivinen kesto sekunteina"
-assign_or_unassign_an_adaptation_for_a_player_as_if_learning_unlearning_it = "Anna pelaajalle mukautus tai poista se, ikään kuin hän oppisi tai unohtaisi sen."
-boost_global_experience_gain = "Tehosta yleistä kokemuksen kertymistä."
-boost_target_player_experience_gain = "Tehosta kohdepelaajan kokemuksen kertymistä."
 bypass_adapt_use_permission_checks_when_opening = "Ohita adapt.use-oikeuden tarkistukset avattaessa"
-bypass_costs_and_permanence_prerequisites_still_apply = "Ohita kustannukset ja pysyvyys; edellytykset ovat yhä voimassa"
 bypass_power_knowledge_and_permanence_checks = "Ohita voiman, tiedon ja pysyvyyden tarkistukset"
 clear_all_discovery_data_biomes_mobs_foods_items_recipes_etc = "Tyhjennä kaikki löytötiedot (biomit, olennot, ruoat, esineet, reseptit jne.)"
 clear_all_player_data_xp_knowledge_adaptations_stats_discoveries_advancements_wisdom = "Tyhjennä kaikki pelaajan tiedot (XP, tieto, mukautukset, tilastot, löydöt, edistysaskeleet, viisaus)"
@@ -7120,11 +7116,8 @@ clear_the_stats_map = "Tyhjennä tilastokartta"
 clear_xp_across_all_skill_lines = "Tyhjennä XP kaikilta taitolinjoilta"
 experience_per_orb = "Kokemusta palloa kohden"
 explicit_on_off_state_omit_to_toggle = "Nimenomainen päällä/pois-tila, jätä pois vaihtaaksesi tilaa"
-generate_perms_for_adaptations = "Luo oikeudet mukautuksille!"
-generate_perms_for_skills = "Luo oikeudet taidoille!"
 give_a_knowledge_orb_to_yourself_or_a_target_player = "Anna tietopallo itsellesi tai kohdepelaajalle"
 give_an_experience_orb_to_yourself_or_a_target_player = "Anna kokemuspallo itsellesi tai kohdepelaajalle"
-gui_to_open_main_skill_name_or_adaptation_name = "Avattava käyttöliittymä: main, skill:<name> tai adaptation:<name>"
 knowledge_per_orb = "Tietoa palloa kohden"
 level_between_0_and_100 = "Taso väliltä 0–100"
 level_between_0_and_100_clamped_to_the_adaptation_max = "Taso väliltä 0–100, rajattuna mukautuksen enimmäistasoon"
@@ -7132,20 +7125,12 @@ open_the_adapt_gui = "Avaa Adapt-käyttöliittymä"
 open_the_in_game_adapt_config_editor = "Avaa pelinsisäinen Adapt-asetuseditori"
 particle_type_to_spawn = "Luotava partikkelityyppi"
 permanently_delete_all_adapt_data_for_a_player = "Poista pysyvästi kaikki pelaajan Adapt-tiedot"
-permanently_delete_all_adapt_data_for_a_player_requires_adapt_clear_run_twice_to_confirm = "Poistaa pelaajan kaikki Adapt-tiedot pysyvästi. Vaatii adapt.clear-oikeuden. Vahvista suorittamalla komento kahdesti."
 play_a_sound_at_your_location_for_testing = "Toista ääni sijainnissasi testausta varten!"
-reset_a_skill_config_to_defaults = "Palauta taidon asetukset oletuksiin"
-reset_all_configs_to_defaults_and_archive_the_old_settings = "Palauta KAIKKI asetukset oletuksiin ja arkistoi vanhat asetukset"
-reset_an_adaptation_config_to_defaults = "Palauta mukautuksen asetukset oletuksiin"
 apply_config_files_edited_on_disk = "Ota käyttöön levyllä muokatut asetustiedostot"
-reset_configs_to_defaults = "Palauta asetukset oletuksiin"
 reset_metrics_after_printing = "Nollaa mittarit tulostuksen jälkeen"
-set_a_player_s_skill_line_level_between_0_and_100_for_custom_ui_integration = "Aseta pelaajan taitolinjan taso väliltä 0–100 mukautettua käyttöliittymäintegraatiota varten."
 set_an_adaptation_level_between_0_and_100_if_the_player_can_afford_it = "Aseta mukautuksen taso väliltä 0–100, jos pelaajalla on siihen varaa."
 show_adapt_ticker_hotspots = "Näytä Adapt-tikkerien kuormituskohdat"
-skill_line_to_set = "Asetettava taitolinja"
 skill_name_or_all_random = "Taidon nimi tai all / random"
-skill_to_reset = "nollattava taito"
 sound_to_play = "Toistettava ääni"
 strength_of_the_boost = "Lisäävä XP-kerroin väliltä -0.99–999"
 summon_a_particle_at_your_location_for_testing = "Luo partikkeli sijaintiisi testausta varten!"
@@ -7156,7 +7141,6 @@ theme_tone = "light tai dark, jätä pois vaihtaaksesi"
 toggle_debug_mode_reveals_every_skill_and_adaptation_and_makes_learning_free_and_uncapped = "Vaihda vianetsintätila: paljastaa kaikki taidot ja mukautukset ja tekee oppimisesta ilmaista ja rajatonta"
 toggle_verbose_mode = "Vaihda yksityiskohtainen tila"
 top_results_to_print = "Tulostettavien kärkitulosten määrä"
-true_to_learn_false_to_unlearn = "true oppii, false unohtaa"
 unlearn_all_adaptations_across_all_skill_lines = "Unohda kaikki mukautukset kaikilta taitolinjoilta"
 golem_roster_and_admin_tools = "Golemiluettelo ja ylläpitotyökalut"
 open_your_golem_roster = "Avaa golemiluettelosi"
@@ -7169,6 +7153,25 @@ item_id_a_category_such_as_golemancy_or_all = "Esineen tunnus, luokka kuten gole
 amount_of_each_item_defaults_to_1 = "Kunkin esineen määrä, oletus 1"
 adapt_resource_pack = "Adapt-resurssipaketti"
 send_the_adapt_pack_again = "Lähetä Adapt-paketti uudelleen"
+boost = "Kasvata pelaajan XP-kertymää, tai kaikkien pelaajien asetuksella global=true"
+boost_global = "Kasvata sen sijaan kaikkia pelaajia; vaatii oikeuden adapt.boost.global"
+gui_target = "main, taito tai mukautus"
+remove_mutations = "Poista yksi tai kaikki pelaajan taitomutaatiot; kunkin molemmat lähtötaidot palaavat"
+mutation_or_all = "Mutatoitu taito, sen johtava taito tai kumppanitaito, tai all"
+set = "Aseta pelaajan taidon tai mukautuksen taso"
+set_skill = "Aseta pelaajan yhden tai kaikkien taitolinjojen taso"
+skill_or_all = "Taito, tai all"
+add = "Anna pelaajalle XP:tä tai tietoa"
+add_xp = "Lisää XP:tä pelaajan yhdelle tai kaikille taitolinjoille"
+xp_amount = "Lisättävä XP, yli 0"
+add_knowledge = "Lisää tietoa pelaajan yhdelle tai kaikille taitolinjoille; negatiivinen määrä poistaa sitä"
+knowledge_amount = "Lisättävä tieto, ei 0"
+orb = "Anna kokemus- tai tietopalloja"
+config = "Muokkaa, lataa uudelleen ja palauta Adapt-asetukset"
+config_reset = "Palauta taidon, mukautuksen tai kaikki asetukset oletuksiin; all arkistoi ensin vanhat tiedostot"
+config_reset_target = "Taidon tunnus, mukautuksen tunnus, tai all"
+debug_adaptation_permissions = "Tulosta jokaisen mukautuksen käyttöoikeus konsoliin"
+debug_skill_permissions = "Tulosta jokaisen taidon käyttöoikeus konsoliin"
 
 [adapt.command.runtime]
 mutation_created = "{lead} ja {partner} ovat nyt {mutation}."
@@ -7196,8 +7199,6 @@ power_held = "{skill}: {adaptation} tasolla {level} käyttää 1 voiman."
 power_free = "{skill}: {adaptation} tasolla {level} ei käytä voimaa."
 missing_permission = "Sinulta puuttuu oikeus '{permission}'."
 player_required_from_console = "Sinun täytyy määritellä pelaaja, kun käytät tätä komentoa konsolista."
-player_required_from_console_short = "Sinun täytyy määritellä pelaaja konsolista."
-player_only_or_reference = "Sinun täytyy olla pelaaja käyttääksesi tätä komentoa, tai sinun on viitattava pelaajaan."
 player_only = "Sinun täytyy olla pelaaja käyttääksesi tätä komentoa."
 operator_only = "Vain palvelimen operaattorit voivat suorittaa tämän komennon."
 boosted_xp = "XP-kerroin nostettiin arvoon {multiplier} {seconds} sekunniksi."
@@ -7206,29 +7207,18 @@ skill_disabled = "Taito {skill} on pois käytöstä tällä palvelimella."
 adaptation_disabled = "Mukautus {adaptation} on pois käytöstä tällä palvelimella."
 gui_opened = "GUI {target} avattiin pelaajalle {player}."
 gui_open_denied = "GUI:n {target} avaaminen pelaajalle {player} epäonnistui, koska adapt.use-oikeus puuttuu."
-unknown_gui_target = "Tuntematon käyttöliittymäkohde '{target}'. Käytä main, skill:<name> tai adaptation:<name>."
-configurator_required = "Tarvitset operaattorin aseman tai oikeuden 'adapt.configurator'."
-giving_all_orbs = "Annetaan kaikki pallot."
 giving_random_orb = "Annetaan satunnainen pallo."
 giving_skill_orb = "Annetaan pallo: {skill}."
 no_skills_registered = "Taitoja ei ole rekisteröity."
 unknown_skill_orb = "Tuntematon taito '{skill}'. Käytä taidon nimeä, all tai random."
 unknown_adaptation = "Tuntematon sopeutuma: {adaptation}."
 no_adaptation_change = "Ei muutosta: pelaajan {player} mukautus {adaptation} pysyy tasolla {level}. Pyyntö hylättiin (voiman, tiedon tai pysyvyyden vuoksi) tai muutos oli jo käytössä; ohita rajoitus komennolla force=true."
-learned_adaptation = "Mukautus {adaptation} opetettiin pelaajalle {player}, ja se on nyt tasolla {level}."
-unlearned_adaptation = "Mukautus {adaptation} unohdettiin pelaajalta {player}, ja se on nyt tasolla {level}."
-unknown_adaptation_in_skill = "Tuntematon mukautus '{adaptation}' taidossa {skill}."
-unknown_adaptation_in_skill_plain = "Tuntematon mukautus: {adaptation} taidossa {skill}."
 unknown_skill = "Tuntematon taito: {skill}."
-unknown_skill_quoted = "Tuntematon taito '{skill}'."
-skill_level_range = "Taidon tason on oltava välillä 0–100."
-adaptation_level_range = "Mukautuksen tason on oltava välillä 0–100."
 skill_line_unavailable = "Taitolinjan selvittäminen epäonnistui taidolle {skill}."
 set_skill_level = "Pelaajan {player} taidon {skill} taso asetettiin arvoon {level}."
 adaptation_already_level = "Ei muutosta: {adaptation} on jo tasolla {level}."
 power_insufficient = "Käytettävissä ei ole tarpeeksi voimaa. Tarvitaan {needed}, käytettävissä {available}."
 knowledge_insufficient = "Taidossa {skill} ei ole tarpeeksi tietoa. Tarvitaan {needed}, käytettävissä {available}."
-knowledge_spend_failed = "Tarvittavan tiedon käyttäminen epäonnistui ({knowledge})."
 vault_insufficient_funds = "Pelaajalla ei ole tarpeeksi Vault-talouden valuuttaa."
 vault_transaction_failed = "Vault-tapahtuma epäonnistui; edistymistä ei muutettu."
 set_adaptation_level = "Pelaajan {player} mukautus {adaptation} asetettiin tasolle {level}."
@@ -7258,15 +7248,11 @@ configs_archived = "Arkistoitiin {count} määritystiedostoa kansioon config-arc
 configs_reset = "{count} asetustiedostoa palautettiin oletuksiin."
 unknown_toggle_state = "Tuntematon tila '{state}'. Käytä on, off tai jätä pois vaihtaaksesi tilaa."
 debug_enabled = "Vianetsintätila käytössä pelaajalle {player}: kaikki taidot ja mukautukset näkyvät, ja oppiminen on ilmaista ja rajatonta. Tila nollautuu uloskirjautuessa; sen aikana opitut mukautukset säilyvät."
-debug_disabled = "Vianetsintätila pois käytöstä pelaajalle {player}. Vianetsintätilassa opitut mukautukset säilyvät; poista ne komennolla /adapt clear adaptations tai /adapt determine."
 verbose_enabled = "Yksityiskohtainen tila on nyt käytössä."
 verbose_disabled = "Yksityiskohtainen tila on nyt pois käytöstä."
 permissions_printed = "Oikeudet on tulostettu konsoliin."
 particle_data_required = "Partikkeli {particle} vaatii tyypin {type} tietoja, eikä sitä voi luoda tällä komennolla."
 unknown_adapt_command = "Tuntematon Adapt-komento."
-insufficient_permissions = "Riittämättömät oikeudet."
-parameters_ignored = "Parametrit, joita ei oteta huomioon: {parameters}"
-no_description = "Ei kuvausta"
 perf_ability_checks = "Kykytarkistukset: {perSecond}/s ({perMinute}/m)"
 perf_successful_checks = "Onnistuneet tarkistukset: {perSecond}/s ({perMinute}/m)"
 perf_cache_hit_ratio = "Aktiivitasojen välimuistin osumasuhde: {ratio} ({hits} osumaa, {misses} ohi)"
@@ -7294,6 +7280,24 @@ golem_return_entry = "{id}: omistaja {owner}, solmu {type}."
 golem_return_outcome = "Käytä outcome=list, delivered tai missing. Valitse missing vasta varmistettuasi, ettei esinettä toimitettu."
 golem_return_unavailable = "Solmupalautus ei ole saatavilla, on jo ratkaistu tai on vielä käsittelyssä. Lataa sen chunkki ja yritä uudelleen."
 golem_return_resolved = "Solmupalautuksen {id} tilaksi merkittiin {outcome}."
+gui_target_unknown = "Tuntematon GUI-kohde '{target}'. Käytä arvoa main, taitoa tai mukautusta."
+debug_mode_disabled = "Vianetsintätila poistettu käytöstä pelaajalta {player}. Vianetsintätilassa opitut mukautukset säilyvät; poista ne komennolla /adapt clear adaptations tai /adapt set adaptation."
+command_failed = "Komento epäonnistui: {reason}"
+not_applied = "Epäonnistui kohteille {items}."
+reason_unavailable = "ei saatavilla"
+reason_disabled = "poistettu käytöstä"
+reason_cancelled = "toinen plugin pysäytti"
+level_range = "Tason on oltava välillä 0–100."
+amount_not_positive = "Määrän on oltava yli 0."
+amount_zero = "Määrä ei saa olla 0."
+set_skill_levels = "Pelaajan {player} {count} taitolinjaa asetettu tasolle {level}."
+added_xp = "Lisättiin {amount} XP taitoon {skill} pelaajalle {player}."
+added_xp_all = "Lisättiin {amount} XP pelaajan {player} {count} taitolinjaan."
+added_knowledge = "Pelaajan {player} tietoa taidossa {skill} muutettiin määrällä {amount}."
+added_knowledge_all = "Pelaajan {player} tietoa {count} taitolinjassa muutettiin määrällä {amount}."
+giving_orbs = "Annetaan pallo {count} taidolle."
+global_boost_with_player = "Yleinen tehostus koskee kaikkia pelaajia. Jätä player= pois."
+unknown_config_target = "Tuntematon taito tai mukautus: {target}."
 [adapt.language.menu]
 your_language = "Oma kielesi"
 reset_your_language = "Palauta oma kielesi"
@@ -8623,7 +8627,7 @@ water = "Hengittää veden alla ja suojaa huurretta vesivahingolta"
 swim = "Liikkumistehokkuus vedessä: +{value}"
 channels = "Valitse enintään {value} kanavaa"
 retry = "Epäonnistuneen työn uusintaviive: {value}% lyhyempi"
-yield = "Soveltuvilla työsaaliilla on {value}% mahdollisuus kaksinkertaistua"
+yield = "Soveltuvilla työsaaliilla on {value}% mahdollisuus kaksinkertaistua (lumotut esineet pois lukien)"
 weakness = "Hyökkäykset aiheuttavat heikkouden {level} {value} sekunniksi"
 armor = "Panssari: +{value}"
 toughness = "Panssarin lujuus: +{value}"
@@ -8898,6 +8902,10 @@ description = ["Palvelimen sallimat asetuksen arvot.", "Vaikutus: Vain lueteltuj
 [adapt.config.fields.core.effects]
 label = "Efektit"
 description = ["Säätää asetusta efektit osiossa core.effects."]
+
+[adapt.config.fields.core.effects.mode]
+label = "Efektitila"
+description = ["Miten taitojen ja mukautusten efektit piirretään: FULL, SIMPLE tai PER_PLAYER.", "Vaikutus: FULL piirtää jokaisen efektin suunnitellusti: mallit modatussa asiakkaassa ja näyttöentiteettirakennelmat muualla. SIMPLE korvaa mallit ja rakennelmat pienillä vanilla-partikkeleilla taidon värissä sekä efektin äänillä, ja ne näkyvät kaikille lähellä oleville. PER_PLAYER piirtää samat partikkelit ja soittaa äänet vain efektin aiheuttaneelle pelaajalle; efektejä ilman aiheuttajaa ei näe kukaan. Toiminnalliset efektit, kuten pingit, kantamamerkit ja ennakkovaroitukset, piirretään kaikissa tiloissa kuten FULL-tilassa. Uudelleenladattavissa lennosta."]
 
 [adapt.config.fields.core.effects.aestheticParticles]
 label = "Esteettiset partikkelit"
@@ -9523,6 +9531,10 @@ description = ["Jäähyaika Haudutus-taidon aktivointien välillä."]
 label = "Roiskekerroin"
 description = ["Skaalaus, jota sovelletaan Haudutus-taitoon."]
 
+[adapt.config.fields.skills.brewing.drinkEffectPowerCap]
+label = "Juomisen tehovoiman katto"
+description = ["Suurin mukautettujen vaikutusten voima, (voimakkuus + 1) kertaa sekunnit yhteensä, joka lasketaan juomis-XP:hen.", "Vaikutus: Pienemmät arvot estävät pidennettyjä juomia tuottamasta paljon enemmän kuin tavallisia."]
+
 [adapt.config.fields.skills.chronos.playerPreferences]
 label = "Pelaaja-asetukset"
 description = ["Säätää Chronos-taidon pelaaja-asetuksia."]
@@ -9630,6 +9642,10 @@ description = ["Säätää Chronos-taidon Nopeustaikajuoman vähenemisen alaraja
 [adapt.config.fields.skills.chronos.speedPotionResetWindow]
 label = "Nopeustaikajuoman nollausikkuna"
 description = ["Säätää Chronos-taidon Nopeustaikajuoman nollausikkunaa."]
+
+[adapt.config.fields.skills.chronos.speedPotionClockXpCap]
+label = "Kellon XP-katto nopeusjuomille"
+description = ["Suurin Chronos-XP, johon kello voi nostaa yhden nopeusjuoman.", "Vaikutus: Kello ei koskaan laske juoman XP:tä; pienemmät arvot tekevät kellolla toistetuista juomista vähemmän tuottoisia."]
 
 [adapt.config.fields.skills.chronos.survivalXPPerMinute]
 label = "Selviytymis-XP minuutissa"
@@ -14247,6 +14263,10 @@ description = ["Skaalaus, jota sovelletaan mukautukseen ”Karaistu torjunta”.
 label = "XP korjattua kestävyyttä kohden"
 description = ["XP-kertymän säätö mukautukselle ”Karaistu torjunta”."]
 
+[adapt.config.fields.adaptations.blocking.tempered_guard.maxWearShareRepaired]
+label = "Korjatun kuluman enimmäisosuus"
+description = ["Suurin osa torjutun iskun aiheuttamasta kilven kulumasta, jonka yksi karkaisu voi palauttaa, jaettuna kilven ja haarniskan kesken.", "Vaikutus: Suuremmat arvot korjaavat enemmän iskua kohden; arvolla 1 tai enemmän onnekas karkaisu kumoaa koko iskun."]
+
 [adapt.config.fields.adaptations.brewing.absorption.playerPreferences]
 label = "Pelaaja-asetukset"
 description = ["Palvelimen oletukset ja sallitut valinnat tämän mukautuksen pelaaja-asetuksille.", "Vaikutus: Jokainen rekisteröity säädin voidaan lukita tai rajoittaa muuttamatta toisen pelaajan tallennettuja valintoja."]
@@ -14890,6 +14910,14 @@ description = ["Kesto tai ajoitus, jota mukautus ”Poikkeava kosketus” käytt
 [adapt.config.fields.adaptations.chronos.aberrant_touch.rootAmplifier]
 label = "Juurrutusvahvistin"
 description = ["Säätää mukautuksen ”Poikkeava kosketus” juurrutusvahvistinta."]
+
+[adapt.config.fields.adaptations.chronos.aberrant_touch.playerRootDurationTicks]
+label = "Pelaajan juurrutuksen kesto (tickit)"
+description = ["Vahvan hidastuksen kesto tickeinä, jonka pelaaja saa juurrutuksen sijaan.", "Vaikutus: Suuremmat arvot pitävät pelaajia paikallaan pidempään."]
+
+[adapt.config.fields.adaptations.chronos.aberrant_touch.playerRootAmplifier]
+label = "Pelaajan juurrutuksen voimakkuus"
+description = ["Hitauden voimakkuus, jonka pelaaja saa juurrutuksen sijaan; 3 on Hitaus IV.", "Vaikutus: Suuremmat arvot hidastavat pelaajia enemmän; 10 tai enemmän juurruttaa heidät kuten olennot."]
 
 [adapt.config.fields.adaptations.chronos.aberrant_touch.stackResetMillis]
 label = "Pinojen nollaus (ms)"
@@ -15875,6 +15903,10 @@ description = ["Säätää mukautuksen ”Aikaa pullossa” latausta sekunnissa.
 label = "Lataus sekunnissa tasoa kohden"
 description = ["Säätää mukautuksen ”Aikaa pullossa” tasokohtaista latausta sekunnissa."]
 
+[adapt.config.fields.adaptations.chronos.time_bottle.chargeAllCarriedBottles]
+label = "Lataa kaikki mukana olevat pullot"
+description = ["Antaa jokaisen mukana olevan pullon latautua joka sekunti eikä vain ensimmäisen, joka ei ole täynnä.", "Vaikutus: Päällä kertoo tallennetun ajan mukana olevien pullojen määrällä."]
+
 [adapt.config.fields.adaptations.chronos.time_bottle.maxPlayersPerPass]
 label = "Pelaajien enimmäismäärä kierrosta kohden"
 description = ["Yhdellä pullon latauskierroksella käsiteltävien mukautuksen oppineiden pelaajien enimmäismäärä.", "Vaikutus: Suuremmat arvot päivittävät useampia tavaraluetteloita heti; pienemmät arvot jakavat omistajasäikeen tavaraluettelotyön useille kierroksille."]
@@ -16679,6 +16711,14 @@ description = ["Tasojen myötä saatava lisäpalautustodennäköisyys.", "Vaikut
 label = "Palautustodennäköisyyden enimmäisarvo"
 description = ["Palautuksen enimmäistodennäköisyys täydellä tasolla.", "Vaikutus: Suuremmat arvot nostavat palautustodennäköisyyden kattoa."]
 
+[adapt.config.fields.adaptations.crafting.thrifty_hands.rareIngredients]
+label = "Harvinaiset raaka-aineet"
+description = ["Raaka-aineet, jotka palautetaan vain harvoin. Käytä esinetunnuksia; alussa oleva * vastaa mitä tahansa tunnusta, joka päättyy loppuosaan.", "Vaikutus: Lisää esineet, joiden ei pitäisi juuri koskaan palata palautuksena."]
+
+[adapt.config.fields.adaptations.crafting.thrifty_hands.rareRefundChance]
+label = "Harvinaisen palautuksen todennäköisyys"
+description = ["Todennäköisyys, että harvinaiseen raaka-aineeseen osuva palautus antaa sen takaisin; muuten tilalle palaa tavallinen raaka-aine.", "Vaikutus: Suuremmat arvot palauttavat takomamalleja, Netherin tähtiä ja muita harvinaisia osia useammin."]
+
 [adapt.config.fields.adaptations.crafting.tinkerer.playerPreferences]
 label = "Pelaaja-asetukset"
 description = ["Palvelimen oletukset ja sallitut valinnat tämän mukautuksen pelaaja-asetuksille.", "Vaikutus: Jokainen rekisteröity säädin voidaan lukita tai rajoittaa muuttamatta toisen pelaajan tallennettuja valintoja."]
@@ -17230,6 +17270,10 @@ description = ["Tarkistusta kohden korostettavien säiliöiden enimmäismäärä
 [adapt.config.fields.adaptations.discovery.keen_eye.scanIntervalMillis]
 label = "Tarkistusväli (ms)"
 description = ["Millisekunnit yksittäisen pelaajan näköyhteystarkistusten välillä.", "Vaikutus: Suuremmat arvot tarkistavat harvemmin ja vähentävät säteenseurantatyötä."]
+
+[adapt.config.fields.adaptations.discovery.keen_eye.maxRememberedGlimmers]
+label = "Muistettujen välähdysten enimmäismäärä"
+description = ["Arkkujen ja luomispaikkojen enimmäismäärä, jotka muistetaan pelaajakohtaisesti jo välähdysten virstanpylväisiin laskettuina.", "Vaikutus: Suuremmat arvot estävät useampia uusintakäyntejä laskemasta uudelleen, mutta pelaajatiedosto kasvaa."]
 
 [adapt.config.fields.adaptations.discovery.polymath.playerPreferences]
 label = "Pelaaja-asetukset"
@@ -25471,6 +25515,10 @@ description = ["XP-kertymän säätö mukautukselle ”Strider-side”."]
 label = "XP pelastusta kohden"
 description = ["XP-kertymän säätö mukautukselle ”Strider-side”."]
 
+[adapt.config.fields.adaptations.nether.strider_bond.rescueXpCooldownMillis]
+label = "Pelastus-XP:n viive (ms)"
+description = ["Millisekunnit XP:tä antaneen laavapelastuksen jälkeen, ennen kuin seuraava pelastus antaa taas XP:tä; itse pelastus tapahtuu aina.", "Vaikutus: Suuremmat arvot estävät pelastus-XP:n keräämisen nousemalla ja laskeutumalla toistuvasti."]
+
 [adapt.config.fields.adaptations.nether.wither_harvest.playerPreferences]
 label = "Pelaaja-asetukset"
 description = ["Palvelimen oletukset ja sallitut valinnat tämän mukautuksen pelaaja-asetuksille.", "Vaikutus: Jokainen rekisteröity säädin voidaan lukita tai rajoittaa muuttamatta toisen pelaajan tallennettuja valintoja."]
@@ -29235,6 +29283,14 @@ description = ["Jos true, kaikki lähellä olevat olennot (myös passiiviset) vo
 label = "Kohdistuksen estolistan tyypit"
 description = ["Oliotyypit, joita hiipimisen kohdistuksen vaimennus EI ohita.", "Vaikutus: Tässä luetellut olennot voivat silti havaita tai kohdistaa Hiipimistaitoa käyttävät hiipivät pelaajat."]
 
+[adapt.config.fields.adaptations.stealth.silent_step.safeFallBlocksPerLevel]
+label = "Turvalliset pudotuspalikat tasoa kohden"
+description = ["Lisäpalikat, jotka hiipivä pelaaja voi pudota ilman vahinkoa, Hiljaisen askeleen tasoa kohden.", "Vaikutus: Suuremmat arvot pehmentävät pidempiä pudotuksia hiipiessä."]
+
+[adapt.config.fields.adaptations.stealth.silent_step.retaliationMemoryMillis]
+label = "Kostomuisti (ms)"
+description = ["Millisekunnit, joiden ajan pelaajan vahingoittama olento saa yhä kohdistaa häneen tämän hiipiessä.", "Vaikutus: Suuremmat arvot antavat lyötyjen olentojen puolustautua pidempään."]
+
 [adapt.config.fields.adaptations.stealth.silent_step.threatScanIntervalMillis]
 label = "Uhkaskannauksen väli (ms)"
 description = ["Millisekunnit lähiuhkien havaintoskannausten välillä hiipiessä.", "Vaikutus: Pienemmät arvot päivittävät uhkien hehkua nopeammin, mutta lisäävät lähiolioiden skannaustiheyttä."]
@@ -32615,6 +32671,10 @@ description = ["Käyttäjälle aiheutuva kiinteä vahinko, kun enimmäistason ke
 label = "Panssarittoman vahinkokerroin"
 description = ["Vahinkokerroin, jota sovelletaan, kun omistajalla ei ole panssaria päällä.", "Vaikutus: Suuremmat arvot palkitsevat taistelemisen ilman panssaria."]
 
+[adapt.config.fields.adaptations.tragoul.lance.maxLanceDamage]
+label = "Peitsen enimmäisvahinko"
+description = ["Suurin vahinko, jonka yksi peitsi tekee kaikkien kertoimien jälkeen.", "Vaikutus: Suuremmat arvot antavat raskaiden tappoiskujen peitsien osua kovempaa; parikykyjen peitset lähtevät myös tästä rajasta."]
+
 [adapt.config.fields.adaptations.tragoul.last_rites.playerPreferences]
 label = "Pelaaja-asetukset"
 description = ["Palvelimen oletukset ja sallitut valinnat tämän mukautuksen pelaaja-asetuksille.", "Vaikutus: Jokainen rekisteröity säädin voidaan lukita tai rajoittaa muuttamatta toisen pelaajan tallennettuja valintoja."]
@@ -32929,7 +32989,7 @@ description = ["Säde, jolta palvelija etsii hyökättäviä vihamielisiä olent
 
 [adapt.config.fields.adaptations.tragoul.skeletal_servant.xpPerSummon]
 label = "XP kutsua kohden"
-description = ["XP, joka annetaan jokaisesta palvelijan kutsusta.", "Vaikutus: Suuremmat arvot nopeuttavat taidon edistymistä tästä mukautuksesta."]
+description = ["XP, joka annetaan palvelijan kutsusta vapaaseen laumapaikkaan; vanhimman palvelijan korvaava kutsu ei anna mitään.", "Vaikutus: Suuremmat arvot nopeuttavat taidon edistymistä tästä mukautuksesta."]
 
 [adapt.config.fields.adaptations.tragoul.skeletal_servant.healthCostEnabled]
 label = "Terveyskustannus käytössä"
@@ -34507,6 +34567,7 @@ lore5 = "Yhteislaukauksen latausaika"
 name = "Viini"
 arrows = "Nuolet"
 spectral_arrows = "Spektrinuolet"
+stacked = "Pidä yhtä viiniä, ei pinoa"
 
 [adapt.tool.ranged.snare_arrow]
 name = "Ansanuoli"
@@ -34711,7 +34772,7 @@ lore8 = "Ankkurit toimivat ulottuvuuksien välillä"
 
 [adapt.upgrade.rift.voidborn]
 name = "Tyhjyydensyntyinen"
-description = "Tappava vahinko siirtää sinut turvaan, endermiehet eivät välitä sinusta ja leijunta tottelee sinua."
+description = "Tappava vahinko siirtää sinut turvaan, endermiehet eivät välitä sinusta ellet lyö niitä, ja leijunta tottelee sinua."
 lore1 = "Pakenemisen jäähyaika"
 lore2 = "Vastustuskyvyn kesto paon jälkeen"
 lore3 = "Leijumisen vapautuksen jäähyaika"
@@ -34798,6 +34859,7 @@ spawner_mob = "Olento: {mob}"
 spawner_worn = "Vaatii {durability} hakun kestävyyttä"
 
 [adapt.upgrade.pickaxe.earthshaker]
+usage = "Hiivi ja louhi kiveä, syväliuskettä tai obsidiaania"
 name = "Maanjäristäjä"
 description = "Poraa 3 kertaa 3 sivu kiven, syväliuskeen ja obsidiaanin läpi kiven nopeudella ja räjäytä malmia Malminetsijän panoksilla."
 lore1 = "Poran koko"
@@ -35063,6 +35125,7 @@ full = "Bandoliiri täynnä"
 nothing = "Ei ladattavaa juomaa"
 unreadable = "Bandoliirin juomia ei voi lukea"
 unstorable = "Tätä juomaa ei voi säilöä"
+stacked = "Pidä yhtä bandoliiria, ei pinoa"
 
 [adapt.upgrade.discovery.omniscience]
 name = "Kaikkitietävyys"
@@ -35425,8 +35488,7 @@ name = "Paakkujen heittäjä"
 description = "Sinkoaa kaivetut pehmeät lohkot lähimpään vihamieliseen olentoon. Pudotus lentää takaisin sinulle."
 lore1 = "Vahinkokerroin"
 lore2 = "Heittoetäisyys"
-lore3 = "Heiton jäähyaika"
-lore = ["Vahinkokerroin", "Heittoetäisyys", "Heiton jäähyaika"]
+lore = ["Vahinkokerroin", "Heittoetäisyys"]
 
 [adapt.pack]
 prompt = "Adapt-kirjavalikot"
@@ -35846,7 +35908,7 @@ lore2 = "Aika valmistuksen jälkeen"
 
 [adapt.mutated.signature.crafting.chronos.third]
 name = "Tuttu kuvio"
-description = "Saman reseptin valmistaminen uudelleen pian sen jälkeen palauttaa osan raaka-aineista. Jokainen toisto uusii ikkunan."
+description = "Saman reseptin valmistaminen uudelleen pian sen jälkeen palauttaa osan raaka-aineista. Jokainen toisto uusii ikkunan. Harvinaiset osat, kuten Netherin tähdet, palaavat tuskin koskaan."
 lore1 = "Ainesosia takaisin toistoa kohti"
 lore2 = "Aika toistaa valmistus"
 
@@ -37076,7 +37138,7 @@ lore3 = "Parannettu osuus vahingosta"
 
 [adapt.mutated.signature.architect.tragoul.second]
 name = "Ydinmuuraus"
-description = "Kun Maaginen perusta loppuu ja jättää sinut pudotuksen ylle, se jatkaa terveytesi kustannuksella ja asettaa sen sijaan luulohkoja."
+description = "Kun Maaginen perusta loppuu ja jättää sinut pudotuksen ylle, se jatkaa terveytesi kustannuksella ja asettaa sen sijaan luulohkoja. Se asettaa vain rajallisen määrän muutaman minuutin välein."
 lore1 = "Luulohkoja puolta sydäntä kohti"
 lore2 = "Sydämiä jäljellä, kun se pysähtyy"
 
@@ -41572,7 +41634,7 @@ lore2 = "Lisäetsintäkantama"
 
 [adapt.mutated.signature.ranged.hunter.second]
 name = "Ansapultti"
-description = "Nuoli kantaa ansan. Olento, johon se osuu, jää ansaan paikalleen, ja ohilaukaus asettaa ansan nuolen laskeutumiskohtaan."
+description = "Nuoli kantaa ansan. Olento, johon se osuu, jää ansaan paikalleen, ja ohilaukaus asettaa ansan nuolen laskeutumiskohtaan. Pomot, vartijat ja vanhimmat vartijat ravistavat sen pois."
 lore1 = "Pidetty paikallaan"
 
 [adapt.mutated.signature.ranged.hunter.third]
@@ -42614,7 +42676,7 @@ lore1 = "Kuoleman merkin terveysraja korotettu arvoon"
 
 [adapt.mutated.signature.stealth.hunter.first]
 name = "Vaanijan nousu"
-description = "Huomaamaton osuma aloittaa kohteeseen Saalistajan keskittymän kasvun osittain ylhäältä ja avaa siihen Verijäljen, joten väijytyksen jälkeinen jahti osuu kovaa ensimmäisestä heilautuksesta."
+description = "Huomaamaton osuma aloittaa kohteeseen Huippupedon kasvun, joka korvaa Saalistajan keskittymän, osittain ylhäältä ja avaa siihen Verijäljen, joten väijytyksen jälkeinen jahti osuu kovaa ensimmäisestä heilautuksesta."
 lore1 = "Nousun alku, osuus täydestä noususta"
 
 [adapt.mutated.signature.stealth.hunter.third]
@@ -42657,7 +42719,7 @@ lore1 = "Juoman keston kerroin"
 
 [adapt.mutated.signature.stealth.enchanting.first]
 name = "Nostettu lumous"
-description = "Huomaamaton osuma lumottuja varusteita käyttävään tai pitävään olentoon nostaa sen korkeimman lumouksen kirjaan tavaraluettelossasi, ja olennon esine menettää sen. Kerran olentoa kohden."
+description = "Huomaamaton osuma lumottuja varusteita käyttävään tai pitävään olentoon nostaa sen korkeimman lumouksen kirjaan tavaraluettelossasi, ja olennon esine menettää sen. Kerran olentoa kohden. Varusteisiin, jotka olento poimi, ei kosketa."
 lore1 = "Kirjalla menetetyt lumouksen tasot"
 
 [adapt.mutated.signature.stealth.kinetics.second]
@@ -44231,15 +44293,15 @@ lost = "Adapt-modi lakkasi vastaamasta: {reason}. Yhdistä uudelleen jatkaaksesi
 
 [adapt.architect.gravity_shift]
 unlimited = "Ei aikarajaa maailman painovoiman ulkopuolella"
-usage = "Shift ja nuolinäppäin: suunta kääntää sinut sille seinälle, Ylös kääntää kattoon, Alas palauttaa, Vasen palaa askeleen"
+usage = "Shift ja nuolinäppäin kääntää sinut sen suunnan seinälle; nuoli kohti maailman lattiaa palauttaa normaalin painovoiman"
 name = "Painovoiman käännös"
-description = "Käännä oma painovoimasi seinään tai kattoon nuolinäppäimillä. Shift ja nuoli kääntää sinut sille seinälle, Ylös kääntää kattoon, Alas palauttaa, Vasen palaa askeleen."
+description = "Käännä oma painovoimasi seinään tai kattoon nuolinäppäimillä. Shift ja nuoli kääntää sinut sille seinälle; nuoli kohti maailman lattiaa palauttaa normaalin painovoiman."
 lore1 = "Sekunnit ilman maailman painovoimaa"
 lore2 = "Anteeksi annetut putoamiskuutiot käännöksen jälkeen"
 lore3 = "Kääntyy seinään enintään 3 kuution päästä"
-lore4 = "Lisää kattokäännöksen, pinnat enintään 8 kuution päästä"
-lore5 = "Pintaa ei tarvita; pinnan valinta enintään 16 kuutioon"
-lore = ["Sekunnit ilman maailman painovoimaa", "Anteeksi annetut putoamiskuutiot käännöksen jälkeen", "Kääntyy seinään enintään 3 kuution päästä", "Lisää kattokäännöksen, pinnat enintään 8 kuution päästä", "Pintaa ei tarvita; pinnan valinta enintään 16 kuutioon"]
+lore4 = "Kääntää pinnoille enintään 8 kuution päähän"
+lore5 = "Käännökset eivät tarvitse lähellä olevaa pintaa"
+lore = ["Sekunnit ilman maailman painovoimaa", "Anteeksi annetut putoamiskuutiot käännöksen jälkeen", "Kääntyy seinään enintään 3 kuution päästä", "Kääntää pinnoille enintään 8 kuution päähän", "Käännökset eivät tarvitse lähellä olevaa pintaa"]
 
 [adapt.skill.architect.group]
 building = "Rakentaminen"

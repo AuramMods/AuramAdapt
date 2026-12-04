@@ -3355,7 +3355,7 @@ lore3 = "İkinci elinde bir Taş Kesici gerektirir"
 lore = ["İstediğin an taşınabilir Taş Kesici", "Envanterinde bir Taş Kesici gerektirir", "İkinci elinde bir Taş Kesici gerektirir"]
 
 [adapt.axe.chop]
-usage = "Bir ağacın dip kütüğüne sağ tıkla"
+usage = "Eğil ve bir ağacın dip kütüğüne sağ tıkla"
 name = "Balta Kesimi"
 short_name = "Kesim"
 description = "Bütün bir ağacı dip kütüğünden devir."
@@ -3390,8 +3390,7 @@ name = "Yaprak Madencisi"
 description = "Bütün yaprak kümelerini tek seferde kır."
 lore1 = "Bağlı yaprakları kazar"
 lore2 = "Blok cinsinden menzil"
-lore3 = "Bu şekilde kırılan yapraklar hiçbir şey düşürmez"
-lore = ["Bağlı yaprakları kazar", "Blok cinsinden menzil", "Bu şekilde kırılan yapraklar hiçbir şey düşürmez"]
+lore = ["Bağlı yaprakları kazar", "Blok cinsinden menzil"]
 
 [adapt.axe.wood_miner]
 usage = "Eğil ve baltayla bir kütük kır"
@@ -3535,7 +3534,8 @@ name = "Su Verilmiş Savunma"
 description = "Engellenen vuruşlar teçhizatına su verebilir, kalkan ve zırh dayanıklılığından biraz geri kazandırır."
 lore1 = "Engellenen Vuruş Başına Onarım Şansı"
 lore2 = "Onarım başına geri gelen dayanıklılık"
-lore = ["Engellenen Vuruş Başına Onarım Şansı", "Onarım başına geri gelen dayanıklılık"]
+lore3 = "Darbe Aşınmasının Geri Verilen Azami Payı"
+lore = ["Engellenen Vuruş Başına Onarım Şansı", "Onarım başına geri gelen dayanıklılık", "Darbe Aşınmasının Geri Verilen Azami Payı"]
 
 [adapt.blocking.shieldbearers_resolve]
 name = "Kalkan Taşıyıcının Azmi"
@@ -3644,11 +3644,12 @@ max_stored_lore = "Maksimum depolanan süre"
 
 [adapt.chronos.aberrant_touch]
 name = "Sapkın Dokunuş"
-description = "Yakın dövüş vuruşları açlık karşılığında yavaşlık biriktirir, katı PvP sınırlarıyla. Beş yığın hedefi yerine çiviler."
+description = "Yakın dövüş vuruşları açlık karşılığında yavaşlık biriktirir, katı PvP sınırlarıyla. Beş yığın bir yaratığı yerine çiviler ve bir oyuncuyu daha çok yavaşlatır."
 lore1 = "Yakın dövüş saldırıları birikerek artan Yavaşlık uygular"
 lore2 = "Yaratıklarda Yavaşlık süresi sınırı"
 lore3 = "Oyuncularda Yavaşlık seviyesi sınırı"
-root_lore = "{stacks} yığın hedefi {seconds} sn sabitler"
+root_lore = "{stacks} yığın bir yaratığı {seconds} sn sabitler"
+root_player_lore = "Oyuncular bunun yerine {seconds} sn Yavaşlık {level} alır"
 lore = ["Yakın dövüş saldırıları birikerek artan Yavaşlık uygular", "Yaratıklarda Yavaşlık süresi sınırı", "Oyuncularda Yavaşlık seviyesi sınırı"]
 
 [adapt.chronos.instant_recall]
@@ -3940,7 +3941,7 @@ lore = ["Toplu üretimler envanterindeki eşleşen malzemeleri de çeker", "topl
 
 [adapt.crafting.thrifty_hands]
 name = "Tutumlu Eller"
-description = "En az üç farklı malzeme kullanan üretimler bir malzeme birimini iade edebilir."
+description = "En az üç farklı malzeme kullanan üretimler bir malzeme birimini iade edebilir. Demircilik şablonları ve Nether yıldızları gibi nadir malzemeler neredeyse hiç geri gelmez."
 lore1 = "bir malzemeden bir adet iade şansı (3+ farklı malzeme)"
 lore = ["bir malzemeden bir adet iade şansı (3+ farklı malzeme)"]
 
@@ -4123,9 +4124,9 @@ lore = ["En fazla toplam büyü seviyesi", "Şundan fazla güce sahip bir eşya 
 [adapt.enchanting.return]
 name = "XP İadesi"
 description = "Yapılan büyüler belirli aralıklarla sınırlı bir vanilla XP küresi geri verir."
-lore1 = "Tamamlanan efsunlamalar bekleme süresinden sonra vanilya XP iade eder"
-lore2 = "Büyü başına deneyim puanı"
-lore = ["Tamamlanan efsunlamalar bekleme süresinden sonra vanilya XP iade eder", "Büyü başına deneyim puanı"]
+lore1 = "Hayatta kalma modundaki efsunlamalar bekleme süresinden sonra vanilya XP iade eder, asla maliyetinden fazla değil"
+lore2 = "Büyü başına en fazla deneyim puanı"
+lore = ["Hayatta kalma modundaki efsunlamalar bekleme süresinden sonra vanilya XP iade eder, asla maliyetinden fazla değil", "Büyü başına en fazla deneyim puanı"]
 
 [adapt.enchanting.anvil_savant]
 name = "Örs Ustası"
@@ -5409,7 +5410,7 @@ lore = ["İzin kaldığı saniye", "İzi görebildiğin blok mesafesi", "İzi ta
 [adapt.hunter.snare_line]
 usage = "Tuzağı ip ve demirden üret, sonra zemine sağ tıkla"
 name = "Tuzak Hattı"
-description = "Avcı tuzakları üzerinden geçen düşman yaratıkları kısa süre yerine çiviler."
+description = "Avcı tuzakları üzerinden geçen düşman yaratıkları kısa süre yerine çiviler. Patronlar, gardiyanlar ve kadim muhafızlar bağışıktır."
 item = "Avcının Tuzağı"
 lore1 = "Yaratıkların yerinde kaldığı saniye"
 lore2 = "Tuzak başına tetiklenme hakkı"
@@ -6013,8 +6014,8 @@ lore = ["İnciler, gözler ve yarık hareketleri Direnç verir", "Işınlanma, K
 [adapt.rift.visage]
 name = "Yarık Çehresi"
 description = "Ender incisi taşırken endermanlar sakin kalır."
-lore1 = "Envanterinde Ender İncisi varsa Enderman'lar saldırganlaşmaz."
-lore = ["Envanterinde Ender İncisi varsa Enderman'lar saldırganlaşmaz."]
+lore1 = "Envanterinde Ender İncisi varsa Enderman'lar saldırganlaşmaz, onlara vurmadıkça."
+lore = ["Envanterinde Ender İncisi varsa Enderman'lar saldırganlaşmaz, onlara vurmadıkça."]
 
 [adapt.rift.void_magnet]
 usage = "Eşyaları çekmek için eğil."
@@ -6537,6 +6538,10 @@ xporb = "Deneyim Küresi"
 contents = "{experience} {skill} Deneyimi içerir"
 use = "Bu deneyimi kazanmak için sağ tıklayın"
 
+[adapt.snippets.orb]
+skipped = "Atlandı: {skills}."
+unusable = "Bu küredeki hiçbir şey kullanılamaz."
+
 [adapt.snippets.effects]
 enabled = "Yeteneklerinizin estetik etkileri açık."
 disabled = "Yeteneklerinizin estetik etkileri kapalı."
@@ -6592,11 +6597,12 @@ lore = ["Eğilirken endermenler seni görmezden gelir", "Endermenler seni her za
 
 [adapt.stealth.silent_step]
 name = "Sessiz Adım"
-description = "Sırttan bıçaklama, Yankesici ve Suikast için temel gizlenme. Eğilmek, görünmezlik ya da Gölge Yemi seni fark edilmeden tutar."
+description = "Sırttan bıçaklama, Yankesici ve Suikast için temel gizlenme. Eğilmek, görünmezlik ya da Gölge Yemi seni fark edilmeden tutar. Seni fark eden ya da vurduğun yaratıklar yine de karşılık verir; patronlar, gardiyanlar ve hayaletler bunun içini görür."
 lore1 = "Yaratıkları üzerinden atmak için ek yarıçap"
 lore2 = "Yaratıklara Arkadan Saldırı Hasar Bonusu"
 lore3 = "Oyunculara Arkadan Saldırı Hasar Bonusu"
-lore = ["Yaratıkları üzerinden atmak için ek yarıçap", "Yaratıklara Arkadan Saldırı Hasar Bonusu", "Oyunculara Arkadan Saldırı Hasar Bonusu"]
+lore4 = "Eğilirken düşebileceğin ek blok"
+lore = ["Yaratıkları üzerinden atmak için ek yarıçap", "Yaratıklara Arkadan Saldırı Hasar Bonusu", "Oyunculara Arkadan Saldırı Hasar Bonusu", "Eğilirken düşebileceğin ek blok"]
 
 [adapt.stealth.shadow_decoy]
 usage = "Eğilmeyi bırak."
@@ -6744,9 +6750,9 @@ lore = ["Bonus Hasar", "Hasar Azaltımı"]
 usage = "Kılıçla bir bileği taşına eğil ve sağ tıkla"
 name = "Bileği Taşı Ritüeli"
 description = "Dayanıklılık ve XP seviyesi karşılığında kılıcını bileyerek geçici bir keskinlik güçlendirmesi kazan."
-lore1 = "Keskinlik Seviyesi"
+lore1 = "Kılıç vuruşlarında ek hasar"
 lore2 = "Güçlendirme Süresi"
-lore = ["Keskinlik Seviyesi", "Güçlendirme Süresi"]
+lore = ["Kılıç vuruşlarında ek hasar", "Güçlendirme Süresi"]
 
 [adapt.sword.crescent_guard]
 name = "Hilal Muhafızı"
@@ -6899,6 +6905,7 @@ lore1 = "Öldürücü darbeler, mızrak zincirleme öldürmeleri de dahil olmak 
 lore2 = "Sabit can bedeli 3 kalpten 1 kalbe düşer ve normal hasar azaltmayı kullanır"
 lore3 = "Zincir başına azami mızrak: "
 max = "Zincir başına azami mızrak: {level}"
+max_damage = "Azami mızrak hasarı: {damage}"
 lore = ["Öldürücü darbeler, mızrak zincirleme öldürmeleri de dahil olmak üzere hedef arayan ceset mızrakları fırlatır", "Sabit can bedeli 3 kalpten 1 kalbe düşer ve normal hasar azaltmayı kullanır", "Zincir başına azami mızrak: "]
 
 [adapt.tragoul.blood_pact]
@@ -7085,10 +7092,6 @@ lore = ["Maksimum Emilim", "Saniye başına emilim", "Savaş Kilidi"]
 merge_two_of_your_skills = "İki becerini tek bir mutasyonlu beceride birleştir. Geri alınamaz."
 lead_skill = "Mutasyona öncülük eden ve adını veren beceri"
 partner_skill = "Öncü beceriye katılan beceri"
-remove_a_player_s_mutations = "Bir oyuncunun tüm mutasyonlarını kaldırır; her birinin iki kaynak becerisi geri gelir"
-unmutate = "Bir oyuncunun tek bir mutasyonunu kaldırır; iki kaynak becerisi geri gelir"
-unmutate_player = "Mutasyonu kaldırılacak oyuncu"
-mutated_skill = "Mutasyonlu beceri, öncü becerisi veya ortağı"
 orphans = "Eklentisi kurulu olmayan kayıtlı ilerleme"
 orphans_list = "Kurulu hiçbir içeriğin kullanmadığı bir ad alanının kayıtlı ilerlemesini listele"
 orphans_refund = "Bir ad alanının sahipsiz uyarlamalarını sil ve bilgilerini iade et"
@@ -7101,16 +7104,9 @@ debug_dump = "Tanılama raporu oluştur ve isteğe bağlı olarak yükle"
 debug_upload = "Raporu mclo.gs üzerine yükle"
 adapt_debug_command = "Adapt Hata Ayıklama Komutu"
 adapt_skills_adaptations_and_admin_tools = "Adapt yetenekleri, adaptasyonları ve yönetici araçları"
-adaptation_level_to_apply = "Uygulanacak adaptasyon seviyesi"
-adaptation_to_modify_as_skill_adaptation = "Değiştirilecek adaptasyon, herbalism/luck biçiminde"
-adaptation_to_reset_skill_adaptation = "sıfırlanacak adaptasyon (herbalism/luck)"
 adaptation_to_set_as_skill_adaptation = "Ayarlanacak adaptasyon, herbalism/luck biçiminde"
 amount_of_seconds = "Saniye cinsinden pozitif süre"
-assign_or_unassign_an_adaptation_for_a_player_as_if_learning_unlearning_it = "Bir oyuncuya, öğrenmiş/unutmuş gibi bir adaptasyon ata veya atamasını kaldır."
-boost_global_experience_gain = "Genel deneyim kazanımını artır."
-boost_target_player_experience_gain = "Hedef oyuncunun deneyim kazanımını artır."
 bypass_adapt_use_permission_checks_when_opening = "Açarken adapt.use izin kontrollerini atla"
-bypass_costs_and_permanence_prerequisites_still_apply = "Maliyetleri ve kalıcılığı atla; ön koşullar yine de geçerlidir"
 bypass_power_knowledge_and_permanence_checks = "Güç, bilgi ve kalıcılık kontrollerini atla"
 clear_all_discovery_data_biomes_mobs_foods_items_recipes_etc = "Tüm keşif verilerini temizle (biyomlar, yaratıklar, yiyecekler, eşyalar, tarifler vb.)"
 clear_all_player_data_xp_knowledge_adaptations_stats_discoveries_advancements_wisdom = "Tüm oyuncu verilerini temizle (XP, bilgi, adaptasyonlar, istatistikler, keşifler, ilerlemeler, bilgelik)"
@@ -7120,11 +7116,8 @@ clear_the_stats_map = "İstatistik tablosunu temizle"
 clear_xp_across_all_skill_lines = "Tüm yetenek dallarındaki XP'yi temizle"
 experience_per_orb = "Küre başına deneyim"
 explicit_on_off_state_omit_to_toggle = "Açık/kapalı durumu; değiştirmek için boş bırak"
-generate_perms_for_adaptations = "Adaptasyonlar için izinleri oluştur!"
-generate_perms_for_skills = "Yetenekler için izinleri oluştur!"
 give_a_knowledge_orb_to_yourself_or_a_target_player = "Kendine veya hedef bir oyuncuya bilgi küresi ver"
 give_an_experience_orb_to_yourself_or_a_target_player = "Kendine veya hedef bir oyuncuya deneyim küresi ver"
-gui_to_open_main_skill_name_or_adaptation_name = "Açılacak arayüz: main, skill:<name> veya adaptation:<name>"
 knowledge_per_orb = "Küre başına bilgi"
 level_between_0_and_100 = "0 ile 100 arasında seviye"
 level_between_0_and_100_clamped_to_the_adaptation_max = "0 ile 100 arasında seviye, adaptasyonun maksimumuyla sınırlanır"
@@ -7132,20 +7125,12 @@ open_the_adapt_gui = "Adapt arayüzünü aç"
 open_the_in_game_adapt_config_editor = "Oyun içi Adapt yapılandırma düzenleyicisini aç"
 particle_type_to_spawn = "Oluşturulacak parçacık türü"
 permanently_delete_all_adapt_data_for_a_player = "Bir oyuncunun tüm Adapt verilerini kalıcı olarak sil"
-permanently_delete_all_adapt_data_for_a_player_requires_adapt_clear_run_twice_to_confirm = "Bir oyuncunun tüm Adapt verilerini kalıcı olarak siler. adapt.clear izni gerekir. Onaylamak için iki kez çalıştırın."
 play_a_sound_at_your_location_for_testing = "Test için bulunduğun konumda bir ses çal!"
-reset_a_skill_config_to_defaults = "Bir yetenek yapılandırmasını varsayılanlara sıfırla"
-reset_all_configs_to_defaults_and_archive_the_old_settings = "TÜM yapılandırmaları varsayılanlara sıfırla ve eski ayarları arşivle"
-reset_an_adaptation_config_to_defaults = "Bir adaptasyon yapılandırmasını varsayılanlara sıfırla"
 apply_config_files_edited_on_disk = "Diskte düzenlenen yapılandırma dosyalarını uygula"
-reset_configs_to_defaults = "Yapılandırmaları varsayılanlara sıfırla"
 reset_metrics_after_printing = "Yazdırdıktan sonra ölçümleri sıfırla"
-set_a_player_s_skill_line_level_between_0_and_100_for_custom_ui_integration = "Özel arayüz entegrasyonu için bir oyuncunun yetenek dalı seviyesini 0 ile 100 arasında ayarla."
 set_an_adaptation_level_between_0_and_100_if_the_player_can_afford_it = "Oyuncunun bedeli karşılayabiliyorsa bir adaptasyon seviyesini 0 ile 100 arasında ayarla."
 show_adapt_ticker_hotspots = "Adapt zamanlayıcısının yoğun noktalarını göster"
-skill_line_to_set = "Ayarlanacak yetenek dalı"
 skill_name_or_all_random = "Yetenek adı veya all / random"
-skill_to_reset = "sıfırlanacak yetenek"
 sound_to_play = "Çalınacak ses"
 strength_of_the_boost = "-0.99 ile 999 arasında eklemeli XP çarpanı"
 summon_a_particle_at_your_location_for_testing = "Test için bulunduğun konumda bir parçacık oluştur!"
@@ -7156,7 +7141,6 @@ theme_tone = "light veya dark, değiştirmek için boş bırak"
 toggle_debug_mode_reveals_every_skill_and_adaptation_and_makes_learning_free_and_uncapped = "Hata ayıklama modunu aç/kapat: her yeteneği ve adaptasyonu gösterir, öğrenmeyi ücretsiz ve sınırsız yapar"
 toggle_verbose_mode = "Ayrıntılı modu aç/kapat"
 top_results_to_print = "Yazdırılacak en üst sonuç sayısı"
-true_to_learn_false_to_unlearn = "öğrenmek için true, unutmak için false"
 unlearn_all_adaptations_across_all_skill_lines = "Tüm yetenek dallarındaki tüm adaptasyonları unut"
 golem_roster_and_admin_tools = "Golem listesi ve yönetici araçları"
 open_your_golem_roster = "Golem listeni aç"
@@ -7169,6 +7153,25 @@ item_id_a_category_such_as_golemancy_or_all = "Eşya kimliği, golemancy gibi bi
 amount_of_each_item_defaults_to_1 = "Her eşyadan miktar, varsayılan 1"
 adapt_resource_pack = "Adapt kaynak paketi"
 send_the_adapt_pack_again = "Adapt paketini yeniden gönder"
+boost = "Bir oyuncunun XP kazancını veya global=true ile tüm oyuncularınkini artır"
+boost_global = "Bunun yerine tüm oyuncuları artır; adapt.boost.global gerekir"
+gui_target = "main, bir beceri veya bir adaptasyon"
+remove_mutations = "Bir oyuncunun beceri mutasyonlarından birini veya tümünü kaldır; her birinin iki kaynak becerisi geri gelir"
+mutation_or_all = "Mutasyona uğramış beceri, öncü becerisi veya ortağı ya da all"
+set = "Bir oyuncunun beceri veya adaptasyon seviyesini ayarla"
+set_skill = "Bir oyuncunun beceri dallarından birinin veya tümünün seviyesini ayarla"
+skill_or_all = "Bir beceri veya all"
+add = "Bir oyuncuya XP veya bilgi ver"
+add_xp = "Bir oyuncunun beceri dallarından birine veya tümüne XP ekle"
+xp_amount = "Eklenecek XP, 0'dan büyük"
+add_knowledge = "Bir oyuncunun beceri dallarından birine veya tümüne bilgi ekle; negatif miktar bilgiyi kaldırır"
+knowledge_amount = "Eklenecek bilgi, 0 olamaz"
+orb = "Deneyim veya bilgi küreleri ver"
+config = "Adapt yapılandırmalarını düzenle, yeniden yükle ve sıfırla"
+config_reset = "Bir beceriyi, bir adaptasyonu veya tüm yapılandırmayı varsayılana sıfırla; all önce eski dosyaları arşivler"
+config_reset_target = "Bir beceri kimliği, bir adaptasyon kimliği veya all"
+debug_adaptation_permissions = "Her adaptasyonun kullanım iznini konsola yazdır"
+debug_skill_permissions = "Her becerinin kullanım iznini konsola yazdır"
 
 [adapt.command.runtime]
 mutation_created = "{lead} ve {partner} artık {mutation}."
@@ -7196,8 +7199,6 @@ power_held = "{skill}: {level}. seviyedeki {adaptation} 1 güç kullanır."
 power_free = "{skill}: {level}. seviyedeki {adaptation} güç kullanmaz."
 missing_permission = "'{permission}' iznine sahip değilsiniz."
 player_required_from_console = "Bu komutu konsoldan kullanırken bir oyuncu belirtmeniz gerekir."
-player_required_from_console_short = "Bir oyuncuyu konsoldan belirtmelisiniz."
-player_only_or_reference = "Bu komutu kullanmak için oyuncu olmalı veya bir oyuncu belirtmelisiniz."
 player_only = "Bu komutu kullanmak için oyuncu olmalısınız."
 operator_only = "Bu komut sadece sunucu operatörleri tarafından çalıştırılabilir."
 boosted_xp = "XP, {seconds} saniye boyunca {multiplier} kat artırıldı."
@@ -7206,29 +7207,18 @@ skill_disabled = "{skill} yeteneği bu sunucuda devre dışı."
 adaptation_disabled = "{adaptation} adaptasyonu bu sunucuda devre dışı."
 gui_opened = "{player} için {target} arayüzü açıldı."
 gui_open_denied = "{player} için {target} arayüzü açılamadı - adapt.use izni tarafından reddedildi."
-unknown_gui_target = "Bilinmeyen arayüz hedefi '{target}'. main, skill:<name> veya adaptation:<name> kullanın."
-configurator_required = "Operatör yetkisine veya 'adapt.configurator' iznine ihtiyacınız var."
-giving_all_orbs = "Tüm küreler veriliyor."
 giving_random_orb = "Rastgele bir küre veriliyor."
 giving_skill_orb = "Bir {skill} küresi veriliyor."
 no_skills_registered = "Kayıtlı yetenek yok."
 unknown_skill_orb = "Bilinmeyen yetenek '{skill}'. Bir yetenek adı, all veya random kullanın."
 unknown_adaptation = "Bilinmeyen uyarlama: {adaptation}."
 no_adaptation_change = "Değişiklik yok: {player} için {adaptation} {level}. seviyede kalıyor. İstek reddedildi (güç, bilgi veya kalıcılık) ya da zaten uygulanmıştı; geçersiz kılmak için force=true kullanın."
-learned_adaptation = "{player} için {adaptation} öğrenildi, şimdi {level}. seviyede."
-unlearned_adaptation = "{player} için {adaptation} unutuldu, şimdi {level}. seviyede."
-unknown_adaptation_in_skill = "{skill} yeteneğinde bilinmeyen adaptasyon '{adaptation}'."
-unknown_adaptation_in_skill_plain = "Bilinmeyen adaptasyon: {skill} yeteneğinde {adaptation}."
 unknown_skill = "Bilinmeyen yetenek: {skill}."
-unknown_skill_quoted = "Bilinmeyen yetenek '{skill}'."
-skill_level_range = "Yetenek seviyesi 0 ile 100 arasında olmalıdır."
-adaptation_level_range = "Adaptasyon seviyesi 0 ile 100 arasında olmalıdır."
 skill_line_unavailable = "{skill} için yetenek dalı çözümlenemedi."
 set_skill_level = "{player} oyuncusunun {skill} seviyesi {level} olarak ayarlandı."
 adaptation_already_level = "Değişiklik yok: {adaptation} zaten {level}. seviyede."
 power_insufficient = "Yeterli kullanılabilir güç yok. Gereken {needed}, mevcut {available}."
 knowledge_insufficient = "{skill} yeteneğinde yeterli bilgi yok. Gereken {needed}, mevcut {available}."
-knowledge_spend_failed = "Gerekli bilgi ({knowledge}) harcanamadı."
 vault_insufficient_funds = "Oyuncunun Vault bakiyesi yetersiz."
 vault_transaction_failed = "Vault işlemi başarısız oldu; ilerleme değiştirilmedi."
 set_adaptation_level = "{player} oyuncusunun {adaptation} seviyesi {level} olarak ayarlandı."
@@ -7258,15 +7248,11 @@ configs_archived = "{count} yapılandırma dosyası config-archive/{timestamp}/ 
 configs_reset = "{count} yapılandırma varsayılanlara sıfırlandı."
 unknown_toggle_state = "Bilinmeyen durum '{state}'. on, off kullanın veya değiştirmek için boş bırakın."
 debug_enabled = "{player} için hata ayıklama modu etkinleştirildi: tüm yetenekler ve adaptasyonlar görünür, öğrenme ücretsiz ve sınırsızdır. Bu ayar oturum kapatıldığında sıfırlanır; açıkken öğrenilen adaptasyonlar kalıcıdır."
-debug_disabled = "{player} için hata ayıklama modu devre dışı bırakıldı. Hata ayıklama modunda öğrenilen adaptasyonlar kalır; bunları kaldırmak için /adapt clear adaptations veya /adapt determine kullanın."
 verbose_enabled = "Ayrıntılı mod artık etkin."
 verbose_disabled = "Ayrıntılı mod artık devre dışı."
 permissions_printed = "İzinler konsola yazdırıldı."
 particle_data_required = "{particle} parçacığı {type} türünde veri gerektirir ve bu komutla oluşturulamaz."
 unknown_adapt_command = "Bilinmeyen Adapt komutu."
-insufficient_permissions = "Yetersiz izin."
-parameters_ignored = "Yok sayılan parametreler: {parameters}"
-no_description = "Açıklama yok"
 perf_ability_checks = "Yetenek kontrolleri: {perSecond}/s ({perMinute}/m)"
 perf_successful_checks = "Başarılı kontroller: {perSecond}/s ({perMinute}/m)"
 perf_cache_hit_ratio = "Etkin seviye önbelleği isabet oranı: {ratio} ({hits} isabet, {misses} ıska)"
@@ -7294,6 +7280,24 @@ golem_return_entry = "{id}: sahip {owner}, düğüm {type}."
 golem_return_outcome = "outcome=list, delivered veya missing kullan. Yalnızca hiçbir eşya teslim edilmediğini doğruladıktan sonra missing seç."
 golem_return_unavailable = "Düğüm iadesi kullanılamıyor, zaten çözümlenmiş veya hâlâ işleniyor. Parçasını yükleyip yeniden dene."
 golem_return_resolved = "{id} düğüm iadesi {outcome} olarak kaydedildi."
+gui_target_unknown = "Bilinmeyen GUI hedefi '{target}'. main, bir beceri veya bir adaptasyon kullan."
+debug_mode_disabled = "{player} için hata ayıklama modu kapatıldı. Hata ayıklama modunda öğrenilen adaptasyonlar kalır; kaldırmak için /adapt clear adaptations veya /adapt set adaptation kullan."
+command_failed = "Komut başarısız oldu: {reason}"
+not_applied = "{items} için başarısız oldu."
+reason_unavailable = "kullanılamıyor"
+reason_disabled = "devre dışı"
+reason_cancelled = "başka bir eklenti durdurdu"
+level_range = "Seviye 0 ile 100 arasında olmalı."
+amount_not_positive = "Miktar 0'dan büyük olmalı."
+amount_zero = "Miktar 0 olmamalı."
+set_skill_levels = "{player} oyuncusunun {count} beceri dalı {level}. seviyeye ayarlandı."
+added_xp = "{player} oyuncusunun {skill} becerisine {amount} XP eklendi."
+added_xp_all = "{player} oyuncusunun {count} beceri dalına {amount} XP eklendi."
+added_knowledge = "{player} oyuncusunun {skill} bilgisi {amount} değiştirildi."
+added_knowledge_all = "{player} oyuncusunun {count} beceri dalının bilgisi {amount} değiştirildi."
+giving_orbs = "{count} beceri için küre veriliyor."
+global_boost_with_player = "Genel artış tüm oyuncuları kapsar. player= kısmını çıkar."
+unknown_config_target = "Bilinmeyen beceri veya adaptasyon: {target}."
 [adapt.language.menu]
 your_language = "Diliniz"
 reset_your_language = "Dil seçiminizi sıfırla"
@@ -8623,7 +8627,7 @@ water = "Su altında nefes alır; Ayaz golemini su hasarından korur"
 swim = "Suda hareket verimliliği: +{value}"
 channels = "En fazla {value} kanal seç"
 retry = "Başarısız işleri yeniden deneme süresi {value}% daha kısa"
-yield = "Uygun iş ganimetlerinin iki kat düşme şansı: {value}%"
+yield = "Uygun iş ganimetlerinin iki kat düşme şansı: {value}% (büyülü eşyalar hariç)"
 weakness = "Saldırılar {value} saniye boyunca Zayıflık {level} uygular"
 armor = "Zırh: +{value}"
 toughness = "Zırh sertliği: +{value}"
@@ -8898,6 +8902,10 @@ description = ["Sunucunun izin verdiği tercih değerleri.", "Etki: Yalnızca li
 [adapt.config.fields.core.effects]
 label = "Etkiler"
 description = ["core.effects bölümündeki etkiler ayarını denetler."]
+
+[adapt.config.fields.core.effects.mode]
+label = "Efekt Modu"
+description = ["Yeteneklerin ve adaptasyonların efektlerinin nasıl çizileceği: FULL, SIMPLE veya PER_PLAYER.", "Etki: FULL her efekti tasarlandığı gibi çizer: modlu istemcide modeller, diğerlerinde görüntü varlığı düzenekleri. SIMPLE modelleri ve düzenekleri yeteneğin renginde küçük vanilla parçacıklarla ve efektin sesleriyle değiştirir; yakındaki herkes görür. PER_PLAYER aynı parçacıkları çizer ve sesleri yalnızca efekte neden olan oyuncuya çalar; neden olan oyuncusu olmayan efektleri kimse görmez. Pingler, menzil işaretleri ve uyarı sinyalleri gibi işlevsel efektler her modda FULL'daki gibi çizilir. Anında yeniden yüklenebilir."]
 
 [adapt.config.fields.core.effects.aestheticParticles]
 label = "Estetik Parçacıklar"
@@ -9523,6 +9531,10 @@ description = ["Demleme yeteneği etkinleştirmeleri arasındaki bekleme süresi
 label = "Atılabilir İksir Çarpanı"
 description = ["Demleme yeteneğine uygulanan ölçekleme."]
 
+[adapt.config.fields.skills.brewing.drinkEffectPowerCap]
+label = "İçme efekt gücü sınırı"
+description = ["İçme XP'sine sayılan en yüksek özel efekt gücü; (güçlendirme + 1) çarpı saniyelerin toplamı.", "Etki: Daha düşük değerler uzatılmış iksirlerin normal olanlardan çok daha fazla kazandırmasını önler."]
+
 [adapt.config.fields.skills.chronos.playerPreferences]
 label = "Oyuncu Tercihleri"
 description = ["Chronos yeteneği için oyuncu tercihleri ayarını denetler."]
@@ -9630,6 +9642,10 @@ description = ["Chronos yeteneği için hız iksiri azalan getiri tabanı ayarı
 [adapt.config.fields.skills.chronos.speedPotionResetWindow]
 label = "Hız İksiri Sıfırlama Penceresi"
 description = ["Chronos yeteneği için hız iksiri sıfırlama penceresi ayarını denetler."]
+
+[adapt.config.fields.skills.chronos.speedPotionClockXpCap]
+label = "Hız iksirleri için saat XP sınırı"
+description = ["Bir saatin tek bir hız iksirini yükseltebileceği en yüksek Chronos XP'si.", "Etki: Saat bir iksirin XP'sini asla düşürmez; daha düşük değerler saatle iksir tekrarını daha az kazançlı yapar."]
 
 [adapt.config.fields.skills.chronos.survivalXPPerMinute]
 label = "Dakika Başına Hayatta Kalma XP'si"
@@ -14247,6 +14263,10 @@ description = ["“Su Verilmiş Savunma” adaptasyonuna uygulanan ölçekleme."
 label = "Onarılan Dayanıklılık Başına XP"
 description = ["“Su Verilmiş Savunma” adaptasyonu için XP kazanımı ayarı."]
 
+[adapt.config.fields.adaptations.blocking.tempered_guard.maxWearShareRepaired]
+label = "Onarılan Azami Aşınma Payı"
+description = ["Engellenen bir darbenin kalkanda yarattığı aşınmanın tek bir tavlamayla geri verilebilecek en büyük payı; kalkan ve zırh arasında paylaşılır.", "Etki: Yüksek değerler darbe başına daha çok onarır; 1 ve üzerinde şanslı bir tavlama darbenin tamamını siler."]
+
 [adapt.config.fields.adaptations.brewing.absorption.playerPreferences]
 label = "Oyuncu Tercihleri"
 description = ["Bu adaptasyonun oyuncu tercihleri için sunucu varsayılanları ve izin verilen seçenekler.", "Etki: Kayıtlı her denetim, başka bir oyuncunun kaydedilmiş seçimlerini değiştirmeden kilitlenebilir veya kısıtlanabilir."]
@@ -14890,6 +14910,14 @@ description = ["“Sapkın Dokunuş” adaptasyonunun kullandığı süre veya z
 [adapt.config.fields.adaptations.chronos.aberrant_touch.rootAmplifier]
 label = "Sabitleme Güçlendiricisi"
 description = ["“Sapkın Dokunuş” adaptasyonu için sabitleme güçlendiricisi ayarını denetler."]
+
+[adapt.config.fields.adaptations.chronos.aberrant_touch.playerRootDurationTicks]
+label = "Oyuncu sabitleme süresi (tik)"
+description = ["Bir oyuncunun sabitleme yerine aldığı güçlü yavaşlığın tik sayısı.", "Etki: Yüksek değerler oyuncuları daha uzun tutar."]
+
+[adapt.config.fields.adaptations.chronos.aberrant_touch.playerRootAmplifier]
+label = "Oyuncu sabitleme gücü"
+description = ["Bir oyuncunun sabitleme yerine aldığı Yavaşlık gücü; 3, Yavaşlık IV demektir.", "Etki: Yüksek değerler oyuncuları daha çok yavaşlatır; 10 ve üzeri onları yaratıklar gibi sabitler."]
 
 [adapt.config.fields.adaptations.chronos.aberrant_touch.stackResetMillis]
 label = "Yığın Sıfırlama Milisaniye"
@@ -15875,6 +15903,10 @@ description = ["“Şişedeki Zaman” adaptasyonu için saniye başına dolum a
 label = "Seviye Başına Saniye Başına Dolum"
 description = ["“Şişedeki Zaman” adaptasyonu için seviye başına saniye başına dolum ayarını denetler."]
 
+[adapt.config.fields.adaptations.chronos.time_bottle.chargeAllCarriedBottles]
+label = "Taşınan Tüm Şişeleri Doldur"
+description = ["Yalnızca dolu olmayan ilk şişe yerine taşınan her şişenin her saniye dolmasını sağlar.", "Etki: Açık olması, depolanan zamanı taşınan şişe sayısıyla çarpar."]
+
 [adapt.config.fields.adaptations.chronos.time_bottle.maxPlayersPerPass]
 label = "Geçiş Başına Azami Oyuncu"
 description = ["Tek bir şişe dolum geçişinde işlenen, adaptasyonu öğrenmiş azami oyuncu sayısı.", "Etki: Daha yüksek değerler, daha fazla envanteri anında yeniler; daha düşük değerler, sahip iş parçacığı envanter işini geçişlere yayar."]
@@ -16679,6 +16711,14 @@ description = ["Seviyeler boyunca kazanılan ek iade olasılığı.", "Etki: Dah
 label = "Azami İade Olasılığı"
 description = ["Tam seviyede azami iade olasılığı.", "Etki: Daha yüksek değerler, iade olasılığının tavanını yükseltir."]
 
+[adapt.config.fields.adaptations.crafting.thrifty_hands.rareIngredients]
+label = "Nadir Malzemeler"
+description = ["Yalnızca nadiren iade edilen malzemeler. Eşya kimliklerini kullanın; baştaki * kalan kısımla biten her kimlikle eşleşir.", "Etki: İadeyle neredeyse hiç geri gelmemesi gereken eşyaları ekleyin."]
+
+[adapt.config.fields.adaptations.crafting.thrifty_hands.rareRefundChance]
+label = "Nadir İade Olasılığı"
+description = ["Nadir bir malzemeye denk gelen iadenin onu geri verme olasılığı; aksi halde onun yerine sıradan bir malzeme gelir.", "Etki: Daha yüksek değerler demircilik şablonlarını, Nether yıldızlarını ve diğer nadir parçaları daha sık geri verir."]
+
 [adapt.config.fields.adaptations.crafting.tinkerer.playerPreferences]
 label = "Oyuncu Tercihleri"
 description = ["Bu adaptasyonun oyuncu tercihleri için sunucu varsayılanları ve izin verilen seçenekler.", "Etki: Kayıtlı her denetim, başka bir oyuncunun kaydedilmiş seçimlerini değiştirmeden kilitlenebilir veya kısıtlanabilir."]
@@ -17230,6 +17270,10 @@ description = ["Tarama başına vurgulanan azami kap; dahili olarak 8 ile sını
 [adapt.config.fields.adaptations.discovery.keen_eye.scanIntervalMillis]
 label = "Tarama Aralığı Milisaniye"
 description = ["Tek bir oyuncu için görüş hattı taramaları arasındaki milisaniye.", "Etki: Daha yüksek değerler, daha seyrek tarar ve ışın izleme işini azaltır."]
+
+[adapt.config.fields.adaptations.discovery.keen_eye.maxRememberedGlimmers]
+label = "Hatırlanan En Fazla Parıltı"
+description = ["Parıltı kilometre taşlarına zaten sayılmış olarak oyuncu başına hatırlanan en fazla sandık ve canavar yaratıcı sayısı.", "Etki: Yüksek değerler daha fazla tekrar ziyaretin yeniden sayılmasını önler, ama oyuncu dosyası büyür."]
 
 [adapt.config.fields.adaptations.discovery.polymath.playerPreferences]
 label = "Oyuncu Tercihleri"
@@ -25471,6 +25515,10 @@ description = ["“Strider Bağı” adaptasyonu için XP kazanımı ayarı."]
 label = "Kurtarma Başına XP"
 description = ["“Strider Bağı” adaptasyonu için XP kazanımı ayarı."]
 
+[adapt.config.fields.adaptations.nether.strider_bond.rescueXpCooldownMillis]
+label = "Kurtarma XP Bekleme Süresi Milisaniye"
+description = ["XP veren bir lav kurtarmasından sonra başka bir kurtarmanın yeniden XP vermesi için geçmesi gereken milisaniye; kurtarmanın kendisi her zaman olur.", "Etki: Yüksek değerler binip inme döngüsüyle kurtarma XP'si toplanmasını önler."]
+
 [adapt.config.fields.adaptations.nether.wither_harvest.playerPreferences]
 label = "Oyuncu Tercihleri"
 description = ["Bu adaptasyonun oyuncu tercihleri için sunucu varsayılanları ve izin verilen seçenekler.", "Etki: Kayıtlı her denetim, başka bir oyuncunun kaydedilmiş seçimlerini değiştirmeden kilitlenebilir veya kısıtlanabilir."]
@@ -29235,6 +29283,14 @@ description = ["true ise yakındaki tüm yaratıklar (pasifler dahil) görüş h
 label = "Hedefleme Kara Liste Türleri"
 description = ["Gizlilik hedefleme bastırması tarafından yok sayılMAYAN varlık türleri.", "Etki: Burada listelenen yaratıklar Gizlilik kullanan eğilen oyuncuları yine algılayabilir veya hedef alabilir."]
 
+[adapt.config.fields.adaptations.stealth.silent_step.safeFallBlocksPerLevel]
+label = "Seviye Başına Güvenli Düşüş Bloğu"
+description = ["Eğilen bir oyuncunun Sessiz Adım'ın her seviyesi için hasar almadan düşebileceği ek blok.", "Etki: Yüksek değerler eğilirken daha uzun düşüşleri yumuşatır."]
+
+[adapt.config.fields.adaptations.stealth.silent_step.retaliationMemoryMillis]
+label = "Misilleme Belleği (ms)"
+description = ["Oyuncunun yaraladığı bir yaratığın, oyuncu eğilirken onu hedef almaya devam edebileceği milisaniye.", "Etki: Yüksek değerler vurulan yaratıkların daha uzun karşılık vermesini sağlar."]
+
 [adapt.config.fields.adaptations.stealth.silent_step.threatScanIntervalMillis]
 label = "Tehdit Tarama Aralığı Milisaniye"
 description = ["Eğilirken yakındaki tehdit farkındalığı taramaları arasındaki milisaniye.", "Etki: Daha düşük değerler tehdit parlamalarını daha hızlı günceller ancak yakındaki varlık tarama sıklığını artırır."]
@@ -32615,6 +32671,10 @@ description = ["Azami seviye bir mızrak isabet ettiğinde büyücüye verilen s
 label = "Zırhsız Hasar Çarpanı"
 description = ["Sahibin üzerinde hiç zırh yokken uygulanan hasar çarpanı.", "Etki: Daha yüksek değerler hiç zırh giymeden savaşmayı ödüllendirir."]
 
+[adapt.config.fields.adaptations.tragoul.lance.maxLanceDamage]
+label = "Azami Mızrak Hasarı"
+description = ["Tüm çarpanlardan sonra tek bir mızrağın verdiği en yüksek hasar.", "Etki: Daha yüksek değerler, ağır öldürücü vuruşlardan doğan mızrakların daha sert vurmasını sağlar; eşli mızraklar da bu sınırdan başlar."]
+
 [adapt.config.fields.adaptations.tragoul.last_rites.playerPreferences]
 label = "Oyuncu Tercihleri"
 description = ["Bu adaptasyonun oyuncu tercihleri için sunucu varsayılanları ve izin verilen seçenekler.", "Etki: Kayıtlı her denetim, başka bir oyuncunun kaydedilmiş seçimlerini değiştirmeden kilitlenebilir veya kısıtlanabilir."]
@@ -32929,7 +32989,7 @@ description = ["Hizmetkârın saldırmak için düşman yaratık taradığı yar
 
 [adapt.config.fields.adaptations.tragoul.skeletal_servant.xpPerSummon]
 label = "Çağırma Başına XP"
-description = ["Her hizmetkâr çağırması için verilen XP.", "Etki: Daha yüksek değerler bu adaptasyondan gelen yetenek ilerlemesini hızlandırır."]
+description = ["Sürüdeki boş bir yere yapılan her hizmetkâr çağırması için verilen XP; en eski hizmetkârın yerini alan çağırma hiçbir şey vermez.", "Etki: Daha yüksek değerler bu adaptasyondan gelen yetenek ilerlemesini hızlandırır."]
 
 [adapt.config.fields.adaptations.tragoul.skeletal_servant.healthCostEnabled]
 label = "Can Maliyeti Etkin"
@@ -34507,6 +34567,7 @@ lore5 = "Yaylım Bekleme Süresi"
 name = "Sadak"
 arrows = "Oklar"
 spectral_arrows = "Spektral Oklar"
+stacked = "Yığın değil, tek bir sadak tut"
 
 [adapt.tool.ranged.snare_arrow]
 name = "Tuzak Oku"
@@ -34711,7 +34772,7 @@ lore8 = "Çapalar boyutlar arasında çalışır"
 
 [adapt.upgrade.rift.voidborn]
 name = "Boşlukta Doğan"
-description = "Öldürücü hasar seni güvenli bir yere ışınlar, endermanlar seni umursamaz ve Havaya Yükselme sana boyun eğer."
+description = "Öldürücü hasar seni güvenli bir yere ışınlar, endermanlar onlara vurmadıkça seni umursamaz ve Havaya Yükselme sana boyun eğer."
 lore1 = "Kaçış Bekleme Süresi"
 lore2 = "Kaçıştan Sonra Direnç Süresi"
 lore3 = "Havada Süzülmeden Kurtulma Bekleme Süresi"
@@ -34798,6 +34859,7 @@ spawner_mob = "Yaratık: {mob}"
 spawner_worn = "{durability} kazma dayanıklılığı gerekir"
 
 [adapt.upgrade.pickaxe.earthshaker]
+usage = "Eğil ve taş, derin kayrak ya da obsidyen kaz"
 name = "Yer Sarsan"
 description = "Taş, derin kayrak ve obsidyende taş hızında 3'e 3'lük bir yüz del, Maden Arayıcı Patlayıcılarıyla cevher patlat."
 lore1 = "Delik Boyutu"
@@ -35063,6 +35125,7 @@ full = "Fişeklik dolu"
 nothing = "Yüklenecek iksir yok"
 unreadable = "Fişeklikteki iksirler okunamıyor"
 unstorable = "Bu iksir saklanamaz"
+stacked = "Yığın değil, tek bir fişeklik tut"
 
 [adapt.upgrade.discovery.omniscience]
 name = "Her Şeyi Bilen"
@@ -35425,8 +35488,7 @@ name = "Kesek Fırlatıcı"
 description = "Kazılan yumuşak blokları en yakın düşman yaratığa fırlatır. Ganimet sana geri uçar."
 lore1 = "Hasar çarpanı"
 lore2 = "Atış menzili"
-lore3 = "Atış bekleme süresi"
-lore = ["Hasar çarpanı", "Atış menzili", "Atış bekleme süresi"]
+lore = ["Hasar çarpanı", "Atış menzili"]
 
 [adapt.pack]
 prompt = "Adapt kitap menüleri"
@@ -35846,7 +35908,7 @@ lore2 = "Üretimden sonraki süre"
 
 [adapt.mutated.signature.crafting.chronos.third]
 name = "Tanıdık Desen"
-description = "Aynı tarifi kısa süre sonra yeniden üretmek bazı malzemeleri geri verir. Her tekrar süreyi yeniler."
+description = "Aynı tarifi kısa süre sonra yeniden üretmek bazı malzemeleri geri verir. Her tekrar süreyi yeniler. Nether yıldızları gibi nadir parçalar neredeyse hiç geri gelmez."
 lore1 = "Tekrar başına geri gelen malzeme"
 lore2 = "Üretimi tekrarlama süresi"
 
@@ -37076,7 +37138,7 @@ lore3 = "İyileşen hasar payı"
 
 [adapt.mutated.signature.architect.tragoul.second]
 name = "İlik Duvarcılığı"
-description = "Sihirli Temel bitip seni boşluğun üstünde bıraktığında canından harcayarak devam eder ve bunun yerine kemik blokları döşer."
+description = "Sihirli Temel bitip seni boşluğun üstünde bıraktığında canından harcayarak devam eder ve bunun yerine kemik blokları döşer. Birkaç dakikada bir yalnızca sınırlı sayıda döşer."
 lore1 = "Yarım kalp başına kemik bloğu"
 lore2 = "Durduğunda kalan kalp"
 
@@ -41572,7 +41634,7 @@ lore2 = "Ek arama menzili"
 
 [adapt.mutated.signature.ranged.hunter.second]
 name = "Tuzak Oku"
-description = "Ok tuzağı taşır. Vurduğu yaratık yerinde tuzağa düşer, ıskalarsa tuzak okun düştüğü yere kurulur."
+description = "Ok tuzağı taşır. Vurduğu yaratık yerinde tuzağa düşer, ıskalarsa tuzak okun düştüğü yere kurulur. Patronlar, gardiyanlar ve kadim muhafızlar onu silkip atar."
 lore1 = "Tutulma süresi"
 
 [adapt.mutated.signature.ranged.hunter.third]
@@ -42614,7 +42676,7 @@ lore1 = "Ölüm İşareti can sınırı şuna yükselir"
 
 [adapt.mutated.signature.stealth.hunter.first]
 name = "İz Sürücü Artışı"
-description = "Görünmeden vuruş hedefte yarı yoldan bir Avcı Odağı artışı başlatır ve onda bir Kan İzi açar, böylece pusudan sonraki kovalamaca ilk savuruştan sert vurur."
+description = "Görünmeden vuruş, Avcı Odağı'nın yerini tutan Zirve Avcı'nın artışını hedefte yarı yoldan başlatır ve onda bir Kan İzi açar, böylece pusudan sonraki kovalamaca ilk savuruştan sert vurur."
 lore1 = "Artış başlangıcı, tam artıştan pay"
 
 [adapt.mutated.signature.stealth.hunter.third]
@@ -42657,7 +42719,7 @@ lore1 = "İksir süresi çarpanı"
 
 [adapt.mutated.signature.stealth.enchanting.first]
 name = "Kaldırılan Büyü"
-description = "Büyülü teçhizat giyen ya da tutan bir yaratığa görünmeden vuruş en yüksek büyüsünü envanterindeki bir kitaba çeker ve yaratığın eşyası onu kaybeder. Yaratık başına bir kez."
+description = "Büyülü teçhizat giyen ya da tutan bir yaratığa görünmeden vuruş en yüksek büyüsünü envanterindeki bir kitaba çeker ve yaratığın eşyası onu kaybeder. Yaratık başına bir kez. Yaratığın yerden aldığı teçhizata dokunulmaz."
 lore1 = "Kitapta kaybedilen büyü seviyeleri"
 
 [adapt.mutated.signature.stealth.kinetics.second]
@@ -44231,15 +44293,15 @@ lost = "Adapt modu yanıt vermeyi bıraktı: {reason}. Oynamaya devam etmek içi
 
 [adapt.architect.gravity_shift]
 unlimited = "Dünya yerçekimi dışında süre sınırı yok"
-usage = "Shift artı bir ok tuşu: bir yön o duvara döndürür, Yukarı tavana çevirir, Aşağı geri döndürür, Sol bir adım geri alır"
+usage = "Shift artı bir ok tuşu seni o yöndeki duvara döndürür; dünya zeminine doğru ok seni normal yerçekimine döndürür"
 name = "Yerçekimi Kaydırma"
-description = "Ok tuşlarıyla kendi yerçekimini bir duvara veya tavana çevir. Shift ve bir ok seni o duvara çevirir, Yukarı tavana çevirir, Aşağı geri döndürür, Sol bir adım geri alır."
+description = "Ok tuşlarıyla kendi yerçekimini bir duvara veya tavana çevir. Shift ve bir ok seni o duvara çevirir; dünya zeminine doğru ok seni normal yerçekimine döndürür."
 lore1 = "Dünya yerçekimi dışında geçen saniye"
 lore2 = "Kaydırmadan sonra affedilen düşme blokları"
 lore3 = "3 blok içindeki bir duvara döner"
-lore4 = "Tavan çevirmesini ekler, 8 blok içindeki yüzeyler"
-lore5 = "Yüzey gerekmez; yüzey seçimi 16 bloğa kadar"
-lore = ["Dünya yerçekimi dışında geçen saniye", "Kaydırmadan sonra affedilen düşme blokları", "3 blok içindeki bir duvara döner", "Tavan çevirmesini ekler, 8 blok içindeki yüzeyler", "Yüzey gerekmez; yüzey seçimi 16 bloğa kadar"]
+lore4 = "8 blok içindeki yüzeylere döndürür"
+lore5 = "Dönüşler yakında yüzey gerektirmez"
+lore = ["Dünya yerçekimi dışında geçen saniye", "Kaydırmadan sonra affedilen düşme blokları", "3 blok içindeki bir duvara döner", "8 blok içindeki yüzeylere döndürür", "Dönüşler yakında yüzey gerektirmez"]
 
 [adapt.skill.architect.group]
 building = "İnşa"

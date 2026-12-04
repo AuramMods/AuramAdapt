@@ -6,6 +6,7 @@ import art.arcane.adapt.api.content.ReceiveCancelledEvents;
 import art.arcane.adapt.api.fx.FxArgs;
 import art.arcane.adapt.api.fx.FxEmitter;
 import art.arcane.adapt.api.mutation.MutationSlot;
+import art.arcane.adapt.content.adaptation.blocking.BlockingBulwarkBash;
 import art.arcane.adapt.content.adaptation.blocking.BlockingCounterGuard;
 import art.arcane.adapt.content.adaptation.blocking.BlockingParry;
 import art.arcane.adapt.content.adaptation.blocking.BlockingShields;
@@ -23,7 +24,7 @@ import art.arcane.adapt.platform.event.entity.EntityDamageByEntityEvent;
 import art.arcane.adapt.platform.event.entity.EntityDamageEvent;
 import art.arcane.adapt.platform.event.player.InteractAction;
 import art.arcane.adapt.platform.event.player.PlayerInteractEvent;
-import art.arcane.adapt.platform.event.player.PlayerToggleSprintEvent;
+import art.arcane.adapt.platform.item.ItemRef;
 import art.arcane.adapt.platform.value.Id;
 import org.jetbrains.annotations.Nullable;
 
@@ -55,7 +56,6 @@ public abstract class ShieldAbility<C extends PairAbility.Config> extends PairAb
   private final Set<Hook> hooks;
   private final Map<UUID, Long> raised = playerState();
   private final Map<UUID, Before> defenders = playerState();
-  private final Map<UUID, Long> strikers = playerState();
   private final Map<UUID, Long> allies = playerState();
 
   protected ShieldAbility(MutationSlot slot, Class<C> config, Id icon, Hook hook, Hook... more) {
@@ -134,22 +134,15 @@ public abstract class ShieldAbility<C extends PairAbility.Config> extends PairAb
     InteractAction action = e.action();
     PlayerRef p = e.player();
     if (action == InteractAction.RIGHT_CLICK_AIR || action == InteractAction.RIGHT_CLICK_BLOCK) {
-      recordRaise(p);
+      recordRaise(p, e.item());
     }
   }
 
-  private void recordRaise(PlayerRef p) {
-    if ((hooks.contains(Hook.PARRY) || hooks.contains(Hook.COUNTER))
-        && BlockingShields.held(this, p) && getActiveLevel(p) > 0) {
+  /** Perfect Guard's rule: only a usable shield, the one this click raises, opens the parry window. */
+  private void recordRaise(PlayerRef p, @Nullable ItemRef shield) {
+    if ((hooks.contains(Hook.PARRY) || hooks.contains(Hook.COUNTER)) && BlockingShields.isShield(shield)
+        && !p.hasCooldown(BlockingShields.SHIELD) && !p.hasCooldown(shield.type()) && getActiveLevel(p) > 0) {
       raised.put(p.uuid(), System.currentTimeMillis());
-    }
-  }
-
-  /** A bash ability rides Bulwark Bash's lunge where kernels run: the sprint that leads into it grants it. */
-  @Handle(priority = EventPriority.MONITOR)
-  public void sprint(PlayerToggleSprintEvent e) {
-    if (e.isSprinting() && hooks.contains(Hook.BASH) && getActiveLevel(e.player()) > 0) {
-      GuardFx.grant(e.player(), BlockingDeclarations.KERNEL_BASH, getActiveLevel(e.player()));
     }
   }
 
@@ -160,11 +153,6 @@ public abstract class ShieldAbility<C extends PairAbility.Config> extends PairAb
     }
     if (e.entity() instanceof PlayerRef defender && getActiveLevel(defender) > 0) {
       defenders.put(defender.uuid(), new Before(e.dispatchId(), timed(defender, e)));
-    }
-    if (hooks.contains(Hook.BASH) && e.damager() instanceof PlayerRef striker && e.entity() instanceof LivingRef
-        && getActiveLevel(striker) > 0 && BlockingShields.isShield(striker.inventory().offHand())
-        && !striker.hasCooldown(BlockingShields.SHIELD)) {
-      strikers.put(striker.uuid(), e.dispatchId());
     }
   }
 
@@ -178,11 +166,10 @@ public abstract class ShieldAbility<C extends PairAbility.Config> extends PairAb
         settleDefence(defender, before.parry(), e);
       }
     }
-    if (e.damager() instanceof PlayerRef striker && strikers.remove(striker.uuid(), e.dispatchId())) {
-      if (!e.isCancelled() && striker.hasCooldown(BlockingShields.SHIELD) && e.entity() instanceof LivingRef target) {
-        bashed(striker, target);
-        onBash(striker, target, e);
-      }
+    if (hooks.contains(Hook.BASH) && !e.isCancelled() && e.damager() instanceof PlayerRef striker
+        && e.entity() instanceof LivingRef target && BlockingBulwarkBash.landed(striker, e) && getActiveLevel(striker) > 0) {
+      bashed(striker, target);
+      onBash(striker, target, e);
     }
   }
 

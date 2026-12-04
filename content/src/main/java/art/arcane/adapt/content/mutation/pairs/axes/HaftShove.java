@@ -14,6 +14,7 @@ import art.arcane.adapt.api.projectile.ThrownPort;
 import art.arcane.adapt.api.projectile.ThrownSpec;
 import art.arcane.adapt.api.text.Format;
 import art.arcane.adapt.content.adaptation.axe.AxeCleaveArc;
+import art.arcane.adapt.content.adaptation.unarmed.UnarmedDisarm;
 import art.arcane.adapt.content.declare.AdaptIds;
 import art.arcane.adapt.content.mutation.pairs.PairAbility;
 import art.arcane.adapt.platform.entity.EquipmentSlot;
@@ -79,11 +80,15 @@ public final class HaftShove extends PairAbility<HaftShove.Config> {
     if (!(target instanceof MobRef) || ThreadLocalRandom.current().nextDouble() >= byLevel(getConfig().disarmChanceByLevel, level)) {
       return false;
     }
-    ItemRef weapon = target.equipment(EquipmentSlot.MAIN_HAND);
-    if (weapon == null || weapon.isEmpty()) {
+    if (!UnarmedDisarm.droppable(target, EquipmentSlot.MAIN_HAND)) {
       return false;
     }
+    ItemRef weapon = target.equipment(EquipmentSlot.MAIN_HAND);
+    boolean drops = UnarmedDisarm.dropsTaken(target, EquipmentSlot.MAIN_HAND);
     target.setEquipment(EquipmentSlot.MAIN_HAND, AdaptApi.platform().host().items().empty());
+    if (!drops) {
+      return true;
+    }
     ThrownPort thrown = ThrownPort.current();
     if (thrown.available()) {
       ItemRef flung = weapon.copy();

@@ -13,6 +13,7 @@ import art.arcane.adapt.api.mutation.BlockUse;
 import art.arcane.adapt.api.mutation.MutationSlot;
 import art.arcane.adapt.api.mutation.Outcome;
 import art.arcane.adapt.api.text.Format;
+import art.arcane.adapt.content.adaptation.architect.TemporaryBlockJournal;
 import art.arcane.adapt.content.adaptation.excavation.ExcavationSoftFall;
 import art.arcane.adapt.content.adaptation.tragoul.TragoulCues;
 import art.arcane.adapt.content.adaptation.tragoul.TragoulShift;
@@ -21,6 +22,10 @@ import art.arcane.adapt.content.mutation.pairs.PairAbility;
 import art.arcane.adapt.content.skill.TragOulDeclarations;
 import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.adapt.platform.entity.TeleportCause;
+import art.arcane.adapt.platform.event.EventPriority;
+import art.arcane.adapt.platform.event.Handle;
+import art.arcane.adapt.platform.event.block.BlockBreakEvent;
+import art.arcane.adapt.platform.event.world.ChunkEvent;
 import art.arcane.adapt.platform.value.Id;
 import art.arcane.adapt.platform.value.Loc;
 import art.arcane.adapt.platform.world.BlockRef;
@@ -36,6 +41,9 @@ import java.util.List;
  */
 public final class BuriedAlive extends RitesSaveAbility<BuriedAlive.Config> {
   private static final int[][] SIDES = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+  private static final Id AIR = Id.minecraft("air");
+  private final StandingCells standing = new StandingCells();
+  private final TemporaryBlockJournal journal = new TemporaryBlockJournal(this, "tragoul-buried-alive", this::recover);
 
   public BuriedAlive(MutationSlot slot) {
     super(slot, Config.class, Id.minecraft("rooted_dirt"));
@@ -57,6 +65,29 @@ public final class BuriedAlive extends RitesSaveAbility<BuriedAlive.Config> {
   }
 
   @Override
+  protected void onRuntimeActivated() {
+    journal.recoverLoadedChunks();
+  }
+
+  @Override
+  public void unregister() {
+    journal.stop();
+    super.unregister();
+  }
+
+  @Handle(priority = EventPriority.MONITOR)
+  public void on(ChunkEvent e) {
+    journal.on(e);
+  }
+
+  @Handle(priority = EventPriority.HIGHEST)
+  public void on(BlockBreakEvent e) {
+    if (standing.contains(e.block())) {
+      e.setDropItems(false);
+    }
+  }
+
+  @Override
   public Outcome run(BlockUse use) {
     RitesSaves.Save save = context(RitesSaves.Save.class);
     if (save == null) {
@@ -70,17 +101,22 @@ public final class BuriedAlive extends RitesSaveAbility<BuriedAlive.Config> {
     int z = at.blockZ();
     BlockRef upper = world.blockAt(x, y - 1, z);
     BlockRef lower = world.blockAt(x, y - 2, z);
-    if (!soft(upper) || !soft(lower)) {
+    if (!soft(upper) || !soft(lower) || !canBlockBreak(player, upper.location())
+        || !canBlockBreak(player, lower.location())) {
+      return Outcome.MISSED;
+    }
+    if (!journal.journal(upper, earthTag(upper.type())) || !journal.journal(lower, earthTag(lower.type()))) {
+      journal.unjournal(upper);
       return Outcome.MISSED;
     }
     Id earth = upper.type();
     List<Moved> moved = new ArrayList<>();
     dig(upper, moved);
     dig(lower, moved);
-    fill(world.blockAt(x, y, z), earth, moved);
+    fill(player, world.blockAt(x, y, z), earth, moved);
     for (int dy = 1; dy <= 2; dy++) {
       for (int[] side : SIDES) {
-        fill(world.blockAt(x + side[0], y - dy, z + side[1]), earth, moved);
+        fill(player, world.blockAt(x + side[0], y - dy, z + side[1]), earth, moved);
       }
     }
     Loc pocket = new Loc(world, x + 0.5D, y - 2D, z + 0.5D, at.yaw(), at.pitch());
@@ -94,7 +130,8 @@ public final class BuriedAlive extends RitesSaveAbility<BuriedAlive.Config> {
         FxPriority.GAMEPLAY, player, (FxEmitter fx) -> fx
             .burst(Particles.ASH, 14, 0.6D)
             .sound(Sounds.BLOCK_ROOTED_DIRT_PLACE, 1F, 0.6F));
-    AdaptApi.scheduler().runEntity(player, () -> rise(player, at, pocket, moved), ticks);
+    AdaptApi.scheduler().runEntity(player, () -> rise(player, at, pocket, moved), ticks,
+        () -> AdaptApi.scheduler().runAt(at, () -> restore(moved)));
     return Outcome.lasting(player, ticks);
   }
 
@@ -133,23 +170,42 @@ public final class BuriedAlive extends RitesSaveAbility<BuriedAlive.Config> {
             .sound(Sounds.BLOCK_ROOTED_DIRT_BREAK, 1F, 0.8F));
   }
 
-  private static void restore(List<Moved> moved) {
+  private void restore(List<Moved> moved) {
     for (Moved block : moved) {
+      standing.remove(block.block());
       if (block.block().type().equals(block.placed())) {
         block.block().setState(block.before(), false);
       }
+      journal.unjournal(block.block());
     }
   }
 
   private static void dig(BlockRef block, List<Moved> moved) {
-    moved.add(new Moved(block, block.state(), Id.minecraft("air")));
-    block.setType(Id.minecraft("air"), false);
+    moved.add(new Moved(block, block.state(), AIR));
+    block.setType(AIR, false);
   }
 
-  private static void fill(BlockRef block, Id earth, List<Moved> moved) {
-    if (block.isAir() || (block.isReplaceable() && !block.isLiquid())) {
+  private void fill(PlayerRef player, BlockRef block, Id earth, List<Moved> moved) {
+    if ((block.isAir() || (block.isReplaceable() && !block.isLiquid())) && canBlockPlace(player, block.location())
+        && journal.journal(block)) {
       moved.add(new Moved(block, block.state(), earth));
       block.setType(earth, false);
+      standing.add(block);
+    }
+  }
+
+  /** The journal tag for ground dug out of {@code earth}: its soft ground index plus one; 0 is open air. */
+  private static int earthTag(Id earth) {
+    return ExcavationSoftFall.softGround().indexOf(earth.path()) + 1;
+  }
+
+  /** After a restart: earth that filled an open cell goes, and a dug cell gets its ground back. */
+  private void recover(BlockRef block, int tag) {
+    standing.remove(block);
+    List<String> ground = ExcavationSoftFall.softGround();
+    Id before = tag <= 0 || tag > ground.size() ? AIR : Id.minecraft(ground.get(tag - 1));
+    if (block.isAir() || ExcavationSoftFall.isSoftGround(block.type())) {
+      block.setType(before, false);
     }
   }
 

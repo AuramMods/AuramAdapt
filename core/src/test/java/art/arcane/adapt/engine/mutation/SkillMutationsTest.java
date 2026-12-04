@@ -103,7 +103,7 @@ class SkillMutationsTest {
     PlayerSkillLine stealth = level("stealth", 18, 4);
     Adaptation<?> held = registry.getSkill("swords").getAdaptations().getFirst();
     swords.setAdaptation(held, 2);
-    long refund = AdaptationHost.refundCostFor(held, 0, 2);
+    long refund = AdaptationHost.refundCostFor(held, null, 0, 2);
     assertThat(playerData.getUsedPower()).isEqualTo(1);
 
     assertThat(mutate("adapt:stealth", "adapt:swords")).isEqualTo(SkillMutations.Result.MUTATED);
@@ -282,7 +282,7 @@ class SkillMutationsTest {
     merged.setKnowledge(41L);
     Adaptation<?> upgrade = registry.getSkill("adapt:swords+adapt:stealth").getAdaptations().getFirst();
     merged.setAdaptation(upgrade, 2);
-    long refund = AdaptationHost.refundCostFor(upgrade, 0, 2);
+    long refund = AdaptationHost.refundCostFor(upgrade, null, 0, 2);
     assertThat(playerData.getUsedPower()).isEqualTo(1);
 
     assertThat(SkillMutations.unmutate(playerData, new SkillPair(Id.adapt("swords"), Id.adapt("stealth")), "Merger")).isEqualTo(SkillMutations.Unmutation.UNMUTATED);
@@ -409,16 +409,19 @@ class SkillMutationsTest {
     List<String> refused = new ArrayList<>();
     List<String> told = new ArrayList<>();
 
-    assertThat(new AdaptCommands().complete(source(false, refused), "adapt", new String[]{"unmutate", "Merger", ""})).isEmpty();
-    new AdaptCommands().execute(source(false, refused), "adapt", new String[]{"unmutate", "Merger", "stealth"});
+    assertThat(new AdaptCommands().complete(source(false, refused), "adapt", new String[]{"unmutate", ""})).isEmpty();
+    new AdaptCommands().execute(source(false, refused), "adapt", new String[]{"unmutate", "stealth", "player=Merger"});
     adapt.awaitTicks(() -> !refused.isEmpty(), 10_000L);
     assertThat(profile.getData().getMutations()).hasSize(1);
 
-    assertThat(new AdaptCommands().complete(source(true, told), "adapt", new String[]{"unmutate", "Merger", ""}))
-        .containsExactly("adapt:swords+adapt:stealth", "adapt:swords", "adapt:stealth");
+    List<String> skills = new AdaptCommands().complete(source(true, told), "adapt", new String[]{"unmutate", "player=Merger", ""});
+    assertThat(skills).startsWith("all", "adapt:swords+adapt:stealth", "adapt:swords", "adapt:stealth");
+    assertThat(skills.subList(4, skills.size())).allMatch(option -> option.contains("=") && !option.startsWith("skill="));
     assertThat(new AdaptCommands().complete(source(true, told), "adapt", new String[]{"unmutate", "player=Merger", "skill=adapt:st"}))
         .containsExactly("skill=adapt:stealth");
-    new AdaptCommands().execute(source(true, told), "adapt", new String[]{"unmutate", "Merger", "stealth"});
+    assertThat(new AdaptCommands().complete(source(true, told), "adapt", new String[]{"unmutate", "stealth", ""}))
+        .noneMatch(option -> option.startsWith("adapt:") || option.startsWith("skill="));
+    new AdaptCommands().execute(source(true, told), "adapt", new String[]{"unmutate", "stealth", "player=Merger"});
     adapt.awaitTicks(() -> profile.getData().getMutations().isEmpty(), 10_000L);
     assertThat(profile.getData().getSkillLine("adapt:stealth").getLine()).isEqualTo("adapt:stealth");
   }

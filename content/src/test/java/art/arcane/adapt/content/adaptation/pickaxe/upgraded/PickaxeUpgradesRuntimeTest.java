@@ -1,5 +1,6 @@
 package art.arcane.adapt.content.adaptation.pickaxe.upgraded;
 
+import art.arcane.adapt.api.attribute.Attributes;
 import art.arcane.adapt.api.content.Adaptation;
 import art.arcane.adapt.api.world.BonusBreaks;
 import art.arcane.adapt.engine.mutation.SkillMutations;
@@ -22,6 +23,7 @@ import art.arcane.adapt.platform.entity.ItemEntityRef;
 import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.adapt.platform.event.EventPriority;
 import art.arcane.adapt.platform.event.block.BlockBreakEvent;
+import art.arcane.adapt.platform.event.block.BlockDamageEvent;
 import art.arcane.adapt.platform.event.block.BlockDropItemEvent;
 import art.arcane.adapt.platform.event.block.BlockPlaceEvent;
 import art.arcane.adapt.platform.event.player.PlayerItemDamageEvent;
@@ -55,7 +57,9 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
 
 class PickaxeUpgradesRuntimeTest {
   private static final Id AIR = Id.minecraft("air");
@@ -89,9 +93,10 @@ class PickaxeUpgradesRuntimeTest {
   }
 
   @Test
-  void motherlodeBreaksTheWholeVeinWithoutSneakingAndDropsASmeltedBonusOre() {
+  void motherlodeBreaksTheWholeVeinWhileSneakingAndDropsASmeltedBonusOre() {
     mutate();
     learn(Motherlode.class, 1);
+    player.setSneaking(true);
     world.set(0, 60, 0, "iron_ore").set(1, 60, 0, "iron_ore").set(1, 61, 0, "deepslate_iron_ore");
     BlockRef origin = world.blockAt(0, 60, 0);
 
@@ -107,9 +112,24 @@ class PickaxeUpgradesRuntimeTest {
   }
 
   @Test
+  void motherlodeLeavesTheVeinWithoutSneaking() {
+    mutate();
+    learn(Motherlode.class, 1);
+    world.set(0, 60, 0, "iron_ore").set(1, 60, 0, "iron_ore");
+    BlockRef origin = world.blockAt(0, 60, 0);
+
+    breakBlock(origin);
+    origin.setType(AIR, false);
+    platform.scheduler().advance(1);
+
+    assertThat(world.blockAt(1, 60, 0).type()).isEqualTo(Id.minecraft("iron_ore"));
+  }
+
+  @Test
   void motherlodeDropsNoBonusOreForAnOreThePlayerPlaced() {
     mutate();
     learn(Motherlode.class, 1);
+    player.setSneaking(true);
     BlockRef origin = world.set(0, 60, 0, "diamond_ore").blockAt(0, 60, 0);
 
     try (MockedStatic<XpProvenance> provenance = mockStatic(XpProvenance.class, CALLS_REAL_METHODS)) {
@@ -126,6 +146,7 @@ class PickaxeUpgradesRuntimeTest {
   void motherlodeDropsNoBonusOreForALoneOre() {
     mutate();
     learn(Motherlode.class, 1);
+    player.setSneaking(true);
     BlockRef origin = world.set(0, 60, 0, "diamond_ore").blockAt(0, 60, 0);
 
     breakBlock(origin);
@@ -139,6 +160,7 @@ class PickaxeUpgradesRuntimeTest {
   void motherlodeDropsNoBonusOreWithSilkTouch() {
     mutate();
     learn(Motherlode.class, 1);
+    player.setSneaking(true);
     player.holding(FakeItem.tool("diamond_pickaxe", 1561).enchant("silk_touch", 1));
     world.set(0, 60, 0, "iron_ore").set(1, 60, 0, "iron_ore").set(1, 61, 0, "iron_ore");
     BlockRef origin = world.blockAt(0, 60, 0);
@@ -153,9 +175,10 @@ class PickaxeUpgradesRuntimeTest {
   }
 
   @Test
-  void motherlodeDropsNoBonusOreWhenPlacedOresMakeUpTheVein() {
+  void motherlodeLeavesPlacedOresAndDropsNoBonusOre() {
     mutate();
     learn(Motherlode.class, 1);
+    player.setSneaking(true);
     world.set(0, 60, 0, "iron_ore").set(1, 60, 0, "iron_ore").set(1, 61, 0, "iron_ore");
     BlockRef origin = world.blockAt(0, 60, 0);
 
@@ -166,7 +189,8 @@ class PickaxeUpgradesRuntimeTest {
     origin.setType(AIR, false);
     platform.scheduler().advance(1);
 
-    assertThat(world.blockAt(1, 61, 0).isAir()).isTrue();
+    assertThat(world.blockAt(1, 60, 0).type()).isEqualTo(Id.minecraft("iron_ore"));
+    assertThat(world.blockAt(1, 61, 0).type()).isEqualTo(Id.minecraft("iron_ore"));
     assertThat(world.items()).extracting((FakeItemEntity item) -> item.item().type())
         .doesNotContain(Id.minecraft("iron_ingot"));
   }
@@ -201,6 +225,7 @@ class PickaxeUpgradesRuntimeTest {
   @Test
   void motherlodeDoesNothingForAPlayerWhoHasNotMutated() {
     profile.getData().getSkillLine("pickaxe").setAdaptation(upgrade(Motherlode.class), 1);
+    player.setSneaking(true);
     world.set(0, 60, 0, "iron_ore").set(1, 60, 0, "iron_ore");
     BlockRef origin = world.blockAt(0, 60, 0);
 
@@ -217,6 +242,7 @@ class PickaxeUpgradesRuntimeTest {
   void earthshakerBoresTheThreeByThreeFaceThroughStoneDeepslateAndObsidian() {
     mutate();
     learn(Earthshaker.class, 1);
+    player.setSneaking(true);
     world.set(-1, 59, 2, "stone").set(0, 59, 2, "deepslate").set(1, 59, 2, "obsidian")
         .set(-1, 60, 2, "tuff").set(0, 60, 2, "stone").set(1, 60, 2, "andesite")
         .set(-1, 61, 2, "stone").set(0, 61, 2, "cobbled_deepslate").set(1, 61, 2, "dirt");
@@ -230,6 +256,57 @@ class PickaxeUpgradesRuntimeTest {
     assertThat(world.blockAt(0, 59, 2).isAir()).isTrue();
     assertThat(world.blockAt(1, 61, 2).type()).isEqualTo(Id.minecraft("dirt"));
     assertThat(stat("pickaxe.earthshaker.blocks-bored")).isEqualTo(7D);
+  }
+
+  @Test
+  void earthshakerBoresNothingWithoutSneaking() {
+    mutate();
+    learn(Earthshaker.class, 1);
+    world.set(0, 60, 2, "stone").set(0, 61, 2, "stone");
+    BlockRef origin = world.blockAt(0, 60, 2);
+
+    breakBlock(origin);
+    origin.setType(AIR, false);
+    platform.scheduler().advance(1);
+
+    assertThat(world.blockAt(0, 61, 2).type()).isEqualTo(Id.minecraft("stone"));
+  }
+
+  @Test
+  void earthshakerLeavesBlocksThePlayerPlaced() {
+    mutate();
+    learn(Earthshaker.class, 1);
+    player.setSneaking(true);
+    world.set(0, 60, 2, "stone").set(0, 61, 2, "cobblestone").set(1, 60, 2, "stone");
+    BlockRef origin = world.blockAt(0, 60, 2);
+
+    try (MockedStatic<XpProvenance> provenance = mockStatic(XpProvenance.class, CALLS_REAL_METHODS)) {
+      provenance.when(() -> XpProvenance.isPlayerPlaced(argThat((BlockRef block) -> block.y() == 61))).thenReturn(true);
+      breakBlock(origin);
+      origin.setType(AIR, false);
+      platform.scheduler().advance(1);
+    }
+
+    assertThat(world.blockAt(1, 60, 2).isAir()).isTrue();
+    assertThat(world.blockAt(0, 61, 2).type()).isEqualTo(Id.minecraft("cobblestone"));
+  }
+
+  @Test
+  void earthshakerBoresNothingFromABlockThePlayerPlaced() {
+    mutate();
+    learn(Earthshaker.class, 1);
+    player.setSneaking(true);
+    world.set(0, 60, 2, "cobblestone").set(0, 61, 2, "cobblestone");
+    BlockRef origin = world.blockAt(0, 60, 2);
+
+    try (MockedStatic<XpProvenance> provenance = mockStatic(XpProvenance.class, CALLS_REAL_METHODS)) {
+      provenance.when(() -> XpProvenance.isPlayerPlaced(argThat((BlockRef block) -> block.y() == 60))).thenReturn(true);
+      breakBlock(origin);
+      origin.setType(AIR, false);
+      platform.scheduler().advance(1);
+    }
+
+    assertThat(world.blockAt(0, 61, 2).type()).isEqualTo(Id.minecraft("cobblestone"));
   }
 
   @Test
@@ -294,6 +371,7 @@ class PickaxeUpgradesRuntimeTest {
     mutate();
     EternalPick eternal = learn(EternalPick.class, 1);
     learn(Earthshaker.class, 1);
+    player.setSneaking(true);
     eternal.getConfig().repairChanceBase = 1D;
     FakeItem pickaxe = FakeItem.tool("diamond_pickaxe", 1561).withDamage(100);
     player.holding(pickaxe);
@@ -516,6 +594,40 @@ class PickaxeUpgradesRuntimeTest {
 
     assertThat(world.blockAt(1, 60, 0).type()).isEqualTo(Id.minecraft("iron_ore"));
     assertThat(stat("pickaxe.motherlode.ores-mined")).isZero();
+  }
+
+  @Test
+  void motherlodeVeinSiblingsDoNotSetOffEarthshakerBores() {
+    mutate();
+    learn(Motherlode.class, 1);
+    learn(Earthshaker.class, 3);
+    player.setSneaking(true);
+    world.set(0, 60, 2, "deepslate_iron_ore").set(0, 60, 3, "deepslate_iron_ore").set(1, 60, 3, "deepslate");
+    BlockRef origin = world.blockAt(0, 60, 2);
+
+    breakBlock(origin);
+    origin.setType(AIR, false);
+    platform.scheduler().advance(40);
+
+    assertThat(world.blockAt(0, 60, 3).isAir()).as("the vein sibling").isTrue();
+    assertThat(world.blockAt(1, 60, 3).type()).as("the sibling's face").isEqualTo(Id.minecraft("deepslate"));
+  }
+
+  @Test
+  void earthshakerSpeedEndsWhenAnotherBlockIsDug() {
+    mutate();
+    learn(Earthshaker.class, 3);
+    BlockRef obsidian = spy(world.set(0, 60, 0, "obsidian").blockAt(0, 60, 0));
+    doReturn(50F).when(obsidian).hardness();
+    BlockRef debris = world.set(1, 60, 0, "ancient_debris").blockAt(1, 60, 0);
+    double before = player.attributeValue(Attributes.BLOCK_BREAK_SPEED);
+
+    adapt.post(new BlockDamageEvent(player, obsidian, player.inventory().mainHand(), false));
+    adapt.awaitTicks(() -> player.attributeValue(Attributes.BLOCK_BREAK_SPEED) > before, 2_000L);
+    adapt.post(new BlockDamageEvent(player, debris, player.inventory().mainHand(), false));
+    platform.scheduler().advance(2);
+
+    assertThat(player.attributeValue(Attributes.BLOCK_BREAK_SPEED)).isEqualTo(before);
   }
 
   private void mutate() {

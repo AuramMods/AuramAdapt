@@ -3355,7 +3355,7 @@ lore3 = "דורש מסור אבן ביד המשנית"
 lore = ["מסור אבן נייד לפי דרישה", "דורש פריט מסור אבן במלאי שלך", "דורש מסור אבן ביד המשנית"]
 
 [adapt.axe.chop]
-usage = "לחיצה ימנית על בול העץ התחתון של עץ"
+usage = "התגנב ולחץ לחיצה ימנית על בול העץ התחתון של עץ"
 name = "חיתוך גרזן"
 short_name = "חיתוך"
 description = "הפל עץ שלם מבול העץ התחתון שלו."
@@ -3390,8 +3390,7 @@ name = "כורה עלים"
 description = "שבור אשכולות שלמים של עלים בבת אחת."
 lore1 = "כורה עלים מחוברים"
 lore2 = "טווח בבלוקים"
-lore3 = "עלים שנשברים כך לא מפילים כלום"
-lore = ["כורה עלים מחוברים", "טווח בבלוקים", "עלים שנשברים כך לא מפילים כלום"]
+lore = ["כורה עלים מחוברים", "טווח בבלוקים"]
 
 [adapt.axe.wood_miner]
 usage = "התגנב ושבור בול עץ בגרזן"
@@ -3535,7 +3534,8 @@ name = "הגנה מחושלת"
 description = "מכות חסומות יכולות לחשל את הציוד שלך ולהחזיר מעט עמידות למגן ולשריון."
 lore1 = "סיכוי לתיקון בכל מכה שנחסמה"
 lore2 = "עמידות שמוחזרת לכל תיקון"
-lore = ["סיכוי לתיקון בכל מכה שנחסמה", "עמידות שמוחזרת לכל תיקון"]
+lore3 = "החלק המרבי משחיקת המכה שמשוחזר"
+lore = ["סיכוי לתיקון בכל מכה שנחסמה", "עמידות שמוחזרת לכל תיקון", "החלק המרבי משחיקת המכה שמשוחזר"]
 
 [adapt.blocking.shieldbearers_resolve]
 name = "נחישות נושא המגן"
@@ -3644,11 +3644,12 @@ max_stored_lore = "זמן מאוחסן מרבי"
 
 [adapt.chronos.aberrant_touch]
 name = "מגע סוטה"
-description = "מכות קרב מגע צוברות האטה תמורת רעב, עם תקרות PvP נוקשות. חמישה מטענים מקבעים את המטרה במקומה."
+description = "מכות קרב מגע צוברות האטה תמורת רעב, עם תקרות PvP נוקשות. חמישה מטענים מקבעים יצור במקומו ומאטים שחקן חזק יותר."
 lore1 = "מכות קרב מחילות האטה מצטברת"
 lore2 = "תקרת משך האטה על יצורים"
 lore3 = "תקרת עוצמת האטה על שחקנים"
-root_lore = "{stacks} ערימות משרשות את המטרה למשך {seconds} שניות"
+root_lore = "{stacks} ערימות משרשות יצור למשך {seconds} שניות"
+root_player_lore = "שחקנים מקבלים במקום זאת האטה {level} למשך {seconds} שניות"
 lore = ["מכות קרב מחילות האטה מצטברת", "תקרת משך האטה על יצורים", "תקרת עוצמת האטה על שחקנים"]
 
 [adapt.chronos.instant_recall]
@@ -3940,7 +3941,7 @@ lore = ["יצירות באצווה מושכות גם מרכיבים תואמים
 
 [adapt.crafting.thrifty_hands]
 name = "ידיים חסכניות"
-description = "ליצירות שמשתמשות בלפחות שלושה חומרים שונים יש סיכוי להחזיר יחידת מרכיב אחת."
+description = "ליצירות שמשתמשות בלפחות שלושה חומרים שונים יש סיכוי להחזיר יחידת מרכיב אחת. מרכיבים נדירים כמו תבניות נפחות וכוכבי נת'ר כמעט אף פעם לא חוזרים."
 lore1 = "סיכוי להחזיר יחידה אחת של מרכיב (3+ חומרים שונים)"
 lore = ["סיכוי להחזיר יחידה אחת של מרכיב (3+ חומרים שונים)"]
 
@@ -4123,9 +4124,9 @@ lore = ["מרב סך רמות קסם", "לא ניתן לכשף פריט עם י�
 [adapt.enchanting.return]
 name = "החזרת ניסיון"
 description = "קסמים שבוצעו מחזירים מדי פעם כדור ניסיון רגיל במידה מוגבלת."
-lore1 = "כישופים שהושלמו מחזירים ניסיון רגיל לאחר זמן המתנה"
-lore2 = "נקודות ניסיון לכל קסם"
-lore = ["כישופים שהושלמו מחזירים ניסיון רגיל לאחר זמן המתנה", "נקודות ניסיון לכל קסם"]
+lore1 = "כישופים במצב הישרדות מחזירים ניסיון רגיל לאחר זמן המתנה, אף פעם לא יותר ממה שעלו"
+lore2 = "מקסימום נקודות ניסיון לכל קסם"
+lore = ["כישופים במצב הישרדות מחזירים ניסיון רגיל לאחר זמן המתנה, אף פעם לא יותר ממה שעלו", "מקסימום נקודות ניסיון לכל קסם"]
 
 [adapt.enchanting.anvil_savant]
 name = "מומחה הסדן"
@@ -5409,7 +5410,7 @@ lore = ["שניות שהשביל נמשך", "בלוקים שממרחקם רוא�
 [adapt.hunter.snare_line]
 usage = "צור את המלכודת מחוט וברזל, ואז לחץ לחיצה ימנית על הקרקע"
 name = "קו מלכודת"
-description = "מלכודות הצייד משתקות לרגע יצורים עוינים שעוברים בהן."
+description = "מלכודות הצייד משתקות לרגע יצורים עוינים שעוברים בהן. בוסים, שומרים ושומרים קדמונים חסינים."
 item = "מלכודת הצייד"
 lore1 = "שניות שבהן המובים משורשים"
 lore2 = "מספר הפעלות לכל מלכודת"
@@ -6013,8 +6014,8 @@ lore = ["פנינים, עיניים ומהלכי קרע נותנים התנגד�
 [adapt.rift.visage]
 name = "מסווה קרע"
 description = "אנדרמנים נשארים רגועים בזמן שאתה נושא פניני אנדר."
-lore1 = "אנדרמנים לא יהפכו לעוינים אם יש לך פניני אנדר במלאי."
-lore = ["אנדרמנים לא יהפכו לעוינים אם יש לך פניני אנדר במלאי."]
+lore1 = "אנדרמנים לא יהפכו לעוינים אם יש לך פניני אנדר במלאי, אלא אם תכה אותם."
+lore = ["אנדרמנים לא יהפכו לעוינים אם יש לך פניני אנדר במלאי, אלא אם תכה אותם."]
 
 [adapt.rift.void_magnet]
 usage = "התגנב כדי למשוך פריטים."
@@ -6537,6 +6538,10 @@ xporb = "כדור ניסיון"
 contents = "מכיל {experience} ניסיון {skill}"
 use = "לחיצה ימנית כדי לקבל את הניסיון הזה"
 
+[adapt.snippets.orb]
+skipped = "דולגו: {skills}."
+unusable = "אין בכדור הזה שום דבר שאפשר להשתמש בו."
+
 [adapt.snippets.effects]
 enabled = "האפקטים האסתטיים של היכולות שלך מופעלים."
 disabled = "האפקטים האסתטיים של היכולות שלך כבויים."
@@ -6592,11 +6597,12 @@ lore = ["אנדרמנים מתעלמים ממך בזמן שאתה מתגנב", "
 
 [adapt.stealth.silent_step]
 name = "צעד שקט"
-description = "הסתתרות בסיסית לדקירות בגב, לכייס ולהתנקשות. התגנבות, אי-נראות או פיתיון צל שומרים עליך בלתי מזוהה."
+description = "הסתתרות בסיסית לדקירות בגב, לכייס ולהתנקשות. התגנבות, אי-נראות או פיתיון צל שומרים עליך בלתי מזוהה. מובים שמבחינים בך או שאתה מכה עדיין נלחמים בחזרה, ובוסים, שומרים ופנטומים רואים דרכה."
 lore1 = "רדיוס נוסף להשלכת יצורים"
 lore2 = "בונוס נזק לדקירה בגב של מובים"
 lore3 = "בונוס נזק לדקירה בגב של שחקנים"
-lore = ["רדיוס נוסף להשלכת יצורים", "בונוס נזק לדקירה בגב של מובים", "בונוס נזק לדקירה בגב של שחקנים"]
+lore4 = "בלוקים נוספים שאפשר ליפול בזמן התגנבות"
+lore = ["רדיוס נוסף להשלכת יצורים", "בונוס נזק לדקירה בגב של מובים", "בונוס נזק לדקירה בגב של שחקנים", "בלוקים נוספים שאפשר ליפול בזמן התגנבות"]
 
 [adapt.stealth.shadow_decoy]
 usage = "הפסק להתגנב."
@@ -6744,9 +6750,9 @@ lore = ["נזק בונוס", "ניכוי נזקים"]
 usage = "התגנב ולחץ לחיצה ימנית על אבן משחזת עם חרב"
 name = "טקס המשחזת"
 description = "השחז על החרב שלך חיזוק חדות זמני תמורת עמידות ורמות ניסיון."
-lore1 = "רמת חדות"
+lore1 = "נזק נוסף במכות חרב"
 lore2 = "משך החיזוק"
-lore = ["רמת חדות", "משך החיזוק"]
+lore = ["נזק נוסף במכות חרב", "משך החיזוק"]
 
 [adapt.sword.crescent_guard]
 name = "משמר הסהר"
@@ -6899,6 +6905,7 @@ lore1 = "מכות הריגה משגרות חניתות גופה מחפשות, כ
 lore2 = "עלות החיים הקבועה יורדת מ־3 לבבות ללב 1 ומושפעת מהפחתת נזק רגילה"
 lore3 = "מקסימום חניתות בשרשרת: "
 max = "מקסימום חניתות בשרשרת: {level}"
+max_damage = "נזק מרבי לחנית: {damage}"
 lore = ["מכות הריגה משגרות חניתות גופה מחפשות, כולל הריגות בשרשרת של חניתות", "עלות החיים הקבועה יורדת מ־3 לבבות ללב 1 ומושפעת מהפחתת נזק רגילה", "מקסימום חניתות בשרשרת: "]
 
 [adapt.tragoul.blood_pact]
@@ -7085,10 +7092,6 @@ lore = ["ספיגה מרבית", "ספיגה בשנייה", "נעילה בזמן
 merge_two_of_your_skills = "מיזוג שתיים מהמיומנויות שלך למיומנות מוטנטית אחת. לא ניתן לבטל."
 lead_skill = "המיומנות שמובילה את המוטציה ונותנת לה את שמה"
 partner_skill = "המיומנות שמתמזגת אל המובילה"
-remove_a_player_s_mutations = "הסרת כל המוטציות של שחקן; שתי מיומנויות המקור של כל אחת חוזרות"
-unmutate = "הסרת מוטציה אחת של שחקן; שתי מיומנויות המקור שלה חוזרות"
-unmutate_player = "השחקן שהמוטציה שלו מוסרת"
-mutated_skill = "המיומנות המוטנטית, המובילה שלה או השותפה שלה"
 orphans = "התקדמות שמורה שהתוסף שלה אינו מותקן"
 orphans_list = "הצגת התקדמות שמורה של מרחב שמות שאף תוכן מותקן אינו משתמש בו"
 orphans_refund = "מחיקת התאמות יתומות של מרחב שמות והחזרת הידע שלהן"
@@ -7101,16 +7104,9 @@ debug_dump = "יצירת דוח אבחון והעלאתו לפי בחירה"
 debug_upload = "העלאת הדוח אל mclo.gs"
 adapt_debug_command = "פקודת ניפוי השגיאות של Adapt"
 adapt_skills_adaptations_and_admin_tools = "מיומנויות, הסתגלויות וכלי ניהול של Adapt"
-adaptation_level_to_apply = "רמת הסתגלות ליישום"
-adaptation_to_modify_as_skill_adaptation = "הסתגלות לשינוי, כמו herbalism/luck"
-adaptation_to_reset_skill_adaptation = "הסתגלות לאיפוס (herbalism/luck)"
 adaptation_to_set_as_skill_adaptation = "הסתגלות להגדרה, כמו herbalism/luck"
 amount_of_seconds = "משך חיובי בשניות"
-assign_or_unassign_an_adaptation_for_a_player_as_if_learning_unlearning_it = "הקצאה או ביטול הקצאה של הסתגלות לשחקן, כאילו נלמדה או שהלמידה שלה בוטלה."
-boost_global_experience_gain = "הגברת צבירת הניסיון הגלובלית."
-boost_target_player_experience_gain = "הגברת צבירת הניסיון של שחקן היעד."
 bypass_adapt_use_permission_checks_when_opening = "עקיפת בדיקות ההרשאה adapt.use בעת הפתיחה"
-bypass_costs_and_permanence_prerequisites_still_apply = "עקוף עלויות וקביעות; דרישות הקדם עדיין חלות"
 bypass_power_knowledge_and_permanence_checks = "עקיפת בדיקות כוח, ידע וקביעות"
 clear_all_discovery_data_biomes_mobs_foods_items_recipes_etc = "ניקוי כל נתוני הגילוי (ביומים, מובים, מזונות, פריטים, מתכונים וכו')"
 clear_all_player_data_xp_knowledge_adaptations_stats_discoveries_advancements_wisdom = "ניקוי כל נתוני השחקן (XP, ידע, הסתגלויות, סטטיסטיקות, גילויים, הישגים, חוכמה)"
@@ -7120,11 +7116,8 @@ clear_the_stats_map = "ניקוי מפת הסטטיסטיקות"
 clear_xp_across_all_skill_lines = "ניקוי ה־XP בכל קווי המיומנויות"
 experience_per_orb = "ניסיון לכל כדור"
 explicit_on_off_state_omit_to_toggle = "מצב פעיל/כבוי מפורש, השמט כדי להחליף מצב"
-generate_perms_for_adaptations = "יצירת הרשאות להסתגלויות!"
-generate_perms_for_skills = "יצירת הרשאות למיומנויות!"
 give_a_knowledge_orb_to_yourself_or_a_target_player = "מתן כדור ידע לעצמך או לשחקן יעד"
 give_an_experience_orb_to_yourself_or_a_target_player = "מתן כדור ניסיון לעצמך או לשחקן יעד"
-gui_to_open_main_skill_name_or_adaptation_name = "הממשק לפתיחה: main, skill:<name> או adaptation:<name>"
 knowledge_per_orb = "ידע לכל כדור"
 level_between_0_and_100 = "רמה בין 0 ל־100"
 level_between_0_and_100_clamped_to_the_adaptation_max = "רמה בין 0 ל־100, מוגבלת למקסימום של ההסתגלות"
@@ -7132,20 +7125,12 @@ open_the_adapt_gui = "פתיחת הממשק של Adapt"
 open_the_in_game_adapt_config_editor = "פתיחת עורך התצורה של Adapt בתוך המשחק"
 particle_type_to_spawn = "סוג החלקיק לזימון"
 permanently_delete_all_adapt_data_for_a_player = "מחיקה לצמיתות של כל נתוני Adapt של שחקן"
-permanently_delete_all_adapt_data_for_a_player_requires_adapt_clear_run_twice_to_confirm = "מוחק לצמיתות את כל נתוני Adapt של שחקן. דורש את ההרשאה adapt.clear. יש להריץ פעמיים לאישור."
 play_a_sound_at_your_location_for_testing = "השמעת צליל במיקום שלך לבדיקה!"
-reset_a_skill_config_to_defaults = "איפוס תצורת מיומנות לברירות המחדל"
-reset_all_configs_to_defaults_and_archive_the_old_settings = "איפוס כל התצורות לברירות המחדל והעברת ההגדרות הישנות לארכיון"
-reset_an_adaptation_config_to_defaults = "איפוס תצורת הסתגלות לברירות המחדל"
 apply_config_files_edited_on_disk = "החל קובצי תצורה שנערכו בדיסק"
-reset_configs_to_defaults = "איפוס התצורות לברירות המחדל"
 reset_metrics_after_printing = "איפוס מדדים לאחר הדפסה"
-set_a_player_s_skill_line_level_between_0_and_100_for_custom_ui_integration = "הגדרת רמת קו המיומנות של שחקן בין 0 ל־100 לשילוב בממשק מותאם אישית."
 set_an_adaptation_level_between_0_and_100_if_the_player_can_afford_it = "הגדרת רמת הסתגלות בין 0 ל־100 אם השחקן יכול לעמוד בעלות."
 show_adapt_ticker_hotspots = "הצגת הנקודות החמות בטיקר של Adapt"
-skill_line_to_set = "קו המיומנות להגדרה"
 skill_name_or_all_random = "שם מיומנות, או all / random"
-skill_to_reset = "מיומנות לאפס"
 sound_to_play = "הצליל להשמעה"
 strength_of_the_boost = "מכפיל XP מצטבר מ־-0.99 עד 999"
 summon_a_particle_at_your_location_for_testing = "זימון חלקיק במיקום שלך לבדיקה!"
@@ -7156,7 +7141,6 @@ theme_tone = "light או dark, השמט כדי להחליף"
 toggle_debug_mode_reveals_every_skill_and_adaptation_and_makes_learning_free_and_uncapped = "החלפת מצב ניפוי שגיאות: חושף כל מיומנות והסתגלות והופך את הלמידה לחינמית וללא הגבלה"
 toggle_verbose_mode = "החלפת מצב מפורט"
 top_results_to_print = "מספר התוצאות המובילות להדפסה"
-true_to_learn_false_to_unlearn = "true כדי ללמוד, false כדי לבטל למידה"
 unlearn_all_adaptations_across_all_skill_lines = "ביטול הלמידה של כל ההסתגלויות בכל קווי המיומנויות"
 golem_roster_and_admin_tools = "רשימת גולמים וכלי ניהול"
 open_your_golem_roster = "פתח את רשימת הגולמים שלך"
@@ -7169,6 +7153,25 @@ item_id_a_category_such_as_golemancy_or_all = "מזהה חפץ, קטגוריה �
 amount_of_each_item_defaults_to_1 = "כמות מכל חפץ, ברירת מחדל 1"
 adapt_resource_pack = "חבילת משאבים של Adapt"
 send_the_adapt_pack_again = "שליחת חבילת Adapt מחדש"
+boost = "הגברת צבירת ה־XP של שחקן, או של כל השחקנים עם global=true"
+boost_global = "הגברה לכל השחקנים במקום זאת; דורש adapt.boost.global"
+gui_target = "main, מיומנות או הסתגלות"
+remove_mutations = "הסרת מוטציית מיומנות אחת או את כולן של שחקן; שתי מיומנויות המקור של כל אחת חוזרות"
+mutation_or_all = "המיומנות המוטנטית, המובילה שלה או השותפה שלה, או all"
+set = "הגדרת רמת מיומנות או הסתגלות של שחקן"
+set_skill = "הגדרת הרמה של קו מיומנות אחד או של כל קווי המיומנויות של שחקן"
+skill_or_all = "מיומנות, או all"
+add = "מתן XP או ידע לשחקן"
+add_xp = "הוספת XP לקו מיומנות אחד או לכל קווי המיומנויות של שחקן"
+xp_amount = "כמות XP להוספה, מעל 0"
+add_knowledge = "הוספת ידע לקו מיומנות אחד או לכל קווי המיומנויות של שחקן; כמות שלילית מסירה ידע"
+knowledge_amount = "כמות ידע להוספה, לא 0"
+orb = "מתן כדורי ניסיון או ידע"
+config = "עריכה, טעינה מחדש ואיפוס של תצורות Adapt"
+config_reset = "איפוס מיומנות, הסתגלות או כל התצורה לברירת המחדל; all מעביר קודם את הקבצים הישנים לארכיון"
+config_reset_target = "מזהה מיומנות, מזהה הסתגלות, או all"
+debug_adaptation_permissions = "הדפסת הרשאת השימוש של כל הסתגלות למסוף"
+debug_skill_permissions = "הדפסת הרשאת השימוש של כל מיומנות למסוף"
 
 [adapt.command.runtime]
 mutation_created = "{lead} ו-{partner} הן עכשיו {mutation}."
@@ -7196,8 +7199,6 @@ power_held = "{skill}: {adaptation} ברמה {level} משתמש ב-1 כוח."
 power_free = "{skill}: {adaptation} ברמה {level} לא משתמש בכוח."
 missing_permission = "אין לך את ההרשאה '{permission}'."
 player_required_from_console = "עליך לציין שחקן כשאתה משתמש בפקודה זו מהקונסולה."
-player_required_from_console_short = "עליך לציין שחקן מהקונסולה."
-player_only_or_reference = "עליך להיות שחקן כדי להשתמש בפקודה זו, או לציין שחקן."
 player_only = "עליך להיות שחקן כדי להשתמש בפקודה זו."
 operator_only = "רק מפעילי השרת יכולים להריץ פקודה זו."
 boosted_xp = "ה־XP הוגבר פי {multiplier} למשך {seconds} שניות."
@@ -7206,29 +7207,18 @@ skill_disabled = "המיומנות {skill} מושבתת בשרת זה."
 adaptation_disabled = "ההסתגלות {adaptation} מושבתת בשרת זה."
 gui_opened = "נפתח הממשק {target} עבור {player}."
 gui_open_denied = "פתיחת הממשק {target} עבור {player} נכשלה - ההרשאה נדחתה על ידי הצומת adapt.use."
-unknown_gui_target = "יעד ממשק לא ידוע '{target}'. השתמש ב־main, skill:<name> או adaptation:<name>."
-configurator_required = "דרוש לך מעמד מפעיל או ההרשאה 'adapt.configurator'."
-giving_all_orbs = "נותן את כל הכדורים."
 giving_random_orb = "נותן כדור אקראי."
 giving_skill_orb = "נותן כדור {skill}."
 no_skills_registered = "אין מיומנויות רשומות."
 unknown_skill_orb = "מיומנות לא ידועה '{skill}'. השתמש בשם מיומנות, ב־all או ב־random."
 unknown_adaptation = "התאמה לא ידועה: {adaptation}."
 no_adaptation_change = "אין שינוי: {adaptation} עבור {player} נשארת ברמה {level}. הבקשה נדחתה (כוח, ידע או קביעות) או שכבר הוחלה; השתמש ב־force=true כדי לעקוף."
-learned_adaptation = "{adaptation} נלמדה עבור {player}, כעת ברמה {level}."
-unlearned_adaptation = "הלמידה של {adaptation} בוטלה עבור {player}, כעת ברמה {level}."
-unknown_adaptation_in_skill = "הסתגלות לא ידועה '{adaptation}' במיומנות {skill}."
-unknown_adaptation_in_skill_plain = "הסתגלות לא ידועה: {adaptation} במיומנות {skill}."
 unknown_skill = "מיומנות לא ידועה: {skill}."
-unknown_skill_quoted = "מיומנות לא ידועה '{skill}'."
-skill_level_range = "רמת הדרישה של מיומנות חייבת להיות בין 0 ל־100."
-adaptation_level_range = "רמת הדרישה של הסתגלות חייבת להיות בין 0 ל־100."
 skill_line_unavailable = "לא ניתן היה לאתר את קו המיומנות עבור {skill}."
 set_skill_level = "רמת {skill} של {player} הוגדרה ל־{level}."
 adaptation_already_level = "אין שינוי: {adaptation} כבר ברמה {level}."
 power_insufficient = "אין מספיק כוח זמין. נדרש {needed}, יש {available}."
 knowledge_insufficient = "אין מספיק ידע ב־{skill}. נדרש {needed}, יש {available}."
-knowledge_spend_failed = "הוצאת הידע הנדרש ({knowledge}) נכשלה."
 vault_insufficient_funds = "לשחקן אין מספיק כסף במערכת הכלכלה של Vault."
 vault_transaction_failed = "עסקת Vault נכשלה; ההתקדמות לא השתנתה."
 set_adaptation_level = "{adaptation} של {player} הוגדרה לרמה {level}."
@@ -7258,15 +7248,11 @@ configs_archived = "נשמרו {count} קובצי תצורה בארכיון conf
 configs_reset = "{count} תצורות אופסו לברירות המחדל."
 unknown_toggle_state = "מצב לא ידוע '{state}'. השתמש ב־on, ב־off, או השמט כדי להחליף מצב."
 debug_enabled = "מצב ניפוי שגיאות הופעל עבור {player}: כל המיומנויות וההסתגלויות גלויות והלמידה חינמית וללא הגבלה. המתג מתאפס ביציאה מהשרת; הסתגלויות שנלמדו בזמן שהוא פעיל נשמרות."
-debug_disabled = "מצב ניפוי שגיאות כובה עבור {player}. הסתגלויות שנלמדו במצב ניפוי שגיאות נשמרות; השתמש ב־/adapt clear adaptations או ב־/adapt determine כדי להסיר אותן."
 verbose_enabled = "המצב המפורט מופעל כעת."
 verbose_disabled = "המצב המפורט כבוי כעת."
 permissions_printed = "הרשאות הודפסו לקונסולה."
 particle_data_required = "החלקיק {particle} דורש נתונים מסוג {type} ולא ניתן לזמן אותו בפקודה זו."
 unknown_adapt_command = "פקודת Adapt לא ידועה."
-insufficient_permissions = "אין מספיק הרשאות."
-parameters_ignored = "פרמטרים שהמערכת התעלמה מהם: {parameters}"
-no_description = "אין תיאור"
 perf_ability_checks = "בדיקות יכולת: {perSecond}/s ({perMinute}/m)"
 perf_successful_checks = "בדיקות מוצלחות: {perSecond}/s ({perMinute}/m)"
 perf_cache_hit_ratio = "שיעור הפגיעות במטמון הרמות הפעילות: {ratio} ({hits} פגיעות, {misses} החטאות)"
@@ -7294,6 +7280,24 @@ golem_return_entry = "{id}: בעלים {owner}, צומת {type}."
 golem_return_outcome = "השתמש ב־outcome=list, delivered או missing. בחר missing רק אחרי שווידאת שלא נמסר שום פריט."
 golem_return_unavailable = "החזרת הצומת אינה זמינה, כבר נפתרה או עדיין בטיפול. טען את הצ'אנק שלה ונסה שוב."
 golem_return_resolved = "החזרת הצומת {id} נרשמה כ־{outcome}."
+gui_target_unknown = "יעד GUI לא ידוע '{target}'. השתמש ב־main, במיומנות או בהסתגלות."
+debug_mode_disabled = "מצב ניפוי באגים כובה עבור {player}. הסתגלויות שנלמדו במצב ניפוי באגים נשמרות; השתמש ב־/adapt clear adaptations או ב־/adapt set adaptation כדי להסיר אותן."
+command_failed = "הפקודה נכשלה: {reason}"
+not_applied = "נכשל עבור {items}."
+reason_unavailable = "לא זמין"
+reason_disabled = "מושבת"
+reason_cancelled = "נעצר על ידי תוסף אחר"
+level_range = "הרמה חייבת להיות בין 0 ל־100."
+amount_not_positive = "הכמות חייבת להיות מעל 0."
+amount_zero = "הכמות לא יכולה להיות 0."
+set_skill_levels = "{count} קווי מיומנויות של {player} הוגדרו לרמה {level}."
+added_xp = "נוספו {amount} XP ל־{skill} עבור {player}."
+added_xp_all = "נוספו {amount} XP ל־{count} קווי מיומנויות של {player}."
+added_knowledge = "ידע {skill} של {player} שונה ב־{amount}."
+added_knowledge_all = "הידע של {count} קווי מיומנויות של {player} שונה ב־{amount}."
+giving_orbs = "נותן כדור עבור {count} מיומנויות."
+global_boost_with_player = "הגברה גלובלית חלה על כל השחקנים. השמט את player=."
+unknown_config_target = "מיומנות או הסתגלות לא ידועה: {target}."
 [adapt.language.menu]
 your_language = "השפה שלך"
 reset_your_language = "איפוס השפה שלך"
@@ -8623,7 +8627,7 @@ water = "נשימה מתחת למים והגנה על כפור מנזק מים"
 swim = "יעילות תנועה במים: תוספת {value}"
 channels = "בחר עד {value} ערוצים"
 retry = "המתנה לניסיון חוזר של עבודה שנכשלה: קצרה ב־{value}%"
-yield = "שלל עבודה מתאים: סיכוי של {value}% להכפלה"
+yield = "שלל עבודה מתאים: סיכוי של {value}% להכפלה (למעט חפצים מכושפים)"
 weakness = "התקפות מחילות חולשה {level} למשך {value} שניות"
 armor = "שריון: תוספת {value}"
 toughness = "קשיחות שריון: תוספת {value}"
@@ -8898,6 +8902,10 @@ description = ["ערכי ההעדפה שהשרת מתיר.", "השפעה: נית
 [adapt.config.fields.core.effects]
 label = "אפקטים"
 description = ["קובע את האפקטים במקטע core.effects."]
+
+[adapt.config.fields.core.effects.mode]
+label = "מצב אפקטים"
+description = ["האופן שבו מצוירים אפקטים של מיומנויות והסתגלויות: FULL, SIMPLE או PER_PLAYER.", "השפעה: FULL מצייר כל אפקט כפי שתוכנן: מודלים בלקוח עם מודים ומבני ישויות תצוגה בכל מקום אחר. SIMPLE מחליף מודלים ומבנים בחלקיקי ונילה קטנים בצבע המיומנות, יחד עם צלילי האפקט, הנראים לכל מי שנמצא בקרבת מקום. PER_PLAYER מצייר את אותם חלקיקים ומשמיע את הצלילים רק לשחקן שגרם לאפקט; אפקטים ללא שחקן גורם אינם מוצגים לאף אחד. אפקטים תפקודיים כמו פינגים, סמני טווח ואותות אזהרה מוקדמת מצוירים כמו ב-FULL בכל מצב. ניתן לטעינה חמה."]
 
 [adapt.config.fields.core.effects.aestheticParticles]
 label = "חלקיקים אסתטיים"
@@ -9523,6 +9531,10 @@ description = ["זמן המתנה בין הפעלות מיומנות בישול 
 label = "מכפיל שיקויי התזה"
 description = ["קנה מידה המוחל על מיומנות בישול השיקויים."]
 
+[adapt.config.fields.skills.brewing.drinkEffectPowerCap]
+label = "תקרת עוצמת השפעות בשתייה"
+description = ["עוצמת ההשפעות המותאמות המרבית, סכום (עוצמה + 1) כפול שניות, שנספרת ל-XP של שתייה.", "השפעה: ערכים נמוכים יותר מונעים משיקויים מוארכים לשלם הרבה יותר משיקויים רגילים."]
+
 [adapt.config.fields.skills.chronos.playerPreferences]
 label = "העדפות שחקן"
 description = ["קובע את העדפות השחקן עבור מיומנות Chronos."]
@@ -9630,6 +9642,10 @@ description = ["קובע את הרצפה הפוחתת של שיקוי המהיר
 [adapt.config.fields.skills.chronos.speedPotionResetWindow]
 label = "חלון איפוס שיקוי מהירות"
 description = ["קובע את חלון האיפוס של שיקוי המהירות עבור מיומנות Chronos."]
+
+[adapt.config.fields.skills.chronos.speedPotionClockXpCap]
+label = "תקרת XP של שעון לשיקוי מהירות"
+description = ["ה-XP המרבי של Chronos שאליו שעון יכול להעלות שיקוי מהירות אחד.", "השפעה: השעון אף פעם לא מוריד את ה-XP של שיקוי; ערכים נמוכים יותר מקטינים את התגמול על שימוש חוזר בשיקויים עם שעון."]
 
 [adapt.config.fields.skills.chronos.survivalXPPerMinute]
 label = "XP הישרדות לדקה"
@@ -14247,6 +14263,10 @@ description = ["קנה מידה המוחל על ההסתגלות “הגנה מ�
 label = "XP לכל עמידות שתוקנה"
 description = ["כוונון צבירת XP עבור ההסתגלות “הגנה מחושלת”."]
 
+[adapt.config.fields.adaptations.blocking.tempered_guard.maxWearShareRepaired]
+label = "חלק מרבי של שחיקה מתוקנת"
+description = ["החלק הגדול ביותר משחיקת המגן ממכה חסומה שחישול אחד יכול לשחזר, מתחלק בין המגן לשריון.", "השפעה: ערכים גבוהים מתקנים יותר בכל מכה; ב-1 ומעלה חישול בר מזל מבטל את כל המכה."]
+
 [adapt.config.fields.adaptations.brewing.absorption.playerPreferences]
 label = "העדפות שחקן"
 description = ["ברירות המחדל של השרת והבחירות המותרות עבור העדפות השחקן של הסתגלות זו.", "השפעה: ניתן לנעול או להגביל כל פקד רשום בלי לשנות את הבחירות השמורות של שחקן אחר."]
@@ -14890,6 +14910,14 @@ description = ["משך או תזמון המשמשים את ההסתגלות “�
 [adapt.config.fields.adaptations.chronos.aberrant_touch.rootAmplifier]
 label = "מגבר שיתוק"
 description = ["קובע את מגבר השיתוק עבור ההסתגלות “מגע סוטה”."]
+
+[adapt.config.fields.adaptations.chronos.aberrant_touch.playerRootDurationTicks]
+label = "משך השרשת שחקנים (טיקים)"
+description = ["טיקים של ההאטה החזקה ששחקן מקבל במקום השרשה.", "השפעה: ערכים גבוהים יותר מחזיקים שחקנים במקום זמן רב יותר."]
+
+[adapt.config.fields.adaptations.chronos.aberrant_touch.playerRootAmplifier]
+label = "עוצמת השרשת שחקנים"
+description = ["עוצמת ההאטה ששחקן מקבל במקום השרשה; 3 היא האטה IV.", "השפעה: ערכים גבוהים יותר מאטים שחקנים חזק יותר; 10 ומעלה משרש אותם כמו יצורים."]
 
 [adapt.config.fields.adaptations.chronos.aberrant_touch.stackResetMillis]
 label = "איפוס ערימות במילישניות"
@@ -15875,6 +15903,10 @@ description = ["קובע את הטעינה לשנייה עבור ההסתגלו�
 label = "טעינה לשנייה לכל רמה"
 description = ["קובע את הטעינה לשנייה לכל רמה עבור ההסתגלות “זמן בבקבוק”."]
 
+[adapt.config.fields.adaptations.chronos.time_bottle.chargeAllCarriedBottles]
+label = "טעינת כל הבקבוקים הנישאים"
+description = ["מאפשר לכל בקבוק נישא להיטען בכל שנייה במקום רק הראשון שאינו מלא.", "השפעה: מופעל מכפיל את הזמן המאוחסן במספר הבקבוקים הנישאים."]
+
 [adapt.config.fields.adaptations.chronos.time_bottle.maxPlayersPerPass]
 label = "מקסימום שחקנים לכל מעבר"
 description = ["מספר השחקנים שלמדו את ההסתגלות המרבי המעובדים במעבר טעינת בקבוק אחד.", "השפעה: ערכים גבוהים יותר מרעננים יותר מלאים מיד; ערכים נמוכים יותר מפזרים את עבודת המלאי בתהליכון הבעלים על פני מעברים."]
@@ -16679,6 +16711,14 @@ description = ["סיכוי החזר נוסף הנצבר לאורך הרמות.",
 label = "סיכוי החזר מרבי"
 description = ["סיכוי ההחזר המרבי ברמה המלאה.", "השפעה: ערכים גבוהים יותר מעלים את התקרה של סיכוי ההחזר."]
 
+[adapt.config.fields.adaptations.crafting.thrifty_hands.rareIngredients]
+label = "מרכיבים נדירים"
+description = ["מרכיבים שמוחזרים רק לעיתים רחוקות. השתמשו במזהי פריטים; * בהתחלה מתאים לכל מזהה שמסתיים בשאר.", "השפעה: הוסיפו פריטים שכמעט אף פעם לא אמורים לחזור בהחזר."]
+
+[adapt.config.fields.adaptations.crafting.thrifty_hands.rareRefundChance]
+label = "סיכוי החזר נדיר"
+description = ["הסיכוי שהחזר שנופל על מרכיב נדיר יחזיר אותו; אחרת חוזר במקומו מרכיב רגיל.", "השפעה: ערכים גבוהים יותר מחזירים תבניות נפחות, כוכבי נת'ר וחלקים נדירים אחרים לעיתים קרובות יותר."]
+
 [adapt.config.fields.adaptations.crafting.tinkerer.playerPreferences]
 label = "העדפות שחקן"
 description = ["ברירות המחדל של השרת והבחירות המותרות עבור העדפות השחקן של הסתגלות זו.", "השפעה: ניתן לנעול או להגביל כל פקד רשום בלי לשנות את הבחירות השמורות של שחקן אחר."]
@@ -17230,6 +17270,10 @@ description = ["מספר המכלים המודגשים המרבי בכל סרי�
 [adapt.config.fields.adaptations.discovery.keen_eye.scanIntervalMillis]
 label = "מרווח סריקה במילישניות"
 description = ["מילישניות בין סריקות קו ראייה עבור שחקן יחיד.", "השפעה: ערכים גבוהים יותר סורקים לעתים רחוקות יותר ומצמצמים את עבודת מעקב הקרניים."]
+
+[adapt.config.fields.adaptations.discovery.keen_eye.maxRememberedGlimmers]
+label = "מקסימום נצנוצים שנזכרים"
+description = ["מספר התיבות והמשריצים המרבי שנזכרים לכל שחקן כמי שכבר נספרו לאבני הדרך של הנצנוצים.", "השפעה: ערכים גבוהים מונעים מיותר ביקורים חוזרים להיספר שוב, במחיר קובץ שחקן גדול יותר."]
 
 [adapt.config.fields.adaptations.discovery.polymath.playerPreferences]
 label = "העדפות שחקן"
@@ -25471,6 +25515,10 @@ description = ["כוונון צבירת XP עבור ההסתגלות “קשר �
 label = "XP לכל חילוץ"
 description = ["כוונון צבירת XP עבור ההסתגלות “קשר הסטריידר”."]
 
+[adapt.config.fields.adaptations.nether.strider_bond.rescueXpCooldownMillis]
+label = "מילישניות המתנה ל-XP חילוץ"
+description = ["מילישניות אחרי חילוץ מלבה שהעניק XP עד שחילוץ נוסף יעניק XP שוב; החילוץ עצמו קורה תמיד.", "השפעה: ערכים גבוהים מונעים צבירת XP חילוץ בלולאות של עלייה וירידה."]
+
 [adapt.config.fields.adaptations.nether.wither_harvest.playerPreferences]
 label = "העדפות שחקן"
 description = ["ברירות המחדל של השרת והבחירות המותרות עבור העדפות השחקן של הסתגלות זו.", "השפעה: ניתן לנעול או להגביל כל פקד רשום בלי לשנות את הבחירות השמורות של שחקן אחר."]
@@ -29235,6 +29283,14 @@ description = ["אם true, כל המובים הקרובים (כולל פסיבי
 label = "סוגים ברשימה שחורה לכיוון"
 description = ["סוגי ישויות שאינם מתעלמים מהם בדיכוי הכיוון של ההתגנבות.", "השפעה: מובים הרשומים כאן עדיין יכולים לזהות או לכוון אל שחקנים מתגנבים המשתמשים בהתגנבות."]
 
+[adapt.config.fields.adaptations.stealth.silent_step.safeFallBlocksPerLevel]
+label = "בלוקי נפילה בטוחה לכל רמה"
+description = ["בלוקים נוספים ששחקן מתגנב יכול ליפול בלי נזק, לכל רמה של צעד שקט.", "השפעה: ערכים גבוהים מרככים נפילות ארוכות יותר בזמן התגנבות."]
+
+[adapt.config.fields.adaptations.stealth.silent_step.retaliationMemoryMillis]
+label = "זיכרון תגמול (אלפיות שנייה)"
+description = ["אלפיות שנייה שבהן מוב שהשחקן פגע בו רשאי להמשיך לכוון אליו בזמן שהוא מתגנב.", "השפעה: ערכים גבוהים מאפשרים למובים שנפגעו להשיב מלחמה זמן רב יותר."]
+
 [adapt.config.fields.adaptations.stealth.silent_step.threatScanIntervalMillis]
 label = "מילישניות מרווח סריקת איומים"
 description = ["מילישניות בין סריקות מודעות לאיומים קרובים בזמן התגנבות.", "השפעה: ערכים נמוכים יותר מעדכנים את זוהר האיומים מהר יותר אך מגדילים את תדירות סריקת הישויות הקרובות."]
@@ -32615,6 +32671,10 @@ description = ["נזק קבוע הנגרם למטיל כשרומח ברמה המ
 label = "מכפיל נזק ללא שריון"
 description = ["מכפיל הנזק המוחל כשלבעלים אין שריון לבוש.", "השפעה: ערכים גבוהים יותר מתגמלים לחימה ללא כל שריון לבוש."]
 
+[adapt.config.fields.adaptations.tragoul.lance.maxLanceDamage]
+label = "נזק מרבי לחנית"
+description = ["הנזק המרבי שחנית אחת גורמת, אחרי כל המכפילים.", "השפעה: ערכים גבוהים יותר מאפשרים לחניתות ממכות הריגה כבדות לפגוע חזק יותר; גם חניתות הצמד מתחילות מתקרה זו."]
+
 [adapt.config.fields.adaptations.tragoul.last_rites.playerPreferences]
 label = "העדפות שחקן"
 description = ["ברירות המחדל של השרת והבחירות המותרות עבור העדפות השחקן של הסתגלות זו.", "השפעה: ניתן לנעול או להגביל כל פקד רשום בלי לשנות את הבחירות השמורות של שחקן אחר."]
@@ -32929,7 +32989,7 @@ description = ["הרדיוס שבו המשרת סורק מובים עוינים 
 
 [adapt.config.fields.adaptations.tragoul.skeletal_servant.xpPerSummon]
 label = "XP לכל זימון"
-description = ["XP הניתן לכל זימון משרת.", "השפעה: ערכים גבוהים יותר מאיצים את ההתקדמות במיומנות מההסתגלות הזו."]
+description = ["XP הניתן לכל זימון משרת למקום פנוי בלהקה; זימון שמחליף את המשרת הוותיק ביותר אינו מעניק דבר.", "השפעה: ערכים גבוהים יותר מאיצים את ההתקדמות במיומנות מההסתגלות הזו."]
 
 [adapt.config.fields.adaptations.tragoul.skeletal_servant.healthCostEnabled]
 label = "עלות חיים מופעלת"
@@ -34507,6 +34567,7 @@ lore5 = "זמן המתנה למטח"
 name = "אשפה"
 arrows = "חצים"
 spectral_arrows = "חצים ספקטרליים"
+stacked = "החזק אשפה אחת, לא ערימה"
 
 [adapt.tool.ranged.snare_arrow]
 name = "חץ מלכודת"
@@ -34711,7 +34772,7 @@ lore8 = "עוגנים פועלים בין ממדים"
 
 [adapt.upgrade.rift.voidborn]
 name = "בן הריק"
-description = "נזק קטלני מבהב אותך למקום בטוח, אנדרמנים מתעלמים ממך, וריחוף מציית לך."
+description = "נזק קטלני מבהב אותך למקום בטוח, אנדרמנים מתעלמים ממך אלא אם תכה אותם, וריחוף מציית לך."
 lore1 = "זמן המתנה למילוט"
 lore2 = "משך התנגדות אחרי בריחה"
 lore3 = "זמן המתנה לשחרור ריחוף"
@@ -34798,6 +34859,7 @@ spawner_mob = "יצור: {mob}"
 spawner_worn = "נדרשת עמידות מכוש של {durability}"
 
 [adapt.upgrade.pickaxe.earthshaker]
+usage = "התגנב וכרה אבן, צפחה עמוקה או אובסידיאן"
 name = "מרעיד האדמה"
 description = "קדח פאה של 3 על 3 דרך אבן, צפחה עמוקה ואובסידיאן במהירות של אבן, ופוצץ עפרות עם מטעני המחפש."
 lore1 = "גודל הקידוח"
@@ -35063,6 +35125,7 @@ full = "הבנדוליר מלא"
 nothing = "אין שיקוי לטעינה"
 unreadable = "לא ניתן לקרוא את השיקויים בבנדוליר"
 unstorable = "לא ניתן לאחסן את השיקוי הזה"
+stacked = "החזק בנדוליר אחד, לא ערימה"
 
 [adapt.upgrade.discovery.omniscience]
 name = "ידיעת כל"
@@ -35425,8 +35488,7 @@ name = "משליך הגושים"
 description = "משליך בלוקים רכים שנחפרו אל היצור העוין הקרוב ביותר. השלל עף חזרה אליך."
 lore1 = "מכפיל נזק"
 lore2 = "טווח זריקה"
-lore3 = "זמן המתנה לזריקה"
-lore = ["מכפיל נזק", "טווח זריקה", "זמן המתנה לזריקה"]
+lore = ["מכפיל נזק", "טווח זריקה"]
 
 [adapt.pack]
 prompt = "תפריטי ספר של Adapt"
@@ -35846,7 +35908,7 @@ lore2 = "זמן אחרי היצירה"
 
 [adapt.mutated.signature.crafting.chronos.third]
 name = "תבנית מוכרת"
-description = "יצירת אותו מתכון שוב זמן קצר אחרי כן מחזירה חלק מהרכיבים. כל חזרה מרעננת את החלון."
+description = "יצירת אותו מתכון שוב זמן קצר אחרי כן מחזירה חלק מהרכיבים. כל חזרה מרעננת את החלון. חלקים נדירים כמו כוכבי נת'ר כמעט אף פעם לא חוזרים."
 lore1 = "מרכיבים בחזרה לכל חזרה"
 lore2 = "זמן לחזור על היצירה"
 
@@ -37076,7 +37138,7 @@ lore3 = "חלק מהנזק שמתרפא"
 
 [adapt.mutated.signature.architect.tragoul.second]
 name = "בנייה של מח עצם"
-description = "כשיסוד קסום נגמר ומשאיר אותך מעל התהום, הוא ממשיך על חשבון הבריאות שלך ומניח בלוקי עצם במקום."
+description = "כשיסוד קסום נגמר ומשאיר אותך מעל התהום, הוא ממשיך על חשבון הבריאות שלך ומניח בלוקי עצם במקום. הוא מניח רק מספר מוגבל בכל כמה דקות."
 lore1 = "בלוקי עצם לחצי לב"
 lore2 = "לבבות שנותרו כשזה נעצר"
 
@@ -41572,7 +41634,7 @@ lore2 = "טווח חיפוש נוסף"
 
 [adapt.mutated.signature.ranged.hunter.second]
 name = "בורג מלכודת"
-description = "החץ נושא את המלכודת. יצור שהוא פוגע בו נלכד במקום, והחטאה מציבה את המלכודת במקום שבו החץ נוחת."
+description = "החץ נושא את המלכודת. יצור שהוא פוגע בו נלכד במקום, והחטאה מציבה את המלכודת במקום שבו החץ נוחת. בוסים, שומרים ושומרים קדמונים מנערים אותה מעליהם."
 lore1 = "מוחזק למשך"
 
 [adapt.mutated.signature.ranged.hunter.third]
@@ -42614,7 +42676,7 @@ lore1 = "תקרת הבריאות של אות המוות מוגברת ל"
 
 [adapt.mutated.signature.stealth.hunter.first]
 name = "עלייה של העוקב"
-description = "מכה בלתי נראית מתחילה את העלייה של מיקוד הטורף על המטרה באמצע הדרך ופותחת עליה שביל דם, כך שהמרדף אחרי מארב פוגע חזק מההנפה הראשונה."
+description = "מכה בלתי נראית מתחילה באמצע הדרך את העלייה של טורף עליון, שבא במקום מיקוד הטורף, על המטרה ופותחת עליה שביל דם, כך שהמרדף אחרי מארב פוגע חזק מההנפה הראשונה."
 lore1 = "התחלת העלייה, חלק מהעלייה המלאה"
 
 [adapt.mutated.signature.stealth.hunter.third]
@@ -42657,7 +42719,7 @@ lore1 = "מכפיל משך השיקוי"
 
 [adapt.mutated.signature.stealth.enchanting.first]
 name = "קסם מורם"
-description = "מכה בלתי נראית ביצור שלובש או מחזיק ציוד מכושף מעבירה את הכישוף החזק ביותר שלו לספר במלאי שלך, והפריט של היצור מאבד אותו. פעם אחת לכל יצור."
+description = "מכה בלתי נראית ביצור שלובש או מחזיק ציוד מכושף מעבירה את הכישוף החזק ביותר שלו לספר במלאי שלך, והפריט של היצור מאבד אותו. פעם אחת לכל יצור. ציוד שהמוב הרים לא נוגעים בו."
 lore1 = "רמות קסם שאבדו בספר"
 
 [adapt.mutated.signature.stealth.kinetics.second]
@@ -44231,15 +44293,15 @@ lost = "המוד Adapt הפסיק להגיב: {reason}. התחבר מחדש כד
 
 [adapt.architect.gravity_shift]
 unlimited = "אין מגבלת זמן מחוץ לכבידת העולם"
-usage = "Shift ועוד מקש חץ: כיוון מסובב אותך אל הקיר הזה, למעלה הופך לתקרה, למטה מחזיר, שמאלה צועד אחורה"
+usage = "Shift ועוד מקש חץ מסובב אותך אל הקיר שבכיוון הזה; החץ לכיוון רצפת העולם מחזיר אותך לכבידה רגילה"
 name = "הסטת כבידה"
-description = "הפנה את הכבידה שלך אל קיר או אל התקרה בעזרת מקשי החצים. Shift וחץ מסובבים אותך אל אותו קיר, למעלה הופך אותך לתקרה, למטה מחזיר, שמאלה חוזר צעד אחורה."
+description = "הפנה את הכבידה שלך אל קיר או אל התקרה בעזרת מקשי החצים. Shift וחץ מסובבים אותך אל אותו קיר; החץ לכיוון רצפת העולם מחזיר אותך לכבידה רגילה."
 lore1 = "שניות ללא כבידת העולם"
 lore2 = "בלוקים של נפילה שנסלחים אחרי הסטה"
 lore3 = "מסתובב אל קיר במרחק עד 3 בלוקים"
-lore4 = "מוסיף היפוך לתקרה, משטחים במרחק עד 8 בלוקים"
-lore5 = "אין צורך במשטח; בחירת משטח עד 16 בלוקים"
-lore = ["שניות ללא כבידת העולם", "בלוקים של נפילה שנסלחים אחרי הסטה", "מסתובב אל קיר במרחק עד 3 בלוקים", "מוסיף היפוך לתקרה, משטחים במרחק עד 8 בלוקים", "אין צורך במשטח; בחירת משטח עד 16 בלוקים"]
+lore4 = "מסובב אל משטחים במרחק עד 8 בלוקים"
+lore5 = "סיבובים לא צריכים משטח קרוב"
+lore = ["שניות ללא כבידת העולם", "בלוקים של נפילה שנסלחים אחרי הסטה", "מסתובב אל קיר במרחק עד 3 בלוקים", "מסובב אל משטחים במרחק עד 8 בלוקים", "סיבובים לא צריכים משטח קרוב"]
 
 [adapt.skill.architect.group]
 building = "בנייה"
