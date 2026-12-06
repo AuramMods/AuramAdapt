@@ -2,16 +2,15 @@ package art.arcane.adapt.engine.world;
 
 import art.arcane.adapt.AdaptConfig;
 import art.arcane.adapt.AdaptTestBase;
+import art.arcane.adapt.engine.notification.ActionBarNotification;
 import art.arcane.adapt.engine.notification.Notification;
 import art.arcane.adapt.engine.notification.Notifier;
 import art.arcane.adapt.engine.notification.SoundNotification;
 import art.arcane.adapt.engine.notification.TitleNotification;
 import art.arcane.adapt.engine.xp.XP;
 import art.arcane.adapt.client.protocol.ClientProtocol;
-import art.arcane.adapt.client.protocol.ToastKind;
 import art.arcane.adapt.client.server.hud.ClientHud;
 import art.arcane.adapt.client.server.hud.RecordingHudLink;
-import art.arcane.adapt.client.server.hud.ToastNotification;
 import art.arcane.adapt.platform.entity.PlayerRef;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -78,7 +77,7 @@ class PlayerDataProgressionNotificationTest extends AdaptTestBase {
   }
 
   @Test
-  void clientWithToastsGetsAMasterLevelToastInsteadOfTitleAndPowerBar() throws Exception {
+  void clientWithToastsGetsMasterLevelTextAndPowerBar() throws Exception {
     configure(true, true);
     Fixture fixture = fixture();
     UUID playerId = UUID.fromString("00000000-0000-0000-0000-0000000000a7");
@@ -96,9 +95,13 @@ class PlayerDataProgressionNotificationTest extends AdaptTestBase {
     verify(fixture.notifications()).queue(notifications.capture());
     assertThat(notifications.getValue()).hasSize(5);
     assertThat(notifications.getValue()).filteredOn(SoundNotification.class::isInstance).hasSize(4);
-    assertThat(notifications.getValue()[4]).isInstanceOfSatisfying(ToastNotification.class,
-        (ToastNotification toast) -> assertThat(toast.toast().kind()).isEqualTo(ToastKind.LEVEL_UP));
-    verifyNoInteractions(fixture.actionBarNotifications());
+    assertThat(notifications.getValue()[4]).isInstanceOfSatisfying(TitleNotification.class,
+        title -> assertThat(title.getSubtitle()).contains("2"));
+
+    ArgumentCaptor<Notification[]> actionBar = ArgumentCaptor.forClass(Notification[].class);
+    verify(fixture.actionBarNotifications()).queue(actionBar.capture());
+    assertThat(actionBar.getValue()).singleElement().isInstanceOfSatisfying(ActionBarNotification.class,
+        bar -> assertThat(bar.getGroup()).isEqualTo("power"));
   }
 
   private void configure(boolean popupEnabled, boolean soundsEnabled) throws Exception {

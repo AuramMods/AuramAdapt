@@ -26,11 +26,7 @@ import art.arcane.adapt.api.fx.FxPresets;
 import art.arcane.adapt.api.fx.Sounds;
 import art.arcane.adapt.api.policy.AdaptPolicies;
 import art.arcane.adapt.api.xp.XpAward;
-import art.arcane.adapt.client.protocol.ToastKind;
 import art.arcane.adapt.client.server.ClientUiService;
-import art.arcane.adapt.client.server.hud.ClientToasts;
-import art.arcane.adapt.client.server.hud.ToastNotification;
-import art.arcane.adapt.client.view.ViewIcons;
 import art.arcane.adapt.engine.advancement.AdaptAdvancement;
 import art.arcane.adapt.engine.attribute.AdaptAttributeService;
 import art.arcane.adapt.engine.notification.ActionBarNotification;
@@ -39,7 +35,6 @@ import art.arcane.adapt.engine.notification.Notifier;
 import art.arcane.adapt.engine.notification.SoundNotification;
 import art.arcane.adapt.engine.notification.TitleNotification;
 import art.arcane.adapt.engine.player.ProgressEvents;
-import art.arcane.adapt.engine.skill.SkillHost;
 import art.arcane.adapt.engine.telemetry.AdaptRuntimeTelemetry;
 import art.arcane.adapt.engine.xp.NewtonCurve;
 import art.arcane.adapt.engine.xp.XP;
@@ -52,7 +47,6 @@ import art.arcane.adapt.localization.AdaptLanguage;
 import art.arcane.adapt.localization.catalog.RuntimeMessages;
 import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.adapt.platform.value.Id;
-import art.arcane.adapt.util.common.format.C;
 import art.arcane.volmlib.util.collection.KList;
 import art.arcane.volmlib.util.collection.KMap;
 import art.arcane.volmlib.util.localization.LanguageAudience;
@@ -64,8 +58,6 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
-
-import java.util.List;
 
 import static art.arcane.volmlib.util.localization.MessageArgument.trusted;
 
@@ -622,7 +614,6 @@ public class PlayerSkillLine {
       String group = "lvl" + getLine();
       long displayDurationMillis = config.getActionbarLevelDurationMillis();
       KList<Notification> notifications = new KList<>();
-      boolean clientToast = showPopup && ToastNotification.shown(p.getPlayer());
       if (level % 10 == 0) {
         if (playSounds) {
           float milestoneVolume = (float) config.getLevelMilestoneSoundVolume();
@@ -654,17 +645,13 @@ public class PlayerSkillLine {
             .group("know" + getLine())
             .title(knowledgeStatus(skill, knowledge))
             .build();
-        if (clientToast) {
-          notifications.add(new ToastNotification(ClientToasts.toast(ToastKind.LEVEL_UP,
-              ViewIcons.skill(skill), toastTitle(skill, level), toastKnowledge(skill, knowledge), SkillHost.lineKey(skill)), group,
-              List.of(title, knowledgeBar)));
-        } else if (showPopup) {
+        if (showPopup) {
           notifications.add(title);
         }
         if (!notifications.isEmpty()) {
           p.getNot().queue(notifications.toArray(new Notification[0]));
         }
-        if (showPopup && !clientToast) {
+        if (showPopup) {
           p.getActionBarNotifier().queue(knowledgeBar);
         }
         return;
@@ -690,30 +677,13 @@ public class PlayerSkillLine {
           .group(group)
           .title(skill.getDisplayName(level))
           .build();
-      if (clientToast) {
-        notifications.add(new ToastNotification(ClientToasts.toast(ToastKind.LEVEL_UP, ViewIcons.skill(skill),
-            toastTitle(skill, level), "", SkillHost.lineKey(skill)), group, List.of(levelBar)));
-      } else if (showPopup) {
+      if (showPopup) {
         notifications.add(levelBar);
       }
       if (!notifications.isEmpty()) {
         p.getActionBarNotifier().queue(notifications.toArray(new Notification[0]));
       }
     }
-  }
-
-  /** The level-up toast title: the skill's colour and plain name, then the level, without the menu symbol. */
-  static String toastTitle(Skill<?> skill, int level) {
-    return SkillHost.legacyColor(skill.getColor()) + "" + C.BOLD + skill.getLocalizedName() + C.RESET + " " + C.WHITE + level;
-  }
-
-  /** The level-up toast body: the knowledge line with the skill's plain name, since a menu symbol draws as a fallback glyph. */
-  static String toastKnowledge(Skill<?> skill, long knowledge) {
-    return AdaptLanguage.text(
-        RuntimeMessages.KNOWLEDGE_STATUS,
-        trusted("amount", knowledge),
-        trusted("skill", SkillHost.legacyColor(skill.getColor()) + skill.getLocalizedName() + C.RESET)
-    );
   }
 
   private static String knowledgeStatus(Skill<?> skill, long knowledge) {

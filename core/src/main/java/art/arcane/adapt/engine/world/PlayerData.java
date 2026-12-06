@@ -37,10 +37,6 @@ import art.arcane.adapt.AdaptConfig;
 import art.arcane.adapt.AdaptCore;
 import art.arcane.adapt.AdaptLog;
 import art.arcane.adapt.api.fx.Sounds;
-import art.arcane.adapt.client.protocol.ToastKind;
-import art.arcane.adapt.client.server.hud.ClientToasts;
-import art.arcane.adapt.client.server.hud.ToastNotification;
-import art.arcane.adapt.client.view.IconRef;
 import art.arcane.adapt.engine.adaptation.AdaptationLearningTransaction;
 import art.arcane.adapt.engine.adaptation.AdaptationRequirements;
 import art.arcane.adapt.engine.mutation.MutatedSkill;
@@ -100,7 +96,6 @@ public class PlayerData {
       .thenComparingInt((TrimCandidate candidate) -> candidate.held().level())
       .thenComparing((TrimCandidate candidate) -> candidate.held().line())
       .thenComparing((TrimCandidate candidate) -> candidate.held().adaptation().getId().toString());
-  private static final IconRef MASTER_LEVEL_ICON = IconRef.item("minecraft:experience_bottle");
   private static final Map<String, String> LINE_KEYS = new ConcurrentHashMap<>();
   private static final Set<String> FIELD_NAMES = fieldNames();
 
@@ -396,7 +391,6 @@ public class PlayerData {
       }
 
       KList<Notification> notifications = new KList<>();
-      boolean clientToast = showPopup && ToastNotification.shown(player.getPlayer());
       if (playSounds) {
         notifications.add(SoundNotification.builder()
             .sound(Sounds.BLOCK_ENCHANTMENT_TABLE_USE)
@@ -438,16 +432,13 @@ public class PlayerData {
           .group("power")
           .title(maxPowerText(level, config))
           .build();
-      if (clientToast) {
-        notifications.add(new ToastNotification(ClientToasts.toast(ToastKind.LEVEL_UP, MASTER_LEVEL_ICON,
-            masterLevelText(level), maxPowerText(level, config), ""), "lvl", List.of(title, powerBar)));
-      } else if (showPopup) {
+      if (showPopup) {
         notifications.add(title);
       }
       if (!notifications.isEmpty()) {
         player.getNot().queue(notifications.toArray(new Notification[0]));
       }
-      if (showPopup && !clientToast) {
+      if (showPopup) {
         player.getActionBarNotifier().queue(powerBar);
       }
     }
