@@ -21,7 +21,9 @@ package art.arcane.adapt.content.skill;
 import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.advancement.AdaptAdvancement;
 import art.arcane.adapt.api.config.ConfigDoc;
+import art.arcane.adapt.api.content.Adaptation;
 import art.arcane.adapt.api.content.Cooldowns;
+import art.arcane.adapt.api.content.Mastery;
 import art.arcane.adapt.api.content.SimpleSkill;
 import art.arcane.adapt.api.content.SkillConfig;
 import art.arcane.adapt.api.content.XpSource;
@@ -32,13 +34,19 @@ import art.arcane.adapt.api.fx.FxKind;
 import art.arcane.adapt.api.fx.FxPriority;
 import art.arcane.adapt.api.fx.Particles;
 import art.arcane.adapt.api.fx.Sounds;
+import art.arcane.adapt.api.hud.HudStatus;
 import art.arcane.adapt.api.item.ItemKinds;
 import art.arcane.adapt.api.mutation.MutationKit;
 import art.arcane.adapt.api.mutation.SoundPalette;
 import art.arcane.adapt.api.player.PlayerProfile;
+import art.arcane.adapt.api.text.Format;
 import art.arcane.adapt.api.text.Text;
+import art.arcane.adapt.api.world.BuildBatch;
+import art.arcane.adapt.api.world.BuildBatches;
+import art.arcane.adapt.api.world.BuildResult;
 import art.arcane.adapt.api.xp.XpProvenance;
 import art.arcane.adapt.content.adaptation.architect.ArchitectBrickbat;
+import art.arcane.adapt.content.adaptation.architect.ArchitectBuilds;
 import art.arcane.adapt.content.adaptation.architect.ArchitectChalkLine;
 import art.arcane.adapt.content.adaptation.architect.ArchitectDemolition;
 import art.arcane.adapt.content.adaptation.architect.ArchitectElevator;
@@ -52,28 +60,44 @@ import art.arcane.adapt.content.adaptation.architect.ArchitectSteadyHands;
 import art.arcane.adapt.content.adaptation.architect.ArchitectStonecutterSavant;
 import art.arcane.adapt.content.adaptation.architect.ArchitectSupplyLine;
 import art.arcane.adapt.content.adaptation.architect.ArchitectWirelessRedstone;
+import art.arcane.adapt.content.adaptation.architect.HighSteel;
+import art.arcane.adapt.content.adaptation.architect.SiteStores;
 import art.arcane.adapt.content.adaptation.architect.blocks.ArchitectFuel;
 import art.arcane.adapt.content.adaptation.architect.upgraded.MasterBuilder;
 import art.arcane.adapt.content.adaptation.architect.upgraded.Skyhook;
 import art.arcane.adapt.content.adaptation.architect.upgraded.WreckingHand;
+import art.arcane.adapt.content.input.BindingRoute;
+import art.arcane.adapt.content.item.ChalkWandItem;
+import art.arcane.adapt.content.item.ChalkWandItem.Mode;
+import art.arcane.adapt.content.item.ChalkWandItem.Point;
+import art.arcane.adapt.content.item.ChalkWandItem.WandData;
 import art.arcane.adapt.platform.advancement.AdvancementFrame;
 import art.arcane.adapt.platform.advancement.AdvancementVisibility;
+import art.arcane.adapt.platform.entity.Hand;
 import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.adapt.platform.event.EventPriority;
 import art.arcane.adapt.platform.event.Handle;
 import art.arcane.adapt.platform.event.block.BlockBreakEvent;
 import art.arcane.adapt.platform.event.block.BlockPlaceEvent;
+import art.arcane.adapt.platform.event.player.InteractAction;
+import art.arcane.adapt.platform.event.player.PlayerInteractEvent;
+import art.arcane.adapt.platform.item.ItemRef;
 import art.arcane.adapt.platform.value.Id;
 import art.arcane.adapt.platform.value.Rgb;
 import art.arcane.adapt.platform.world.BlockRef;
+import art.arcane.adapt.platform.world.BlockStateRef;
+import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 public class SkillArchitect extends SimpleSkill<SkillArchitect.Config> {
   public static final Id ID = Id.adapt("architect");
   private final XpSource place = xpSource("place", Text.key("adapt.xp_guide.architect.place"));
+  private static final int MASTER_PLAN_PACE = 16;
   private final Cooldowns highBuildPing = cooldowns();
 
   public SkillArchitect() {
@@ -86,15 +110,15 @@ public class SkillArchitect extends SimpleSkill<SkillArchitect.Config> {
     registerAdvancement(AdaptAdvancement.builder()
         .icon(Id.minecraft("brick")).key("challenge_place_1k")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA).child(AdaptAdvancement.builder()
+        .visibility(AdvancementVisibility.PARENT_GRANTED).child(AdaptAdvancement.builder()
             .icon(Id.minecraft("brick"))
             .key("challenge_place_5k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA).child(AdaptAdvancement.builder()
+            .visibility(AdvancementVisibility.PARENT_GRANTED).child(AdaptAdvancement.builder()
                 .icon(Id.minecraft("nether_brick"))
                 .key("challenge_place_50k")
                 .frame(AdvancementFrame.CHALLENGE)
-                .visibility(AdvancementVisibility.VANILLA)
+                .visibility(AdvancementVisibility.PARENT_GRANTED)
                 .build())
             .build())
         .build());
@@ -105,12 +129,12 @@ public class SkillArchitect extends SimpleSkill<SkillArchitect.Config> {
     registerAdvancement(AdaptAdvancement.builder()
         .icon(Id.minecraft("iron_pickaxe")).key("challenge_demolish_500")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("tnt"))
             .key("challenge_demolish_5k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_demolish_500", "blocks.broken", 500, () -> getConfig().challengePlace1kReward);
@@ -119,12 +143,12 @@ public class SkillArchitect extends SimpleSkill<SkillArchitect.Config> {
     registerAdvancement(AdaptAdvancement.builder()
         .icon(Id.minecraft("gold_ingot")).key("challenge_value_placed_10k")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("diamond"))
             .key("challenge_value_placed_100k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_value_placed_10k", "blocks.placed.value", 10000, () -> getConfig().challengePlace1kReward);
@@ -133,12 +157,12 @@ public class SkillArchitect extends SimpleSkill<SkillArchitect.Config> {
     registerAdvancement(AdaptAdvancement.builder()
         .icon(Id.minecraft("tnt_minecart")).key("challenge_demolish_val_5k")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("end_crystal"))
             .key("challenge_demolish_val_50k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_demolish_val_5k", "architect.demolish.value", 5000, () -> getConfig().challengePlace1kReward);
@@ -147,12 +171,12 @@ public class SkillArchitect extends SimpleSkill<SkillArchitect.Config> {
     registerAdvancement(AdaptAdvancement.builder()
         .icon(Id.minecraft("scaffolding")).key("challenge_high_build_100")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("lightning_rod"))
             .key("challenge_high_build_1k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_high_build_100", "architect.builds.high", 100, () -> getConfig().challengePlace1kReward);
@@ -173,6 +197,10 @@ public class SkillArchitect extends SimpleSkill<SkillArchitect.Config> {
     registerAdaptation(ArchitectStonecutterSavant.ID, ArchitectStonecutterSavant::new);
     registerAdaptation(ArchitectBrickbat.ID, ArchitectBrickbat::new);
     registerAdaptation(ArchitectGravityShift.ID, ArchitectGravityShift::new);
+    registerMastery(HighSteel.ID, Text.key("adapt.skill.architect.mastery.high_steel"), HighSteel.MEMBERS,
+        new Mastery.Voice(Sounds.BLOCK_CHAIN_PLACE, 0.8F));
+    registerMastery(SiteStores.ID, Text.key("adapt.skill.architect.mastery.site_stores"), SiteStores.MEMBERS,
+        new Mastery.Voice(Sounds.BLOCK_BARREL_CLOSE, 1.12F));
     registerGroup(Text.key("adapt.skill.architect.group.building"), List.of(ArchitectPlacement.ID, ArchitectFoundation.ID,
         ArchitectScaffolder.ID, ArchitectSupplyLine.ID, ArchitectSteadyHands.ID, ArchitectSmartShape.ID, ArchitectChalkLine.ID));
     registerGroup(Text.key("adapt.skill.architect.group.working"), List.of(ArchitectGlass.ID, ArchitectDemolition.ID,
@@ -246,6 +274,142 @@ public class SkillArchitect extends SimpleSkill<SkillArchitect.Config> {
 
 
 
+  @Override
+  public Map<String, String> masterworkPerkValues() {
+    return Map.of("side", String.valueOf(getConfig().masterworkPlanSide));
+  }
+
+  @Override
+  public Map<String, String> masterworkCapstoneValues() {
+    return Map.of("side", String.valueOf(getConfig().capstonePlanSide));
+  }
+
+  @Override
+  public Map<String, String> masteryPerkValues(Id mastery) {
+    if (HighSteel.ID.equals(mastery)) {
+      return Map.of("range", Format.f(getConfig().highSteelRange, 0), "hold", String.valueOf(getConfig().highSteelMaxHoldSeconds));
+    }
+    if (SiteStores.ID.equals(mastery)) {
+      for (Adaptation<?> adaptation : getAdaptations()) {
+        if (adaptation instanceof ArchitectDemolition eraser) {
+          return Map.of("blocks", Integer.toString(eraser.siteStoresRowBlocks()));
+        }
+      }
+    }
+    return Map.of();
+  }
+
+  /** High Steel: how far, in blocks, the owner may stand from a temporary block it holds. */
+  public double highSteelRange() {
+    return getConfig().highSteelRange;
+  }
+
+  /** High Steel: ticks between checks of whether the owner still holds a temporary block past its timer. */
+  public int highSteelCheckTicks() {
+    return getConfig().highSteelCheckTicks;
+  }
+
+  /** High Steel: most ticks one temporary block may stand past its timer. */
+  public int highSteelMaxHoldTicks() {
+    return Math.max(0, getConfig().highSteelMaxHoldSeconds) * 20;
+  }
+
+  /**
+   * Masterwork perk, Master Plan: sneak-right-clicking with a chalk wand holding a flat rectangle and a block in the off
+   * hand fills the rectangle as one Builder's Wand batch, one inventory block per spot.
+   */
+  @Handle(priority = EventPriority.HIGH)
+  public void plan(PlayerInteractEvent e) {
+    PlayerRef p = e.player();
+    if (e.hand() != Hand.MAIN_HAND
+        || (e.action() != InteractAction.RIGHT_CLICK_AIR && e.action() != InteractAction.RIGHT_CLICK_BLOCK)
+        || !masterworked(p) || shouldReturnForPlayer(p)
+        || !(BindingRoute.vanilla(p, ArchitectDeclarations.BIND_CHALK_FILL) ? p.isSneaking()
+        : BindingRoute.down(p, ArchitectDeclarations.BIND_CHALK_FILL))) {
+      return;
+    }
+    WandData wand = ChalkWandItem.read(p.inventory().mainHand());
+    ItemRef off = p.inventory().offHand();
+    BlockStateRef state = ArchitectBuilds.placedState(off);
+    if (wand == null || state == null || !isRectangle(wand)) {
+      return;
+    }
+    e.setCancelled(true);
+    List<BlockRef> canvas = masterPlan(p, wand);
+    ArchitectPlacement wandOwner = ArchitectBuilds.find(ArchitectPlacement.ID, ArchitectPlacement.class);
+    List<BlockRef> open = canvas.isEmpty() || wandOwner == null || BuildBatches.isRunning(p) ? List.of()
+        : ArchitectBuilds.openSpots(p.world(), points(canvas));
+    if (open.isEmpty()) {
+      fx(p.location(), FxPriority.TRANSITION, FxKind.FUNCTIONAL, p).sound(Sounds.BLOCK_DISPENSER_FAIL, 0.4f, 1.0f);
+      return;
+    }
+    BuildBatch.Builder batch = BuildBatch.of(wandOwner, p)
+        .pace(MASTER_PLAN_PACE)
+        .undoable(WreckingHand.kept(p))
+        .onDone((BuildResult result) -> {
+          HudStatus.show(p, ArchitectBuilds.report(result));
+          WreckingHand.site(p, result.blocks());
+        });
+    ItemRef unit = off.copyWithAmount(1);
+    for (BlockRef spot : open) {
+      batch.place(spot, state, unit);
+    }
+    if (BuildBatches.start(batch.build())) {
+      fx(open.getFirst().center(), FxPriority.GAMEPLAY, FxKind.FUNCTIONAL, p).sound(ArchitectBuilds.setSound(state), 0.6f, 1.0f);
+    }
+  }
+
+  /**
+   * Every block of the wand's flat Chalk Line rectangle, in the player's world and inside the build height, when the
+   * player is masterworked and no side is longer than {@code masterworkPlanSide}, or {@code capstonePlanSide} with the
+   * capstone; else none.
+   */
+  public List<BlockRef> masterPlan(PlayerRef p, @Nullable WandData wand) {
+    if (wand == null || !masterworked(p) || !isRectangle(wand) || !p.world().uid().equals(wand.plan().worldId())) {
+      return List.of();
+    }
+    Point first = wand.plan().points().getFirst();
+    Point second = wand.plan().points().get(1);
+    int side = capstone(p) ? getConfig().capstonePlanSide : getConfig().masterworkPlanSide;
+    int minX = Math.min(first.x(), second.x());
+    int minY = Math.min(first.y(), second.y());
+    int minZ = Math.min(first.z(), second.z());
+    int maxX = Math.max(first.x(), second.x());
+    int maxY = Math.max(first.y(), second.y());
+    int maxZ = Math.max(first.z(), second.z());
+    if (maxX - minX >= side || maxY - minY >= side || maxZ - minZ >= side
+        || minY < p.world().minHeight() || maxY >= p.world().maxHeight()) {
+      return List.of();
+    }
+    List<BlockRef> blocks = new ArrayList<>();
+    for (int y = minY; y <= maxY; y++) {
+      for (int x = minX; x <= maxX; x++) {
+        for (int z = minZ; z <= maxZ; z++) {
+          blocks.add(p.world().blockAt(x, y, z));
+        }
+      }
+    }
+    return blocks;
+  }
+
+  /** A finished box guide one block thick along some axis: a floor, a ceiling or an upright wall. */
+  private static boolean isRectangle(WandData wand) {
+    if (wand.mode() != Mode.CUBE || wand.plan() == null || wand.plan().points().size() != 2) {
+      return false;
+    }
+    Point first = wand.plan().points().getFirst();
+    Point second = wand.plan().points().get(1);
+    return first.x() == second.x() || first.y() == second.y() || first.z() == second.z();
+  }
+
+  private static List<Point> points(List<BlockRef> blocks) {
+    List<Point> points = new ArrayList<>(blocks.size());
+    for (BlockRef block : blocks) {
+      points.add(new Point(block.x(), block.y(), block.z()));
+    }
+    return points;
+  }
+
   protected static class Config extends SkillConfig {
     @ConfigDoc(value = "Controls Challenge Place1k Reward for the Architect skill.", impact = "Higher values usually increase intensity, limits, or frequency; lower values reduce it.")
     double challengePlace1kReward = 1750;
@@ -253,6 +417,16 @@ public class SkillArchitect extends SimpleSkill<SkillArchitect.Config> {
     double xpValueMultiplier = 1.5;
     @ConfigDoc(value = "Controls Xp Base for the Architect skill.", impact = "Higher values usually increase intensity, limits, or frequency; lower values reduce it.")
     double xpBase = 3;
+    @ConfigDoc(value = "Masterwork: longest side, in blocks, of a Chalk Line rectangle Master Plan fills or turns.", impact = "Higher values allow larger canvases per click.")
+    int masterworkPlanSide = 16;
+    @ConfigDoc(value = "Capstone: longest side, in blocks, of a Chalk Line rectangle Master Plan fills or turns.", impact = "Higher values allow larger canvases per click.")
+    int capstonePlanSide = 24;
+    @ConfigDoc(value = "High Steel: how far, in blocks, the owner may stand from their temporary scaffolds and foundations to keep them standing past their timer.", impact = "Higher values let the owner wander farther before the blocks dissolve.")
+    double highSteelRange = 10;
+    @ConfigDoc(value = "High Steel: ticks between checks of whether the owner is still in range of a held temporary block.", impact = "Lower values dissolve blocks sooner after the owner leaves, at a small cost per block.")
+    int highSteelCheckTicks = 20;
+    @ConfigDoc(value = "High Steel: most seconds one temporary scaffold or foundation may stand past its timer, however close the owner stays.", impact = "Higher values let held blocks stand longer; 0 turns the hold off.")
+    int highSteelMaxHoldSeconds = 300;
 
     public Config() {
     }

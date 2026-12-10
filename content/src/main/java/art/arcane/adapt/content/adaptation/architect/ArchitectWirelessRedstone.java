@@ -39,6 +39,7 @@ import art.arcane.adapt.api.preference.CommonPreferences;
 import art.arcane.adapt.api.preference.PlayerPreference;
 import art.arcane.adapt.api.protection.ProtectionProbes;
 import art.arcane.adapt.api.text.Text;
+import art.arcane.adapt.api.world.BlockClicks;
 import art.arcane.adapt.api.world.RedstonePort;
 import art.arcane.adapt.content.fx.Looks;
 import art.arcane.adapt.content.fx.TradeLooks;
@@ -131,12 +132,12 @@ public class ArchitectWirelessRedstone extends SimpleAdaptation<ArchitectWireles
         .icon(Id.minecraft("redstone"))
         .key("challenge_architect_wireless_100")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("redstone"))
             .key("challenge_architect_wireless_5k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_architect_wireless_100", "architect.wireless-redstone.pulses", 100, 300);
@@ -170,7 +171,7 @@ public class ArchitectWirelessRedstone extends SimpleAdaptation<ArchitectWireles
 
     ItemRef itemInHand = event.item();
     if (itemInHand == null || !isRedstoneTorch(itemInHand)
-        || !BoundRedstoneTorch.hasItemData(itemInHand)) {
+        || !BoundRedstoneTorch.hasItemData(itemInHand) || BlockClicks.opensBlock(event)) {
       return;
     }
 
@@ -404,6 +405,10 @@ public class ArchitectWirelessRedstone extends SimpleAdaptation<ArchitectWireles
     } catch (RuntimeException | Error error) {
       rejectPulse(player);
       throw error;
+    }
+    ItemRef offHand = player.inventory().offHand();
+    if (event.hand() == Hand.MAIN_HAND && masterworked(player) && BoundRedstoneTorch.getBinding(offHand) != null) {
+      triggerPulse(player, offHand);
     }
   }
 

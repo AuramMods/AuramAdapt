@@ -3,6 +3,7 @@ package art.arcane.adapt.content.adaptation.agility.upgraded;
 import art.arcane.adapt.content.adaptation.agility.AgilityFeatherfoot;
 import art.arcane.adapt.api.attribute.Attributes;
 import art.arcane.adapt.api.content.Adaptation;
+import art.arcane.adapt.api.content.PlatformNeed;
 import art.arcane.adapt.content.adaptation.agility.AgilityRunRamp;
 import art.arcane.adapt.content.skill.SkillAgility;
 import art.arcane.adapt.content.skill.SkillStealth;
@@ -24,6 +25,7 @@ import art.arcane.adapt.platform.event.entity.FinalDamage;
 import art.arcane.adapt.platform.event.player.EntityExhaustionEvent;
 import art.arcane.adapt.platform.event.player.InteractAction;
 import art.arcane.adapt.platform.event.player.PlayerInteractEvent;
+import art.arcane.adapt.platform.event.player.UseResult;
 import art.arcane.adapt.platform.event.player.PlayerMoveEvent;
 import art.arcane.adapt.platform.event.player.PlayerToggleSneakEvent;
 import art.arcane.adapt.platform.event.player.PlayerToggleSprintEvent;
@@ -340,8 +342,7 @@ class AgilityUpgradesRuntimeTest {
 
   private boolean dash() {
     player.setVelocity(Vec3.ZERO);
-    adapt.post(new PlayerInteractEvent(player, InteractAction.LEFT_CLICK_AIR, Hand.MAIN_HAND, null, null, null, null,
-        null, null));
+    adapt.post(new PlayerInteractEvent(player, InteractAction.LEFT_CLICK_AIR, Hand.MAIN_HAND, null, null, null, null, UseResult.DENY, UseResult.DEFAULT));
     return player.velocity().lengthSquared() > 0D;
   }
 
@@ -378,6 +379,12 @@ class AgilityUpgradesRuntimeTest {
     }
     assertThat(SkillMutations.mutate(profile.getData(), registry.getSkill("agility"), registry.getSkill("stealth"), "Runner"))
         .isEqualTo(SkillMutations.Result.MUTATED);
+  }
+
+  @Test
+  void skyrunnerDeclaresTheGravityAndJumpStrengthItsLatchAndHighJumpUse() {
+    assertThat(upgrade(Skyrunner.class).getPlatformNeeds()).contains(
+        PlatformNeed.attribute(Attributes.GRAVITY), PlatformNeed.attribute(Attributes.JUMP_STRENGTH));
   }
 
   private <A extends Adaptation<?>> A learn(Class<A> type, int level) {

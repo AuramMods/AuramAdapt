@@ -43,6 +43,7 @@ public final class HeldCombo extends PairAbility<HeldCombo.Config> {
 
   public HeldCombo(MutationSlot slot) {
     super(slot, Config.class, Id.minecraft("chainmail_boots"));
+    requires(UnbrokenCombo.ID);
   }
 
   @Override
@@ -63,7 +64,7 @@ public final class HeldCombo extends PairAbility<HeldCombo.Config> {
     }
   }
 
-  @Handle(priority = EventPriority.MONITOR, ignoreCancelled = false)
+  @Handle(priority = EventPriority.MONITOR)
   public void on(PlayerQuitEvent e) {
     holds.remove(e.player().uuid());
   }

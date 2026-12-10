@@ -2,6 +2,7 @@ package art.arcane.adapt.content.mutation.pairs.excavation;
 
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
+import art.arcane.adapt.api.content.ReceiveCancelledEvents;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.FxArgs;
 import art.arcane.adapt.api.fx.FxEmitter;
@@ -12,6 +13,7 @@ import art.arcane.adapt.api.mutation.BlockUse;
 import art.arcane.adapt.api.mutation.MutationSlot;
 import art.arcane.adapt.api.mutation.Outcome;
 import art.arcane.adapt.api.text.Format;
+import art.arcane.adapt.content.adaptation.excavation.ExcavationEarthMover;
 import art.arcane.adapt.content.adaptation.excavation.ExcavationFidelity;
 import art.arcane.adapt.content.adaptation.stealth.StealthCore;
 import art.arcane.adapt.content.mutation.pairs.PairAbility;
@@ -43,6 +45,7 @@ public final class AmbushLaunch extends PairAbility<AmbushLaunch.Config> {
 
   public AmbushLaunch(MutationSlot slot) {
     super(slot, Config.class, Id.minecraft("iron_sword"));
+    requires(ExcavationEarthMover.ID);
   }
 
   @Override
@@ -50,7 +53,8 @@ public final class AmbushLaunch extends PairAbility<AmbushLaunch.Config> {
     statLore(v, "x" + Format.f(multiplier(level), 2), 1);
   }
 
-  @Handle(priority = EventPriority.HIGH, ignoreCancelled = false)
+  @ReceiveCancelledEvents
+  @Handle(priority = EventPriority.HIGH)
   public void on(PlayerInteractEvent e) {
     if (getActiveLevel(e.player()) > 0) {
       launches.watch(e);

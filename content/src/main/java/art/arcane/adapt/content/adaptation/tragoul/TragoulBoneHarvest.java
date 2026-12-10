@@ -111,12 +111,12 @@ public class TragoulBoneHarvest extends SimpleAdaptation<TragoulBoneHarvest.Conf
         .icon(Id.minecraft("bone"))
         .key("challenge_tragoul_bone_500")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("bone_block"))
             .key("challenge_tragoul_bone_5k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_tragoul_bone_500", "tragoul.bone-harvest.orbs-collected", 500, 300);
@@ -194,7 +194,7 @@ public class TragoulBoneHarvest extends SimpleAdaptation<TragoulBoneHarvest.Conf
       bloodGlobes.remove(id);
       boneGlobes.remove(id);
       globeTrackExpiry.remove(id);
-      applyBuff(p, blood, getLevel(p));
+      applyBuff(p, blood, getActiveLevel(p));
       addStat(p, "tragoul.bone-harvest.orbs-collected", 1);
     });
   }
@@ -220,7 +220,7 @@ public class TragoulBoneHarvest extends SimpleAdaptation<TragoulBoneHarvest.Conf
   }
 
   private void spawnGlobe(PlayerRef owner, EntityDeathEvent e, boolean blood, int level) {
-    dropGlobe(owner, e.entity().location(), blood, level);
+    dropGlobe(owner, masterworked(owner) ? owner.location() : e.entity().location(), blood, level);
     xp(owner, getConfig().xpPerGlobeSpawned);
   }
 

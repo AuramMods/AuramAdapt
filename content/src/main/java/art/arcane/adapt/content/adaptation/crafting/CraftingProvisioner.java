@@ -72,16 +72,21 @@ public class CraftingProvisioner extends SimpleAdaptation<CraftingProvisioner.Co
         .icon(Id.minecraft("bread"))
         .key("challenge_crafting_provisioner_500")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("cake"))
             .key("challenge_crafting_provisioner_5k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_crafting_provisioner_500", "crafting.provisioner.bonus-portions", 500, 400);
     registerMilestone("challenge_crafting_provisioner_5k", "crafting.provisioner.bonus-portions", 5000, 1500);
+  }
+
+  @Override
+  public boolean scalesPastMaxLevel() {
+    return false;
   }
 
   @Override

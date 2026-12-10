@@ -12,6 +12,8 @@ import art.arcane.adapt.client.view.MutationWords;
 import art.arcane.adapt.api.insight.InsightBond;
 import art.arcane.adapt.api.insight.InsightKind;
 import art.arcane.adapt.client.view.KeptView;
+import art.arcane.adapt.client.view.MasterworkState;
+import art.arcane.adapt.client.view.MasterworkView;
 import art.arcane.adapt.client.view.PlayerAccess;
 import art.arcane.adapt.client.view.PlayerDelta;
 import art.arcane.adapt.client.view.PlayerHeader;
@@ -28,6 +30,7 @@ import art.arcane.adapt.client.view.RequirementView;
 import art.arcane.adapt.client.view.SkillLineView;
 import art.arcane.adapt.client.view.ShortNameView;
 import art.arcane.adapt.client.view.SkillView;
+import art.arcane.adapt.client.view.MasteryView;
 import art.arcane.adapt.client.view.ToolView;
 import art.arcane.adapt.client.view.SpendView;
 import art.arcane.adapt.client.view.GroupLabelView;
@@ -101,6 +104,10 @@ public final class FrameCodec {
   public static final int S2C_PANEL_OPEN_DRESSED = 50;
   public static final int S2C_PANEL_UPDATE_DRESSED = 51;
   public static final int S2C_SKILL_GUIDES = 52;
+  public static final int C2S_MASTERWORK = 53;
+  public static final int C2S_UNMASTERWORK = 54;
+  public static final int C2S_BUY_MASTERY = 55;
+  public static final int C2S_OPEN_MASTERY = 56;
   private static final int GUIDE_LINE = 0;
   private static final int GUIDE_RECIPE = 1;
   private static final int GUIDE_STEP = 2;
@@ -112,6 +119,8 @@ public final class FrameCodec {
   private static final int ROUTE_ADAPTATION = 2;
   private static final int ROUTE_MUTATE = 3;
   private static final int ROUTE_GUIDE = 4;
+  private static final int ROUTE_MASTERWORK = 5;
+  private static final int ROUTE_MUTATE_LEADS = 6;
   private static final int ID = FrameLimits.MAX_ID_BYTES;
   private static final int TEXT = FrameLimits.MAX_TEXT_BYTES;
 
@@ -147,7 +156,7 @@ public final class FrameCodec {
 
   public static byte[] encodeClient(ClientFrame frame) throws ClientProtocolException {
     Objects.requireNonNull(frame, "frame");
-    FrameWriter out = new FrameWriter(64);
+    FrameWriter out = new FrameWriter(64, ClientProtocol.VERSION);
     try {
       switch (frame) {
         case ClientFrame.Hello hello -> {
@@ -226,6 +235,24 @@ public final class FrameCodec {
           out.u8(C2S_UNMUTATE);
           out.string(unmutate.skillId(), ID);
         }
+        case ClientFrame.Masterwork masterwork -> {
+          out.u8(C2S_MASTERWORK);
+          out.string(masterwork.skillId(), ID);
+        }
+        case ClientFrame.Unmasterwork unmasterwork -> {
+          out.u8(C2S_UNMASTERWORK);
+          out.string(unmasterwork.skillId(), ID);
+        }
+        case ClientFrame.BuyMastery buy -> {
+          out.u8(C2S_BUY_MASTERY);
+          out.string(buy.skillId(), ID);
+          out.string(buy.masteryId(), ID);
+        }
+        case ClientFrame.OpenMastery open -> {
+          out.u8(C2S_OPEN_MASTERY);
+          out.string(open.skillId(), ID);
+          out.string(open.masteryId(), ID);
+        }
         case ClientFrame.AssetRequest request -> {
           out.u8(C2S_ASSET_REQUEST);
           out.list(request.resources(), FrameLimits.MAX_ASSET_REQUEST, FrameCodec::writeId);
@@ -240,7 +267,7 @@ public final class FrameCodec {
   public static ClientFrame decodeClient(byte[] frame) throws ClientProtocolException {
     Objects.requireNonNull(frame, "frame");
     checkSize(frame.length, FrameLimits.MAX_C2S_BYTES, "client");
-    FrameReader in = new FrameReader(frame);
+    FrameReader in = new FrameReader(frame, ClientProtocol.VERSION);
     try {
       int opcode = in.u8();
       ClientFrame decoded = switch (opcode) {
@@ -261,6 +288,10 @@ public final class FrameCodec {
         case C2S_MUTATE -> new ClientFrame.Mutate(in.string(ID));
         case C2S_MUTATION_REQUEST -> new ClientFrame.MutationRequest(in.string(ID), in.string(ID), in.bool());
         case C2S_UNMUTATE -> new ClientFrame.Unmutate(in.string(ID));
+        case C2S_MASTERWORK -> new ClientFrame.Masterwork(in.string(ID));
+        case C2S_UNMASTERWORK -> new ClientFrame.Unmasterwork(in.string(ID));
+        case C2S_BUY_MASTERY -> new ClientFrame.BuyMastery(in.string(ID), in.string(ID));
+        case C2S_OPEN_MASTERY -> new ClientFrame.OpenMastery(in.string(ID), in.string(ID));
         case C2S_ASSET_REQUEST -> new ClientFrame.AssetRequest(in.list(FrameLimits.MAX_ASSET_REQUEST, FrameCodec::readId));
         default -> throw new IllegalArgumentException("unknown client opcode " + opcode);
       };
@@ -271,9 +302,13 @@ public final class FrameCodec {
     }
   }
 
-  public static byte[] encodeServer(ServerFrame frame) throws ClientProtocolException {
+  /**
+   * The frame in the form of wire {@code version}, the session's negotiated one; fields a version does not carry are
+   * left out.
+   */
+  public static byte[] encodeServer(ServerFrame frame, int version) throws ClientProtocolException {
     Objects.requireNonNull(frame, "frame");
-    FrameWriter out = new FrameWriter(256);
+    FrameWriter out = new FrameWriter(256, version);
     try {
       switch (frame) {
         case ServerFrame.Accept accept -> {
@@ -326,6 +361,12 @@ public final class FrameCodec {
           out.varLong(publish.ttlMillis());
           out.list(publish.slots(), FrameLimits.MAX_HUD_SLOTS, FrameWriter::enumValue);
           out.string(publish.text(), TEXT);
+          if (version >= ClientProtocol.HUD_COMPONENT_VERSION) {
+            out.bool(publish.componentJson() != null);
+            if (publish.componentJson() != null) {
+              out.string(publish.componentJson(), TEXT);
+            }
+          }
         }
         case ServerFrame.HudClear clear -> {
           out.u8(S2C_HUD_CLEAR);
@@ -356,7 +397,8 @@ public final class FrameCodec {
         case ServerFrame.Toast toast -> {
           boolean plain = toast.plain() == toast;
           out.u8(plain ? S2C_TOAST : S2C_SKILL_TOAST);
-          out.enumValue(toast.kind());
+          out.enumValue(toast.kind() == ToastKind.MASTERWORK && out.version() < ClientProtocol.MASTERWORK_VERSION
+              ? ToastKind.SIGNATURE : toast.kind());
           writeIcon(out, toast.icon());
           out.string(toast.title(), TEXT);
           out.string(toast.body(), TEXT);
@@ -449,10 +491,14 @@ public final class FrameCodec {
     return finish(out, FrameLimits.MAX_S2C_BYTES, "server");
   }
 
-  public static ServerFrame decodeServer(byte[] frame) throws ClientProtocolException {
+  /**
+   * Reads a frame written for wire {@code version}; fields that version does not carry read as their empty value. The
+   * accept frame reads the same in every version.
+   */
+  public static ServerFrame decodeServer(byte[] frame, int version) throws ClientProtocolException {
     Objects.requireNonNull(frame, "frame");
     checkSize(frame.length, FrameLimits.MAX_S2C_BYTES, "server");
-    FrameReader in = new FrameReader(frame);
+    FrameReader in = new FrameReader(frame, version);
     try {
       int opcode = in.u8();
       ServerFrame decoded = switch (opcode) {
@@ -469,7 +515,8 @@ public final class FrameCodec {
         case S2C_SKIN_OPEN -> new ServerFrame.SkinOpen(readSkin(in));
         case S2C_SKIN_UPDATE -> new ServerFrame.SkinUpdate(readSkin(in));
         case S2C_HUD_PUBLISH -> new ServerFrame.HudPublish(in.string(ID), in.i32(), in.varLong(),
-            in.list(FrameLimits.MAX_HUD_SLOTS, (FrameReader reader) -> reader.enumValue(HudSlot.class)), in.string(TEXT));
+            in.list(FrameLimits.MAX_HUD_SLOTS, (FrameReader reader) -> reader.enumValue(HudSlot.class)), in.string(TEXT),
+            version >= ClientProtocol.HUD_COMPONENT_VERSION && in.bool() ? in.string(TEXT) : null);
         case S2C_HUD_CLEAR -> new ServerFrame.HudClear(in.string(ID));
         case S2C_HUD_STATUS -> new ServerFrame.HudStatus(in.string(ID), in.enumValue(HudGlyph.class), in.string(ID),
             readIcon(in), in.string(TEXT), in.varLong(), in.varLong(), in.varInt(), in.varInt(), in.bool());
@@ -533,10 +580,19 @@ public final class FrameCodec {
         out.u8(ROUTE_MUTATE);
         out.string(mutate.skillId(), ID);
       }
+      case Route.MutateLeads ignored -> out.u8(ROUTE_MUTATE_LEADS);
       case Route.Guide guide -> {
         out.u8(ROUTE_GUIDE);
         out.string(guide.skillId(), ID);
         out.string(guide.pageId(), ID);
+      }
+      case Route.Masterwork masterwork -> {
+        if (out.version() < ClientProtocol.MASTERWORK_PAGE_VERSION) {
+          out.u8(ROUTE_SKILL);
+        } else {
+          out.u8(ROUTE_MASTERWORK);
+        }
+        out.string(masterwork.skillId(), ID);
       }
     }
   }
@@ -549,6 +605,8 @@ public final class FrameCodec {
       case ROUTE_ADAPTATION -> new Route.Adaptation(in.string(ID));
       case ROUTE_MUTATE -> new Route.Mutate(in.string(ID));
       case ROUTE_GUIDE -> new Route.Guide(in.string(ID), in.string(ID));
+      case ROUTE_MASTERWORK -> new Route.Masterwork(in.string(ID));
+      case ROUTE_MUTATE_LEADS -> new Route.MutateLeads();
       default -> throw new IllegalArgumentException("unknown route " + kind);
     };
   }
@@ -676,7 +734,8 @@ public final class FrameCodec {
   }
 
   private static MutationCandidate readCandidate(FrameReader in) {
-    return new MutationCandidate(in.string(ID), in.varInt(), in.enumValue(MutationCandidate.State.class), in.string(TEXT));
+    return new MutationCandidate(in.string(ID), in.varInt(), in.enumValue(MutationCandidate.State.class, MutationCandidate.State.INCOMPATIBLE),
+        in.string(TEXT));
   }
 
   private static void writeKept(FrameWriter out, KeptView kept) {
@@ -854,11 +913,55 @@ public final class FrameCodec {
     out.string(catalog.locale(), ID);
     out.list(catalog.skills(), FrameLimits.MAX_SKILLS, FrameCodec::writeSkill);
     out.list(catalog.preferences(), FrameLimits.MAX_PREFERENCES, FrameCodec::writePreference);
+    if (out.version() >= ClientProtocol.MASTERWORK_VERSION) {
+      writeMasterwork(out, catalog.masterwork());
+    }
   }
 
   private static CatalogView readCatalog(FrameReader in) {
     return new CatalogView(in.varLong(), in.string(ID), in.list(FrameLimits.MAX_SKILLS, FrameCodec::readSkill),
-        in.list(FrameLimits.MAX_PREFERENCES, FrameCodec::readPreference));
+        in.list(FrameLimits.MAX_PREFERENCES, FrameCodec::readPreference),
+        in.version() >= ClientProtocol.MASTERWORK_VERSION ? readMasterwork(in) : MasterworkView.NONE);
+  }
+
+  private static void writeMasterwork(FrameWriter out, MasterworkView masterwork) {
+    out.varInt(masterwork.requiredLevel());
+    out.varInt(masterwork.bonusLevels());
+    if (out.version() >= ClientProtocol.MASTERIES_VERSION) {
+      out.varInt(masterwork.masteryCost());
+      out.varInt(masterwork.capstoneCost());
+    }
+    out.list(masterwork.skills(), FrameLimits.MAX_SKILLS, (FrameWriter writer, MasterworkView.Entry entry) -> {
+      writer.string(entry.skillId(), ID);
+      writer.string(entry.title(), TEXT);
+      writer.string(entry.perk(), TEXT);
+      if (writer.version() >= ClientProtocol.MASTERWORK_GAINS_VERSION) {
+        writer.list(entry.gains(), FrameLimits.MAX_ADAPTATIONS, (FrameWriter gains, MasterworkView.Gain gain) -> {
+          gains.string(gain.adaptationId(), ID);
+          gains.string(gain.text(), TEXT);
+          gains.bool(gain.pastMax());
+          if (gains.version() >= ClientProtocol.MASTERWORK_PAGE_VERSION) {
+            gains.list(gain.pastMaxLines(), FrameLimits.MAX_LEVELS, FrameCodec::writeLines);
+          }
+        });
+      }
+      if (writer.version() >= ClientProtocol.MASTERIES_VERSION) {
+        writer.string(entry.capstone(), TEXT);
+      }
+    });
+  }
+
+  private static MasterworkView readMasterwork(FrameReader in) {
+    boolean masteries = in.version() >= ClientProtocol.MASTERIES_VERSION;
+    return new MasterworkView(in.varInt(), in.varInt(), masteries ? in.varInt() : 0, masteries ? in.varInt() : 0, in.list(FrameLimits.MAX_SKILLS,
+        (FrameReader reader) -> new MasterworkView.Entry(reader.string(ID), reader.string(TEXT), reader.string(TEXT),
+            reader.version() >= ClientProtocol.MASTERWORK_GAINS_VERSION
+                ? reader.list(FrameLimits.MAX_ADAPTATIONS,
+                    (FrameReader gains) -> new MasterworkView.Gain(gains.string(ID), gains.string(TEXT), gains.bool(),
+                        gains.version() >= ClientProtocol.MASTERWORK_PAGE_VERSION
+                            ? gains.list(FrameLimits.MAX_LEVELS, FrameCodec::readLines) : List.of()))
+                : List.of(),
+            reader.version() >= ClientProtocol.MASTERIES_VERSION ? reader.string(TEXT) : "")));
   }
 
   private static void writeSkill(FrameWriter out, SkillView skill) {
@@ -872,6 +975,20 @@ public final class FrameCodec {
         (FrameWriter writer, List<String> row) -> writer.list(row, FrameLimits.MAX_ADAPTATIONS, FrameCodec::writeId));
     out.list(skill.preferences(), FrameLimits.MAX_PREFERENCES, FrameCodec::writePreference);
     out.list(skill.adaptations(), FrameLimits.MAX_ADAPTATIONS, FrameCodec::writeAdaptation);
+    if (out.version() >= ClientProtocol.MASTERIES_VERSION) {
+      out.list(skill.masteries(), FrameLimits.MAX_ROW_GROUPS, (FrameWriter writer, MasteryView mastery) -> {
+        writer.string(mastery.id(), ID);
+        writer.string(mastery.name(), TEXT);
+        writeIcon(writer, mastery.icon());
+        writer.list(mastery.members(), FrameLimits.MAX_ADAPTATIONS, FrameCodec::writeId);
+        writer.string(mastery.perk(), TEXT);
+        if (writer.version() >= ClientProtocol.MASTERY_MENU_VERSION) {
+          writer.string(mastery.menu(), TEXT);
+        }
+      });
+    } else if (out.version() >= ClientProtocol.MASTERWORK_GROUPS_VERSION) {
+      out.varInt(0);
+    }
   }
 
   private static SkillView readSkill(FrameReader in) {
@@ -884,8 +1001,26 @@ public final class FrameCodec {
         in.bool(),
         in.list(FrameLimits.MAX_ROW_GROUPS, (FrameReader reader) -> reader.list(FrameLimits.MAX_ADAPTATIONS, FrameCodec::readId)),
         in.list(FrameLimits.MAX_PREFERENCES, FrameCodec::readPreference),
-        in.list(FrameLimits.MAX_ADAPTATIONS, FrameCodec::readAdaptation)
+        in.list(FrameLimits.MAX_ADAPTATIONS, FrameCodec::readAdaptation),
+        readMasteries(in)
     );
+  }
+
+  /** A skill's Masteries; none from a server before {@link ClientProtocol#MASTERIES_VERSION}, whose grouped entries are read past. */
+  private static List<MasteryView> readMasteries(FrameReader in) {
+    if (in.version() >= ClientProtocol.MASTERIES_VERSION) {
+      return in.list(FrameLimits.MAX_ROW_GROUPS, (FrameReader reader) -> new MasteryView(reader.string(ID), reader.string(TEXT),
+          readIcon(reader), reader.list(FrameLimits.MAX_ADAPTATIONS, FrameCodec::readId), reader.string(TEXT),
+          reader.version() >= ClientProtocol.MASTERY_MENU_VERSION ? reader.string(TEXT) : ""));
+    }
+    if (in.version() >= ClientProtocol.MASTERWORK_GROUPS_VERSION) {
+      in.list(FrameLimits.MAX_ROW_GROUPS, (FrameReader reader) -> {
+        readAdaptation(reader);
+        reader.list(FrameLimits.MAX_ADAPTATIONS, FrameCodec::readId);
+        return reader.version() >= ClientProtocol.MASTERWORK_PAGE_VERSION ? reader.string(TEXT) : "";
+      });
+    }
+    return List.of();
   }
 
   private static void writeAdaptation(FrameWriter out, AdaptationView adaptation) {
@@ -990,10 +1125,15 @@ public final class FrameCodec {
     out.f64(line.progress());
     out.f64(line.xpToNext());
     out.i64(line.knowledge());
+    if (out.version() >= ClientProtocol.MASTERWORK_VERSION) {
+      out.enumValue(line.masterwork());
+    }
   }
 
   private static SkillLineView readSkillLine(FrameReader in) {
-    return new SkillLineView(in.string(ID), in.f64(), in.varInt(), in.f64(), in.f64(), in.i64());
+    return new SkillLineView(in.string(ID), in.f64(), in.varInt(), in.f64(), in.f64(), in.i64(),
+        in.version() >= ClientProtocol.MASTERWORK_VERSION ? in.enumValue(MasterworkState.class, MasterworkState.HIDDEN)
+            : MasterworkState.HIDDEN);
   }
 
   private static void writeLevels(FrameWriter out, Map<String, Integer> levels) {
@@ -1044,11 +1184,41 @@ public final class FrameCodec {
     writeLevels(out, player.adaptationLevels());
     out.list(player.preferences(), FrameLimits.MAX_PLAYER_ENTRIES, FrameCodec::writePreferenceValue);
     writeAccess(out, player.access());
+    writeBought(out, player.masteries(), player.capstones());
   }
 
   private static PlayerView readPlayer(FrameReader in) {
     return new PlayerView(readHeader(in), in.list(FrameLimits.MAX_SKILLS, FrameCodec::readSkillLine), readLevels(in),
-        in.list(FrameLimits.MAX_PLAYER_ENTRIES, FrameCodec::readPreferenceValue), readAccess(in));
+        in.list(FrameLimits.MAX_PLAYER_ENTRIES, FrameCodec::readPreferenceValue), readAccess(in),
+        readBought(in), readCapstones(in));
+  }
+
+  /** The bought Masteries and capstones; a session before {@link ClientProtocol#MASTERIES_VERSION} gets an empty group refund map in their place. */
+  private static void writeBought(FrameWriter out, List<String> masteries, List<String> capstones) {
+    if (out.version() >= ClientProtocol.MASTERIES_VERSION) {
+      out.list(masteries, FrameLimits.MAX_ADAPTATIONS, FrameCodec::writeId);
+      out.list(capstones, FrameLimits.MAX_SKILLS, FrameCodec::writeId);
+    } else if (out.version() >= ClientProtocol.MASTERWORK_GROUPS_VERSION) {
+      out.varInt(0);
+    }
+  }
+
+  /** The bought Masteries; none from a server before {@link ClientProtocol#MASTERIES_VERSION}, whose group refunds are read past. */
+  private static List<String> readBought(FrameReader in) {
+    if (in.version() >= ClientProtocol.MASTERIES_VERSION) {
+      return in.list(FrameLimits.MAX_ADAPTATIONS, FrameCodec::readId);
+    }
+    if (in.version() >= ClientProtocol.MASTERWORK_GROUPS_VERSION) {
+      in.list(FrameLimits.MAX_ADAPTATIONS, (FrameReader reader) -> {
+        reader.string(ID);
+        return reader.list(FrameLimits.MAX_LEVELS, FrameReader::varInt);
+      });
+    }
+    return List.of();
+  }
+
+  private static List<String> readCapstones(FrameReader in) {
+    return in.version() >= ClientProtocol.MASTERIES_VERSION ? in.list(FrameLimits.MAX_SKILLS, FrameCodec::readId) : List.of();
   }
 
   private static void writeAccess(FrameWriter out, PlayerAccess access) {
@@ -1099,13 +1269,33 @@ public final class FrameCodec {
     if (delta.access() != null) {
       writeAccess(out, delta.access());
     }
+    if (out.version() >= ClientProtocol.MASTERIES_VERSION) {
+      out.bool(delta.masteries() != null);
+      if (delta.masteries() != null) {
+        out.list(delta.masteries(), FrameLimits.MAX_ADAPTATIONS, FrameCodec::writeId);
+      }
+      out.bool(delta.capstones() != null);
+      if (delta.capstones() != null) {
+        out.list(delta.capstones(), FrameLimits.MAX_SKILLS, FrameCodec::writeId);
+      }
+    } else if (out.version() >= ClientProtocol.MASTERWORK_GROUPS_VERSION) {
+      out.varInt(0);
+    }
   }
 
   private static PlayerDelta readDelta(FrameReader in) {
     PlayerHeader header = in.bool() ? readHeader(in) : null;
-    return new PlayerDelta(header, in.list(FrameLimits.MAX_SKILLS, FrameCodec::readSkillLine), readLevels(in),
-        in.list(FrameLimits.MAX_PLAYER_ENTRIES, FrameCodec::readPreferenceValue),
-        in.list(FrameLimits.MAX_PLAYER_ENTRIES, FrameCodec::readPreferenceKey), in.bool() ? readAccess(in) : null);
+    List<SkillLineView> skills = in.list(FrameLimits.MAX_SKILLS, FrameCodec::readSkillLine);
+    Map<String, Integer> levels = readLevels(in);
+    List<PreferenceValue> preferences = in.list(FrameLimits.MAX_PLAYER_ENTRIES, FrameCodec::readPreferenceValue);
+    List<PreferenceKey> cleared = in.list(FrameLimits.MAX_PLAYER_ENTRIES, FrameCodec::readPreferenceKey);
+    PlayerAccess access = in.bool() ? readAccess(in) : null;
+    if (in.version() < ClientProtocol.MASTERIES_VERSION) {
+      readBought(in);
+      return new PlayerDelta(header, skills, levels, preferences, cleared, access, null, null);
+    }
+    return new PlayerDelta(header, skills, levels, preferences, cleared, access, in.bool() ? readBought(in) : null,
+        in.bool() ? readCapstones(in) : null);
   }
 
   private static void writePanel(FrameWriter out, PanelView panel) {
@@ -1181,6 +1371,9 @@ public final class FrameCodec {
       writeArea(writer, field.field().column(), field.field().row(), field.field().width(), 1);
       writer.string(field.value(), FrameLimits.MAX_INPUT_BYTES);
     });
+    if (out.version() >= ClientProtocol.SKIN_NOTE_VERSION) {
+      out.string(skin.note(), TEXT);
+    }
   }
 
   private static SkinView readSkin(FrameReader in) {
@@ -1209,6 +1402,9 @@ public final class FrameCodec {
       skin.field(column, row, width);
       return new SkinView.SkinField(field, reader.string(FrameLimits.MAX_INPUT_BYTES));
     });
+    if (in.version() >= ClientProtocol.SKIN_NOTE_VERSION) {
+      skin.note(in.string(TEXT));
+    }
     return new SkinView(skinId, rows, skin.build(), fields);
   }
 

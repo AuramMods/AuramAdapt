@@ -5,6 +5,7 @@ import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.declare.CustomBlock;
 import art.arcane.adapt.api.internal.DeclaredContent;
 import art.arcane.adapt.api.protection.Protector;
+import art.arcane.adapt.api.world.UseDebounce;
 import art.arcane.adapt.engine.mutation.SkillMutations;
 import art.arcane.adapt.engine.skill.SkillHost;
 import art.arcane.adapt.engine.skill.SkillRegistry;
@@ -113,6 +114,16 @@ class GradingStakesTest {
   }
 
   @Test
+  void theStakesLoreSaysHowToLevelAndPullThem() {
+    List<String> lines = new ArrayList<>();
+
+    ((GradingStakes) upgrade().getTools().getFirst()).applyLore(new GradingStakes.Data(), lines);
+
+    assertThat(String.join("\n", lines)).contains("Right-click two corners to level the ground between them",
+        "Sneak-right-click to pull the stakes", "Needs a shovel in your hotbar and dirt, sand or gravel to fill");
+  }
+
+  @Test
   void theStakesAreInertWithoutTheMutation() {
     Landshaper landshaper = upgrade();
     profile.getData().getSkillLine("excavation").setAdaptation(landshaper, 3);
@@ -202,6 +213,57 @@ class GradingStakesTest {
 
     assertThat(world.blockAt(3, GROUND, 13).isAir()).isTrue();
     assertThat(count(DIRT)).isEqualTo(10);
+  }
+
+  @Test
+  void usesInTheTicksAfterTheFirstStakeStartNoGrade() {
+    Landshaper landshaper = mutateAndLearn(1);
+    world.set(0, GROUND + 1, 10, "dirt");
+    holdStakes(landshaper);
+
+    use(world.blockAt(0, GROUND, 10));
+    for (int tick = 1; tick <= 4; tick++) {
+      platform.scheduler().advance(1);
+      use(world.blockAt(0, GROUND, 10));
+    }
+    platform.scheduler().advance(RUN);
+
+    assertThat(world.blockAt(0, GROUND + 1, 10).type()).isEqualTo(DIRT);
+  }
+
+  @Test
+  void aHeldFirstStakeNeverGradesAndAFreshSecondStakeDoes() {
+    Landshaper landshaper = mutateAndLearn(1);
+    world.set(0, GROUND + 1, 10, "dirt");
+    holdStakes(landshaper);
+    use(world.blockAt(0, GROUND, 10));
+    for (int tick = 4; tick <= 40; tick += 4) {
+      platform.scheduler().advance(4);
+      use(world.blockAt(0, GROUND, 10));
+    }
+    platform.scheduler().advance(RUN);
+    assertThat(world.blockAt(0, GROUND + 1, 10).type()).isEqualTo(DIRT);
+
+    use(world.blockAt(5, GROUND, 15));
+    platform.scheduler().advance(RUN);
+
+    assertThat(world.blockAt(0, GROUND + 1, 10).isAir()).isTrue();
+  }
+
+  @Test
+  void aRealPlayerSetsTheSecondStakeThreeTicksAfterTheFirstAndItsEchoPlantsNoNewStake() {
+    Landshaper landshaper = mutateAndLearn(1);
+    world.set(2, GROUND + 1, 12, "dirt");
+    holdStakes(landshaper);
+
+    rewritingClick(world.blockAt(0, GROUND, 10));
+    platform.scheduler().advance(3);
+    rewritingClick(world.blockAt(5, GROUND, 15));
+    GradingStakes stakes = (GradingStakes) landshaper.getTools().getFirst();
+    assertThat(stakes.read(player.inventory().mainHand()).orElseThrow().world).isNull();
+    platform.scheduler().advance(RUN);
+
+    assertThat(world.blockAt(2, GROUND + 1, 12).isAir()).isTrue();
   }
 
   @Test
@@ -298,8 +360,10 @@ class GradingStakesTest {
     }
   }
 
+  /** A stake, then a pause long enough that the next use is a click of its own. */
   private void plant(int x, int z) {
     use(world.blockAt(x, GROUND, z));
+    platform.scheduler().advance((int) (UseDebounce.REPEAT_TICKS + UseDebounce.LATE_TICKS) + 1);
   }
 
   private void use(BlockRef block) {
@@ -307,6 +371,13 @@ class GradingStakesTest {
     adapt.post(new PlayerInteractEvent(player, block == null ? InteractAction.RIGHT_CLICK_AIR
         : InteractAction.RIGHT_CLICK_BLOCK, Hand.MAIN_HAND, hand, block, BlockFace.UP, null, UseResult.DEFAULT,
         UseResult.DEFAULT));
+  }
+
+  /** A stake that rewrites the held stakes: Paper follows it with a second click on the block, its use denied. */
+  private void rewritingClick(BlockRef block) {
+    use(block);
+    adapt.post(new PlayerInteractEvent(player, InteractAction.RIGHT_CLICK_BLOCK, Hand.MAIN_HAND,
+        player.inventory().mainHand(), block, BlockFace.UP, null, UseResult.DENY, UseResult.DEFAULT));
   }
 
   private void holdStakes(Landshaper landshaper) {

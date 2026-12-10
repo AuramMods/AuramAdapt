@@ -24,6 +24,7 @@ import art.arcane.adapt.platform.item.ItemRef;
 import art.arcane.adapt.platform.menu.ChestMenu;
 import art.arcane.adapt.platform.menu.ClickKind;
 import art.arcane.adapt.platform.menu.MenuClick;
+import art.arcane.adapt.platform.menu.MenuButton;
 import art.arcane.adapt.platform.menu.MenuSkin;
 import art.arcane.adapt.platform.menu.MenuSession;
 import art.arcane.adapt.platform.menu.StorageView;
@@ -42,6 +43,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.mockito.MockedStatic;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -118,15 +120,53 @@ class ArtisansLedgerTest {
     open();
 
     assertThat(menus.menu.size()).isEqualTo(18);
-    assertThat(menus.menu.buttons()).hasSize(8);
+    assertThat(menus.menu.buttons()).hasSize(9);
     assertThat(menus.menu.skin().kit()).isEqualTo("crafting");
     assertThat(menus.menu.skin().labels()).singleElement().satisfies((MenuSkin.Label label) -> assertThat(label.row()).isEqualTo(1));
+  }
+
+  @Test
+  void theReadoutRowShowsTheFilledCountAsAnItemThatSkinnedClientsDrawAsTheirLabel() {
+    mutate(1);
+    player.inventory().setItem(5, new FakeItem(PLANKS, 3));
+    store(0, STICK);
+    open();
+
+    MenuButton readout = menus.menu.button(13);
+    assertThat(readout.clickable()).isFalse();
+    assertThat(readout.icon().name()).contains("1 page filled");
+    assertThat(menus.menu.skin().cell(13, readout).role()).isEqualTo(MenuSkin.Role.NONE);
+    assertThat(menus.menu.skin().note()).isEmpty();
+  }
+
+  @Test
+  void aLedgerWithoutRoomForTheReadoutRowPutsTheCountOnTheTitleLine() {
+    workshop().getConfig().pagesBase = ChestMenu.MAX_ROWS * ChestMenu.COLUMNS;
+    mutate(1);
+
+    open();
+
+    assertThat(menus.menu.rows()).isEqualTo(ChestMenu.MAX_ROWS);
+    assertThat(menus.menu.skin().labels()).isEmpty();
+    assertThat(menus.menu.skin().note()).isEqualTo("0 pages filled");
   }
 
   @Test
   void theFilledCountReadsSingularForOnePage() {
     assertThat(Text.key("adapt.tool.crafting.artisans_ledger.filled").with("pages", 1).resolve()).isEqualTo("1 page filled");
     assertThat(Text.key("adapt.tool.crafting.artisans_ledger.filled").with("pages", 2).resolve()).isEqualTo("2 pages filled");
+  }
+
+  @Test
+  void theLedgerLoreSaysHowToStoreCraftClearAndOpenStations() {
+    List<String> lines = new ArrayList<>();
+
+    ((ArtisansLedger) ledger()).applyLore(new ArtisansLedger.Data(), lines);
+
+    String lore = String.join("\n", lines);
+    assertThat(lore).contains("Right-click to open", "Drop a crafted item or a workstation on an empty page",
+        "Click a page to craft, shift-click for a batch", "Right-click a page to clear it",
+        "Station pages need that station in your inventory");
   }
 
   @Test
@@ -341,7 +381,7 @@ class ArtisansLedgerTest {
 
   private void use() {
     adapt.post(new PlayerInteractEvent(player, InteractAction.RIGHT_CLICK_AIR, Hand.MAIN_HAND, player.inventory().mainHand(),
-        null, null, null, UseResult.DEFAULT, UseResult.DEFAULT));
+        null, null, null, UseResult.DENY, UseResult.DEFAULT));
   }
 
   private void click(int slot, ClickKind kind) {

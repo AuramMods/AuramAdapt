@@ -44,6 +44,7 @@ import art.arcane.adapt.platform.advancement.AdvancementFrame;
 import art.arcane.adapt.platform.advancement.AdvancementVisibility;
 import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.adapt.platform.event.Handle;
+import art.arcane.adapt.platform.event.entity.EntityDamageByEntityEvent;
 import art.arcane.adapt.platform.event.entity.EntityDamageEvent;
 import art.arcane.adapt.platform.value.Id;
 import art.arcane.adapt.platform.value.Loc;
@@ -68,7 +69,7 @@ public class HunterRegen extends SimpleAdaptation<HunterRegen.Config> {
         .icon(Id.minecraft("golden_apple"))
         .key("challenge_hunter_regen_500")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
     registerMilestone("challenge_hunter_regen_500", "hunter.regen.health-regened", 500, 400);
   }
@@ -92,11 +93,21 @@ public class HunterRegen extends SimpleAdaptation<HunterRegen.Config> {
 
   @Handle
   public void on(EntityDamageEvent e) {
-    if (!(e.entity() instanceof PlayerRef p) || !isAdaptableDamageCause(e)) {
-      return;
+    if (e.entity() instanceof PlayerRef p && isAdaptableDamageCause(e)) {
+      boon(p);
     }
+  }
 
-    int level = getActiveLevel(p);
+  @Handle
+  public void onCornered(EntityDamageByEntityEvent e) {
+    PlayerRef p = Cornered.striker(this, e);
+    if (p != null) {
+      boon(p);
+    }
+  }
+
+  private void boon(PlayerRef p) {
+    int level = HunterStruck.raised(this, p, getActiveLevel(p));
     if (level <= 0 || HunterStruck.suppressed(this, p)) {
       return;
     }
@@ -105,8 +116,8 @@ public class HunterRegen extends SimpleAdaptation<HunterRegen.Config> {
       if (p.foodLevel() == 0) {
         starvePenalty(p, level);
       } else if (applyBuff(p, level)) {
-        addPotionStacks(p, HUNGER, getConfig().baseHungerFromLevel - level,
-            getConfig().baseHungerDuration * level, getConfig().stackHungerPenalty);
+        addPotionStacks(p, HUNGER, getConfig().baseHungerFromLevel - costLevel(level),
+            getConfig().baseHungerDuration * costLevel(level), getConfig().stackHungerPenalty);
         recordActivation(p);
       }
       return;
@@ -156,7 +167,16 @@ public class HunterRegen extends SimpleAdaptation<HunterRegen.Config> {
   }
 
   private boolean applyBuff(PlayerRef p, int level) {
-    return HunterStruck.regenerate(this, p, HunterStruck.amplifier(level), getConfig().baseEffectbyLevel * level, getConfig().stackBuff);
+    return HunterStruck.regenerate(this, p, amplifier(p, level), getConfig().baseEffectbyLevel * level, getConfig().stackBuff);
+  }
+
+  /** Masterworked, the amplifier rises by up to {@code masterworkLowHealthAmplifier} as health falls. */
+  private int amplifier(PlayerRef p, int level) {
+    int amplifier = HunterStruck.amplifier(level);
+    if (!masterworked(p)) {
+      return amplifier;
+    }
+    return amplifier + (int) Math.round(HunterStruck.lowHealthBonus(getConfig().masterworkLowHealthAmplifier, p.health() / p.maxHealth()));
   }
 
   private void recordActivation(PlayerRef p) {
@@ -166,7 +186,7 @@ public class HunterRegen extends SimpleAdaptation<HunterRegen.Config> {
 
   private void starvePenalty(PlayerRef p, int level) {
     if (getConfig().poisonPenalty) {
-      addPotionStacks(p, POISON, getConfig().basePoisonFromLevel - level,
+      addPotionStacks(p, POISON, getConfig().basePoisonFromLevel - costLevel(level),
           getConfig().baseHungerDuration, getConfig().stackPoisonPenalty);
     }
     starveFx(p);
@@ -218,6 +238,8 @@ public class HunterRegen extends SimpleAdaptation<HunterRegen.Config> {
     int basePoisonFromLevel = 6;
     @ConfigDoc(value = "Controls Consumable for the Hunter Regen adaptation.", impact = "Changing this alters the identifier or text used by the feature.")
     String consumable = "ROTTEN_FLESH";
+    @ConfigDoc(value = "Extra regeneration levels a masterworked Hunter gets when struck near death, scaled down to none at full health.", impact = "Higher values heal faster at low health.")
+    int masterworkLowHealthAmplifier = 2;
 
     public Config() {
       baseCost = 3;

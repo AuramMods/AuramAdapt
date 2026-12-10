@@ -78,7 +78,7 @@ public class ExcavationMudlark extends SimpleAdaptation<ExcavationMudlark.Config
         .icon(Id.minecraft("mud"))
         .key("challenge_excavation_mudlark_1k")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
     registerMilestone("challenge_excavation_mudlark_1k", "excavation.mudlark.bonus-drops", 1000, 500);
   }
@@ -99,7 +99,7 @@ public class ExcavationMudlark extends SimpleAdaptation<ExcavationMudlark.Config
     statLore(v, getHasteAmplifier(level) + 1, 2);
   }
 
-  @Handle(priority = EventPriority.HIGHEST, ignoreCancelled = false)
+  @Handle(priority = EventPriority.HIGHEST)
   public void on(BlockDamageEvent e) {
     PlayerRef p = e.player();
     if (!preferenceEnabled(p, HASTE)) {
@@ -109,7 +109,7 @@ public class ExcavationMudlark extends SimpleAdaptation<ExcavationMudlark.Config
       return;
     }
 
-    if (!isWet(p)) {
+    if (!isWet(p) && !(masterworked(p) && ExcavationFinds.isMudlarkBlock(e.block().type()))) {
       return;
     }
 

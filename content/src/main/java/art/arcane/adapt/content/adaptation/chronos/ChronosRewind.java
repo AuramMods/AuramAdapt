@@ -89,6 +89,7 @@ public class ChronosRewind extends SimpleAdaptation<ChronosRewind.Config> {
   private final Map<UUID, RewindSnapshot> pendingRewinds = playerState();
   private final Map<UUID, ChronosRewindTrail> trails = playerState();
   private final Map<UUID, Long> tracing = playerState();
+  private final Map<UUID, Backstep.Way> backsteps = playerState();
   private final KernelGrants trace = new KernelGrants(ChronosTraceKernel.ID, null);
 
   public ChronosRewind() {
@@ -100,12 +101,12 @@ public class ChronosRewind extends SimpleAdaptation<ChronosRewind.Config> {
         .icon(Id.minecraft("ender_eye"))
         .key("challenge_chronos_rewind_50")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("recovery_compass"))
             .key("challenge_chronos_rewind_500")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_chronos_rewind_50", "chronos.rewind.rewinds", 50, 350);
@@ -116,6 +117,16 @@ public class ChronosRewind extends SimpleAdaptation<ChronosRewind.Config> {
   @Override
   public List<PlayerPreference<?>> getPlayerPreferences() {
     return BindingRoute.preferences(List.of(CommonPreferences.ENABLED, CLOCK_SOUNDS, CLOCK), CLOCK);
+  }
+
+  @Override
+  public String getDescription() {
+    return KernelGrants.available() ? Text.key("adapt.chronos.rewind.description_trace").resolve() : super.getDescription();
+  }
+
+  @Override
+  public String getUsage() {
+    return KernelGrants.available() ? Text.key("adapt.chronos.rewind.usage_trace").resolve() : super.getUsage();
   }
 
   @Override
@@ -132,6 +143,11 @@ public class ChronosRewind extends SimpleAdaptation<ChronosRewind.Config> {
         getConfig().baseCooldownMillis - (Math.max(1, level) * getConfig().cooldownReductionPerLevelMillis));
   }
 
+  /** How long after a rewind a press still steps back, for a player who owns Backstep. */
+  public long getBackstepWindowMillis() {
+    return Math.max(0L, getConfig().backstepWindowMillis);
+  }
+
   @Handle
   public void on(PlayerQuitEvent e) {
     UUID id = e.player().uuid();
@@ -144,9 +160,14 @@ public class ChronosRewind extends SimpleAdaptation<ChronosRewind.Config> {
     ChronosGesture.forget(id);
   }
 
+  /**
+   * Any teleport ends the recorded way, so a Backstep cannot undo another plugin's teleport. Rewind's own teleports
+   * land before {@code remember} opens the next Backstep, and a Backstep removes its way before it teleports.
+   */
   @Handle(priority = EventPriority.MONITOR)
   public void on(PlayerTeleportEvent e) {
     trails.remove(e.player().uuid());
+    backsteps.remove(e.player().uuid());
   }
 
   @Handle(priority = EventPriority.MONITOR)
@@ -181,6 +202,7 @@ public class ChronosRewind extends SimpleAdaptation<ChronosRewind.Config> {
   /** The recorded way ends here, and a trace still running stops where it is. */
   private void forgetWay(PlayerRef p) {
     trails.remove(p.uuid());
+    backsteps.remove(p.uuid());
     if (tracing.remove(p.uuid()) != null) {
       trace.sync(p, null);
     }
@@ -232,6 +254,9 @@ public class ChronosRewind extends SimpleAdaptation<ChronosRewind.Config> {
   }
 
   private void trigger(PlayerRef p, int level) {
+    if (stepBack(p)) {
+      return;
+    }
     if (KernelGrants.available()) {
       traceBack(p, level);
       return;
@@ -265,6 +290,20 @@ public class ChronosRewind extends SimpleAdaptation<ChronosRewind.Config> {
           ChronosCues.rodRig(this, p.location(), p, 1.4D);
           ChronosCues.marksRig(this, p.location(), FxKind.AESTHETIC, p, 0.3D, 0.7D);
         });
+  }
+
+  /** Backstep: a press inside the window after a rewind goes back where the rewind left from. */
+  private boolean stepBack(PlayerRef p) {
+    Backstep.Way way = backsteps.remove(p.uuid());
+    if (way == null || !way.open(System.currentTimeMillis()) || tracing.containsKey(p.uuid())
+        || !p.location().sameWorld(way.departure())) {
+      return false;
+    }
+    Loc from = p.location();
+    p.teleport(way.departure(), TeleportCause.PLUGIN);
+    departFx(this, p, from, way.departure());
+    arriveFx(this, p);
+    return true;
   }
 
   private void reject(PlayerRef p) {
@@ -391,6 +430,7 @@ public class ChronosRewind extends SimpleAdaptation<ChronosRewind.Config> {
       int level
   ) {
     departFx(this, p, departure, destination);
+    remember(p, departure);
 
     if (p.health() < snapshot.health()) {
       double maxHealth = p.hasAttribute(Attributes.MAX_HEALTH) ? p.attributeValue(Attributes.MAX_HEALTH) : 20D;
@@ -404,6 +444,7 @@ public class ChronosRewind extends SimpleAdaptation<ChronosRewind.Config> {
     if (hungerCost > 0) {
       p.setFoodLevel(Math.max(0, p.foodLevel() - hungerCost));
     }
+    clearBorrowedDebt(p);
 
     arriveFx(this, p);
 
@@ -446,12 +487,14 @@ public class ChronosRewind extends SimpleAdaptation<ChronosRewind.Config> {
     trace.sync(p, ChronosTraceKernel.tuning(level, path, ticks));
     boolean predicted = MotionLedger.port().enter(p, ChronosTraceKernel.ID, ChronosTraceKernel.TRACING, Vec3.ZERO);
     Loc destination = new Loc(p.world(), oldest.x(), oldest.y(), oldest.z(), oldest.yaw(), oldest.pitch());
-    AdaptApi.scheduler().runEntity(p, () -> arriveBack(p, oldest, destination, hungerCost, level),
+    Loc departure = p.location();
+    AdaptApi.scheduler().runEntity(p, () -> arriveBack(p, oldest, departure, destination, hungerCost, level),
         predicted ? ticks + 2L : 1L);
   }
 
   /** The trace is over: a client that did not run it is put on the end by teleport, and the old health returns. */
-  private void arriveBack(PlayerRef p, ChronosRewindTrail.Sample oldest, Loc destination, int hungerCost, int level) {
+  private void arriveBack(PlayerRef p, ChronosRewindTrail.Sample oldest, Loc departure, Loc destination, int hungerCost,
+      int level) {
     UUID id = p.uuid();
     if (!p.isOnline() || p.isDead() || !tracing.containsKey(id) || !p.location().sameWorld(destination)) {
       return;
@@ -460,18 +503,38 @@ public class ChronosRewind extends SimpleAdaptation<ChronosRewind.Config> {
     if (p.location().position().distanceSquared(destination.position()) > 2.25D) {
       p.teleport(destination, TeleportCause.PLUGIN);
     }
+    remember(p, departure);
     if (p.health() < oldest.health()) {
       p.setHealth(Math.min(p.maxHealth(), oldest.health()));
     }
     if (hungerCost > 0) {
       p.setFoodLevel(Math.max(0, p.foodLevel() - hungerCost));
     }
+    clearBorrowedDebt(p);
     arriveFx(this, p);
     if (getConfig().playClockSounds && preferenceEnabled(p, CLOCK_SOUNDS)) {
       ChronosSoundFX.playRewindFinish(this, p);
     }
     addStat(p, "chronos.rewind.rewinds", 1);
     xp(p, destination, getConfig().xpOnRewind + (level * getConfig().xpPerLevel));
+  }
+
+  private void remember(PlayerRef p, Loc departure) {
+    Backstep.Way way = Backstep.after(this, p, departure);
+    if (way != null) {
+      backsteps.put(p.uuid(), way);
+    }
+  }
+
+  /** Masterworked: landing back on the mark also wipes the Borrowed Time damage still owed. */
+  private void clearBorrowedDebt(PlayerRef p) {
+    if (!masterworked(p)) {
+      return;
+    }
+    ChronosBorrowedTime borrowed = ChronosBorrowedTime.of(getSkill());
+    if (borrowed != null) {
+      borrowed.cancelDebt(p);
+    }
   }
 
   private void sample(PlayerRef p, long now) {
@@ -597,6 +660,8 @@ public class ChronosRewind extends SimpleAdaptation<ChronosRewind.Config> {
     double xpOnRewind = 18;
     @ConfigDoc(value = "Extra XP granted per adaptation level on rewind.", impact = "Higher values scale rewind XP with level faster.")
     double xpPerLevel = 3;
+    @ConfigDoc(value = "Backstep Mastery: milliseconds after a rewind in which another press goes back where you were.", impact = "Higher values leave longer to step back.")
+    long backstepWindowMillis = 3000;
 
     public Config() {
       baseCost = 5;

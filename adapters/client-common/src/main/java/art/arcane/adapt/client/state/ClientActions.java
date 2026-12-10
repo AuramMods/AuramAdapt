@@ -1,6 +1,7 @@
 package art.arcane.adapt.client.state;
 
 import art.arcane.adapt.client.protocol.ClientFrame;
+import art.arcane.adapt.client.protocol.ClientProtocol;
 import art.arcane.adapt.client.protocol.Route;
 import art.arcane.adapt.client.view.CatalogView;
 import art.arcane.adapt.client.view.PreferenceOwner;
@@ -64,6 +65,38 @@ public final class ClientActions {
     /** Asks the server to undo the mutation {@code skillId}; it answers only for a player in debug mode or an admin. */
     public boolean unmutate(String skillId) {
         return send(new ClientFrame.Unmutate(skillId));
+    }
+
+    /**
+     * Asks the server to masterwork {@code skillId}; it checks the permission and every rule again. Sends nothing to a
+     * server older than {@link ClientProtocol#MASTERWORK_VERSION}.
+     */
+    public boolean masterwork(String skillId) {
+        return state.version() >= ClientProtocol.MASTERWORK_VERSION && send(new ClientFrame.Masterwork(skillId));
+    }
+
+    /**
+     * Asks the server to undo the masterwork of {@code skillId}; it answers only for a player in debug mode. Sends
+     * nothing to a server older than {@link ClientProtocol#MASTERWORK_PAGE_VERSION}.
+     */
+    public boolean unmasterwork(String skillId) {
+        return state.version() >= ClientProtocol.MASTERWORK_PAGE_VERSION && send(new ClientFrame.Unmasterwork(skillId));
+    }
+
+    /**
+     * Asks the server to buy the Mastery {@code masteryId} of {@code skillId}, or its capstone for an empty id. Sends
+     * nothing to a server older than {@link ClientProtocol#MASTERIES_VERSION}.
+     */
+    public boolean buyMastery(String skillId, String masteryId) {
+        return state.version() >= ClientProtocol.MASTERIES_VERSION && send(new ClientFrame.BuyMastery(skillId, masteryId));
+    }
+
+    /**
+     * Asks the server to open the own menu of the bought Mastery {@code masteryId} of {@code skillId}. Sends nothing to
+     * a server older than {@link ClientProtocol#MASTERY_MENU_VERSION}.
+     */
+    public boolean openMastery(String skillId, String masteryId) {
+        return state.version() >= ClientProtocol.MASTERY_MENU_VERSION && send(new ClientFrame.OpenMastery(skillId, masteryId));
     }
 
     public boolean panelClick(int sessionId, int revision, int slot, ClickKind click) {

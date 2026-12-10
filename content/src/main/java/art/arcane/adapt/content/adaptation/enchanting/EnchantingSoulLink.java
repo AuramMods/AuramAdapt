@@ -107,12 +107,12 @@ public class EnchantingSoulLink extends SimpleAdaptation<EnchantingSoulLink.Conf
         .icon(Id.minecraft("totem_of_undying"))
         .key("challenge_enchanting_soul_10")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("nether_star"))
             .key("challenge_enchanting_soul_100")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_enchanting_soul_10", "enchanting.soul-link.items-saved", 10, 400);
@@ -122,6 +122,11 @@ public class EnchantingSoulLink extends SimpleAdaptation<EnchantingSoulLink.Conf
   @Override
   public List<PlayerPreference<?>> getPlayerPreferences() {
     return List.of(CommonPreferences.ENABLED, CONFIRM, XP_RESERVE);
+  }
+
+  @Override
+  public boolean scalesPastMaxLevel() {
+    return false;
   }
 
   @Override
@@ -159,7 +164,7 @@ public class EnchantingSoulLink extends SimpleAdaptation<EnchantingSoulLink.Conf
     }
 
     BlockRef block = e.clickedBlock();
-    if (block == null || !block.type().equals(EnchantingSoulVault.ANVIL)) {
+    if (block == null || !EnchantingTomeRebinding.isAnvilTarget(block.type())) {
       return;
     }
 
@@ -205,13 +210,13 @@ public class EnchantingSoulLink extends SimpleAdaptation<EnchantingSoulLink.Conf
 
   @Handle(priority = EventPriority.MONITOR)
   public void on(PlayerRespawnEvent e) {
-    vault.restorePending(e.player());
+    vault.restorePending(e.player(), masterworked(e.player()));
   }
 
   @Handle(priority = EventPriority.MONITOR)
   public void on(PlayerJoinEvent e) {
     PlayerRef p = e.player();
-    AdaptApi.scheduler().runEntity(p, () -> vault.restorePending(p), 20);
+    AdaptApi.scheduler().runEntity(p, () -> vault.restorePending(p, masterworked(p)), 20);
   }
 
   @Handle(priority = EventPriority.MONITOR)

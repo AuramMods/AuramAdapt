@@ -2,6 +2,7 @@ package art.arcane.adapt.content.adaptation.brewing.upgraded;
 
 import art.arcane.adapt.AdaptCore;
 import art.arcane.adapt.api.content.Adaptation;
+import art.arcane.adapt.api.fx.FxArgs;
 import art.arcane.adapt.api.item.BrewingRecipe;
 import art.arcane.adapt.engine.skill.SkillHost;
 import art.arcane.adapt.engine.world.AdaptPlayer;
@@ -23,6 +24,7 @@ import art.arcane.adapt.platform.event.inventory.InventoryKind;
 import art.arcane.adapt.platform.event.inventory.SlotKind;
 import art.arcane.adapt.platform.event.player.InteractAction;
 import art.arcane.adapt.platform.event.player.PlayerInteractEvent;
+import art.arcane.adapt.platform.event.player.PlayerItemConsumeEvent;
 import art.arcane.adapt.platform.event.player.PlayerItemHeldEvent;
 import art.arcane.adapt.platform.event.player.UseResult;
 import art.arcane.adapt.platform.item.ItemRef;
@@ -285,6 +287,50 @@ class BrewingDepthRuntimeTest {
   }
 
   @Test
+  void theBandolierNamesHowToLoadTakeOutAndPick() {
+    kit.mutate("brewing", "swords");
+    MasterDistiller distiller = learn(MasterDistiller.class, 1);
+    AlchemistsBandolier bandolier = (AlchemistsBandolier) distiller.getTools().getFirst();
+
+    assertThat(bandolier.create(new AlchemistsBandolier.Data()).lore())
+        .anySatisfy((String line) -> assertThat(line).contains("Sneak + right-click: take out").contains("Sneak + scroll: pick"));
+  }
+
+  @Test
+  void anOpenedDoseBottleIsNotDrunkAwayWithItsDosesLeft() {
+    ItemRef bottle = potion("potion", "poison");
+    player.inventory().setOffHand(bottle);
+    BrewingDoses.take(player, BrewingDoses.find(player));
+    ItemRef opened = player.inventory().offHand();
+
+    PlayerItemConsumeEvent drink = adapt.post(new PlayerItemConsumeEvent(player, opened, Hand.OFF_HAND, null));
+
+    assertThat(drink.isCancelled()).isTrue();
+  }
+
+  @Test
+  void anOpenedSplashOrLingeringDoseBottleIsNotThrownAndSaysWhy() {
+    for (String type : List.of("splash_potion", "lingering_potion")) {
+      player.inventory().setOffHand(potion(type, "poison"));
+      BrewingDoses.take(player, BrewingDoses.find(player));
+      ItemRef opened = player.inventory().offHand();
+      player.holding(opened);
+
+      PlayerInteractEvent toss = use();
+
+      assertThat(toss.useItem()).isEqualTo(UseResult.DENY);
+    }
+    assertThat(player.actionBars()).anySatisfy((String bar) -> assertThat(bar).contains("Opened: doses only"));
+  }
+
+  @Test
+  void anUnopenedSplashBottleIsThrownAsUsual() {
+    player.holding(potion("splash_potion", "poison"));
+
+    assertThat(use().useItem()).isEqualTo(UseResult.DEFAULT);
+  }
+
+  @Test
   void aBandolierNeverStacksSoItsPotionsCannotBeSplitIntoTwo() {
     kit.mutate("brewing", "swords");
     MasterDistiller distiller = learn(MasterDistiller.class, 1);
@@ -410,6 +456,17 @@ class BrewingDepthRuntimeTest {
     assertThat(refused.useItem()).isEqualTo(UseResult.DENY);
     assertThat(AlchemistsBandolier.find(player)).isNull();
     assertThat(BrewingDoses.find(player).effects()).containsExactly(EffectInstance.of(POISON, 900, 0));
+  }
+
+  @Test
+  void aPotionRenamedPastTheCueTextLimitStillLoadsAndPicks() {
+    bandolier();
+    player.inventory().setItem(5, haste("H".repeat(FxArgs.MAX_TEXT + 6)));
+
+    use();
+
+    assertThat(player.inventory().item(5).isEmpty()).isTrue();
+    assertThat(BrewingDoses.find(player)).isNotNull();
   }
 
   @Test
@@ -558,7 +615,7 @@ class BrewingDepthRuntimeTest {
 
   private PlayerInteractEvent use() {
     return adapt.post(new PlayerInteractEvent(player, InteractAction.RIGHT_CLICK_AIR, Hand.MAIN_HAND,
-        player.inventory().mainHand(), null, BlockFace.UP, null, UseResult.DEFAULT, UseResult.DEFAULT));
+        player.inventory().mainHand(), null, BlockFace.UP, null, UseResult.DENY, UseResult.DEFAULT));
   }
 
   private int count(Id type) {

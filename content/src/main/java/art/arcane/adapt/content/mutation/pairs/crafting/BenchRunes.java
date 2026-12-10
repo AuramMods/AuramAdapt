@@ -9,11 +9,13 @@ import art.arcane.adapt.api.mutation.BlockUse;
 import art.arcane.adapt.api.mutation.MutationSlot;
 import art.arcane.adapt.api.mutation.Outcome;
 import art.arcane.adapt.api.text.Format;
+import art.arcane.adapt.content.adaptation.crafting.CraftingRefusals;
 import art.arcane.adapt.content.adaptation.crafting.CraftingThriftyHands;
 import art.arcane.adapt.content.golem.item.GolemItemGuard;
 import art.arcane.adapt.content.golem.item.GolemItems;
 import art.arcane.adapt.content.golem.plinth.InfusionRecipe;
 import art.arcane.adapt.content.mutation.pairs.PairAbility;
+import art.arcane.adapt.api.text.Text;
 import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.adapt.platform.event.EventPriority;
 import art.arcane.adapt.platform.event.Handle;
@@ -45,7 +47,7 @@ public final class BenchRunes extends PairAbility<BenchRunes.Config> {
       if (rune != null) {
         runes.put(rune.recipe().key(), rune);
         GolemItems.recipeBook().set(rune.recipe().key(), List.of(rune.blank()));
-        registerRecipe(rune.recipe());
+        registerRecipe(rune.recipe(), () -> Text.key("adapt.mutated.signature.crafting.golemancy.first.condition"));
       }
     }
   }
@@ -97,7 +99,22 @@ public final class BenchRunes extends PairAbility<BenchRunes.Config> {
     if (!blankIn(e.matrix(), rune)) {
       return;
     }
-    if (!Refunds.takes(e) || Refunds.batch(e) || !fire(player, null, player.location(), false, rune)) {
+    int level = getActiveLevel(player);
+    if (level <= 0) {
+      return;
+    }
+    if (!Refunds.takes(e) || Refunds.batch(e)) {
+      e.setCancelled(true);
+      CraftingRefusals.refuse(this, player, CraftingRefusals.ONE_AT_A_TIME);
+      return;
+    }
+    int cost = cost(rune, level);
+    if (player.level() < cost) {
+      e.setCancelled(true);
+      CraftingRefusals.refuse(this, player, Text.key(CraftingRefusals.LEVELS).withMarkup("levels", String.valueOf(cost)));
+      return;
+    }
+    if (!fire(player, null, player.location(), false, rune)) {
       e.setCancelled(true);
     }
   }
@@ -109,7 +126,7 @@ public final class BenchRunes extends PairAbility<BenchRunes.Config> {
     if (rune == null) {
       return Outcome.MISSED;
     }
-    int cost = (int) Math.ceil(rune.levels() * byLevel(getConfig().levelShareByLevel, use.level()));
+    int cost = cost(rune, use.level());
     if (player.level() < cost) {
       return Outcome.MISSED;
     }
@@ -119,6 +136,10 @@ public final class BenchRunes extends PairAbility<BenchRunes.Config> {
       Refunds.give(player, rune.pedestals().get(ThreadLocalRandom.current().nextInt(rune.pedestals().size())), 1);
     }
     return Outcome.INSTANT;
+  }
+
+  private int cost(Rune rune, int level) {
+    return (int) Math.ceil(rune.levels() * byLevel(getConfig().levelShareByLevel, level));
   }
 
   private static boolean blankIn(List<ItemRef> matrix, Rune rune) {

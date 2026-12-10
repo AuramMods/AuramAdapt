@@ -16,6 +16,7 @@ import art.arcane.adapt.api.text.Text;
 import art.arcane.adapt.api.text.TextFormat;
 import art.arcane.adapt.api.hud.HudGlyph;
 import art.arcane.adapt.api.hud.HudStatus;
+import art.arcane.adapt.api.world.BlockClicks;
 import art.arcane.adapt.platform.data.DataCodecs;
 import art.arcane.adapt.platform.data.DataKey;
 import art.arcane.adapt.platform.entity.AttributeOperation;
@@ -133,10 +134,18 @@ public final class HunterSnares {
     if (!isSnareItem(hand)) {
       return false;
     }
+    if (BlockClicks.opensBlock(e)) {
+      e.setUseItem(UseResult.DENY);
+      return false;
+    }
 
     boolean blockUseDenied = e.useBlock() == UseResult.DENY;
     e.setCancelled(true);
-    if (!owner.hasActiveAdaptation(p) || (owner.preferenceEnabled(p, HunterPreferences.SNEAK) && !p.isSneaking())) {
+    if (!owner.hasActiveAdaptation(p)) {
+      HudStatus.show(p, TextFormat.RED + Text.key("adapt.hunter.snare_line.needs").resolve());
+      return false;
+    }
+    if (owner.preferenceEnabled(p, HunterPreferences.SNEAK) && !p.isSneaking()) {
       return false;
     }
 

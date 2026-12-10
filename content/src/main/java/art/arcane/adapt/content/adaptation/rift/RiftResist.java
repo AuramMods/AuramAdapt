@@ -43,8 +43,10 @@ import art.arcane.adapt.platform.entity.EffectInstance;
 import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.adapt.platform.event.EventPriority;
 import art.arcane.adapt.platform.event.Handle;
+import art.arcane.adapt.platform.event.entity.EntityDamageEvent;
 import art.arcane.adapt.platform.event.player.InteractAction;
 import art.arcane.adapt.platform.event.player.PlayerInteractEvent;
+import art.arcane.adapt.platform.event.player.PlayerTeleportEvent;
 import art.arcane.adapt.platform.item.ItemRef;
 import art.arcane.adapt.platform.value.Id;
 import art.arcane.adapt.platform.value.Loc;
@@ -65,7 +67,7 @@ public class RiftResist extends SimpleAdaptation<RiftResist.Config> {
         .icon(Id.minecraft("ender_pearl"))
         .key("challenge_rift_resist_200")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
     registerMilestone("challenge_rift_resist_200", "rift.resist.activations", 200, 300);
   }
@@ -123,6 +125,34 @@ public class RiftResist extends SimpleAdaptation<RiftResist.Config> {
 
   }
 
+  /** Masterworked: pearl and blink landings hurt nothing while the resistance this adaptation grants is up. */
+  @Handle(priority = EventPriority.HIGH)
+  public void on(EntityDamageEvent e) {
+    if (!(e.entity() instanceof PlayerRef p) || !ENDER_PEARL.equals(e.damageType()) || !masterworked(p)
+        || !hasActiveAdaptation(p) || !hasRiftResistance(p)) {
+      return;
+    }
+    e.setCancelled(true);
+  }
+
+  /** Blinkstrider: every rift teleport gives a short Resistance. */
+  @Handle(priority = EventPriority.MONITOR)
+  public void on(PlayerTeleportEvent e) {
+    PlayerRef p = e.player();
+    if (RiftTeleports.byRift(e) && hasActiveAdaptation(p) && mastery(p, Blinkstrider.ID)) {
+      riftResistStackAdd(this, p, blinkstriderResistanceTicks(), 0);
+    }
+  }
+
+  /** Blinkstrider: ticks of Resistance a rift teleport gives. */
+  public int blinkstriderResistanceTicks() {
+    return Math.max(0, getConfig().blinkstriderResistanceTicks);
+  }
+
+  private static boolean hasRiftResistance(PlayerRef p) {
+    return Declarations.registered() ? p.effect(AdaptIds.Effects.RIFT_RESISTANCE) != null : p.effect(RESISTANCE) != null;
+  }
+
   /** Grants only when the clicked item left the hand: an eye with no stronghold or a cancelled throw spends nothing. */
   private void activateIfSpent(PlayerRef p, int slot, Id type, int amount) {
     ItemRef after = p.inventory().item(slot);
@@ -146,6 +176,8 @@ public class RiftResist extends SimpleAdaptation<RiftResist.Config> {
     int duration = 80;
     @ConfigDoc(value = "Cooldown between manual right-click-air activations in milliseconds.", impact = "Higher values slow repeated activations and the XP they grant; lower values allow faster reuse.")
     long activationCooldownMillis = 4000;
+    @ConfigDoc(value = "Blinkstrider Mastery: ticks of Resistance every rift teleport gives.", impact = "Higher values keep the Resistance up longer after each teleport.")
+    int blinkstriderResistanceTicks = 60;
 
     public Config() {
       baseCost = 2;

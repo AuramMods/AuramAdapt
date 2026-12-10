@@ -1,20 +1,27 @@
 package art.arcane.adapt.gameplay;
 
 import art.arcane.adapt.bukkit.platform.BukkitRefs;
+import art.arcane.adapt.gameplay.demo.BlastRiderTrace;
 import art.arcane.adapt.gameplay.demo.DemoHooks;
 import art.arcane.adapt.gameplay.demo.DemoScope;
 import art.arcane.adapt.gameplay.demo.DemoProbes;
 import art.arcane.adapt.gameplay.demo.DemoSkin;
 import art.arcane.adapt.gameplay.demo.DemoStudio;
+import art.arcane.adapt.gameplay.demo.HurdleJumpProbe;
 import art.arcane.adapt.gameplay.demo.PassiveComparisonFixtures;
+import art.arcane.adapt.gameplay.demo.sets.NativeRuinSites;
 import art.arcane.adapt.gameplay.demo.sets.StructureDiscoverySets;
+import art.arcane.adapt.gameplay.proof.ProofFixtures;
+import art.arcane.adapt.gameplay.proof.ProofHome;
 import art.arcane.adapt.platform.entity.PlayerRef;
 import com.google.gson.JsonObject;
 import org.bukkit.Bukkit;
+import org.bukkit.Input;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.ConsoleCommandSender;
 import org.bukkit.command.RemoteConsoleCommandSender;
+import org.bukkit.entity.Horse;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -25,15 +32,22 @@ public final class AdaptGameplayFixture extends JavaPlugin {
     private final DemoStudio demoStudio = new DemoStudio(this);
     private final DemoProbes demoProbes = new DemoProbes(this);
     private final DemoHooks demoHooks = new DemoHooks();
+    private final NativeRuinSites nativeRuinSites = new NativeRuinSites();
+    private final BlastRiderTrace blastRiderTrace = new BlastRiderTrace(this);
+    private final HurdleJumpProbe hurdleJumpProbe = new HurdleJumpProbe();
+    private ClockProbe clockProbe;
     private GameplayFixture fixture;
 
     @Override
     public void onEnable() {
         try {
+            PaperFallback.install(this);
             fixture = GameplayFixture.start(new BukkitFixturePlatform());
+            Fixtures.register(hurdleJumpProbe);
             SenseAuditFixtures.install(this);
             DemoSkin.install(this);
             Bukkit.getPluginManager().registerEvents(demoHooks, this);
+            Bukkit.getPluginManager().registerEvents(demoStudio, this);
         } catch (IllegalStateException failure) {
             getLogger().log(Level.SEVERE, "Adapt gameplay fixture refused this server", failure);
             Bukkit.getPluginManager().disablePlugin(this);
@@ -42,6 +56,9 @@ public final class AdaptGameplayFixture extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (clockProbe != null) {
+            clockProbe.close();
+        }
         if (fixture != null) {
             fixture.stop();
             fixture = null;
@@ -70,6 +87,45 @@ public final class AdaptGameplayFixture extends JavaPlugin {
             demoCommand(sender, args);
             return true;
         }
+        if (args.length > 0 && args[0].equals("clock-probe")) {
+            if (!demoOperator(sender)) {
+                sender.sendMessage("ADAPT_QA ERROR console or operator player required");
+                return true;
+            }
+            try {
+                if (clockProbe == null) {
+                    clockProbe = new ClockProbe(this);
+                }
+                sendJson(sender, "CLOCK " + args[args.length - 1], clockProbe.execute(args));
+            } catch (RuntimeException failure) {
+                reportFailure(sender, failure);
+            }
+            return true;
+        }
+        if (ProofFixtures.handles(args)) {
+            if (!demoOperator(sender)) {
+                sender.sendMessage("ADAPT_QA ERROR console or operator player required");
+                return true;
+            }
+            try {
+                ProofFixtures.execute(sender, ordinaryPlayer(args[2]), args);
+            } catch (RuntimeException failure) {
+                reportFailure(sender, failure);
+            }
+            return true;
+        }
+        if (ProofHome.handles(args)) {
+            if (!demoOperator(sender)) {
+                sender.sendMessage("ADAPT_QA ERROR console or operator player required");
+                return true;
+            }
+            try {
+                ProofHome.execute(sender, args);
+            } catch (RuntimeException failure) {
+                reportFailure(sender, failure);
+            }
+            return true;
+        }
         if (!(sender instanceof Player admin) || !admin.isOp()) {
             sender.sendMessage("ADAPT_QA ERROR operator player required");
             return true;
@@ -94,7 +150,9 @@ public final class AdaptGameplayFixture extends JavaPlugin {
             return;
         }
         try {
-            sender.sendMessage(demo(args));
+            sender.sendMessage(args[1].equals("blast-rider-trace")
+                    ? blastRiderTrace.command(ordinaryPlayer(demoArgument(args, 2)), demoArgument(args, 3))
+                    : demo(args));
         } catch (RuntimeException failure) {
             reportFailure(sender, failure);
         }
@@ -110,6 +168,8 @@ public final class AdaptGameplayFixture extends JavaPlugin {
             case "actor" -> demoStudio.actor(demoArgument(args, 2), opponentRole(args));
             case "park" -> demoStudio.park(demoArgument(args, 2));
             case "sparring" -> demoStudio.sparring();
+            case "ruin-interior" -> nativeRuinSites.interior(ordinaryPlayer(demoArgument(args, 2)));
+            case "ruin-interior-receipt" -> nativeRuinSites.receipt(ordinaryPlayer(demoArgument(args, 2)));
             case "hit" -> demoStudio.hit(demoArgument(args, 2), demoArgument(args, 3));
             case "sync" -> demoStudio.sync(demoArgument(args, 2));
             case "preference" -> StructureDiscoverySets.preference(ordinaryPlayer(demoArgument(args, 2)), demoArgument(args, 3),
@@ -126,10 +186,14 @@ public final class AdaptGameplayFixture extends JavaPlugin {
             case "studio-actor" -> "ADAPT_QA DEMO STUDIO_ACTOR " + Objects.requireNonNullElse(Fixtures.studioActor(), "none");
             case "snapshot" -> demoProbes.snapshot(ordinaryPlayer(demoArgument(args, 2)), demoArgument(args, 3));
             case "fired" -> demoProbes.fired(ordinaryPlayer(demoArgument(args, 2)), demoArgument(args, 3));
+            case "mounted-jump" -> mountedJump(ordinaryPlayer(demoArgument(args, 2)));
+            case "bearing-dash" -> demoStudio.bearingDash(demoArgument(args, 2), demoArgument(args, 3));
+            case "hurdle-jump" -> hurdleJumpProbe.execute(BukkitRefs.player(ordinaryPlayer(demoArgument(args, 2))), demoArgument(args, 3));
             case "cooldown-reset" -> demoProbes.cooldownReset(ordinaryPlayer(demoArgument(args, 2)));
             case "trace" -> demoProbes.trace(ordinaryPlayer(demoArgument(args, 2)), demoArgument(args, 3));
             case "luck" -> demoProbes.luck(ordinaryPlayer(demoArgument(args, 2)), demoArgument(args, 3));
             case "tick" -> demoProbes.tick(ordinaryPlayer(demoArgument(args, 2)), demoArgument(args, 3), Integer.parseInt(demoArgument(args, 4)));
+            case "restore" -> demoProbes.restore();
             case "config" -> demoProbes.config(ordinaryPlayer(demoArgument(args, 2)), demoArgument(args, 3), demoArgument(args, 4),
                     demoArgument(args, 5));
             case "target" -> demoProbes.target(ordinaryPlayer(demoArgument(args, 2)), demoArgument(args, 3));
@@ -139,10 +203,16 @@ public final class AdaptGameplayFixture extends JavaPlugin {
             case "bite" -> demoHooks.bite(Integer.parseInt(demoArgument(args, 2)));
             case "brew-stamp" -> demoHooks.brewStamp(ordinaryPlayer(demoArgument(args, 2)));
             case "learn" -> demoProbes.learn(ordinaryPlayer(demoArgument(args, 2)), demoArgument(args, 3), Integer.parseInt(demoArgument(args, 4)));
+            case "forget-placed" -> demoProbes.forgetPlaced(ordinaryPlayer(demoArgument(args, 2)), Integer.parseInt(demoArgument(args, 3)));
             case "mutate" -> demoProbes.mutate(ordinaryPlayer(demoArgument(args, 2)), demoArgument(args, 3), demoArgument(args, 4));
             case "skin-export" -> DemoSkin.export(this, ordinaryPlayer(demoArgument(args, 2)), demoArgument(args, 3));
             default -> throw new IllegalArgumentException("Unknown demo command " + args[1]);
         };
+    }
+
+    private static String mountedJump(Player player) {
+        Input input = player.getCurrentInput();
+        return "ADAPT_QA DEMO MOUNTED_JUMP " + (player.getVehicle() instanceof Horse && input != null && input.isJump());
     }
 
     private String lumber(String[] args) {

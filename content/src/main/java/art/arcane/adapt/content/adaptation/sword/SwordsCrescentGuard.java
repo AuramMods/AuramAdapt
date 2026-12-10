@@ -60,12 +60,12 @@ public class SwordsCrescentGuard extends SimpleAdaptation<SwordsCrescentGuard.Co
         .icon(Id.minecraft("iron_sword"))
         .key("challenge_swords_crescent_200")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("netherite_sword"))
             .key("challenge_swords_crescent_2500")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_swords_crescent_200", "swords.crescent-guard.guarded-kills", 200, 400);
@@ -78,7 +78,7 @@ public class SwordsCrescentGuard extends SimpleAdaptation<SwordsCrescentGuard.Co
     statLore(v, Format.duration(getDurationTicks(level) * 50D, 1), 2);
   }
 
-  @Handle(priority = EventPriority.MONITOR, ignoreCancelled = false)
+  @Handle(priority = EventPriority.MONITOR)
   public void on(EntityDeathEvent e) {
     PlayerRef p = e.killer();
     if (p == null || GolemKillCredit.isGolemKill(e.entity())) {
@@ -119,6 +119,9 @@ public class SwordsCrescentGuard extends SimpleAdaptation<SwordsCrescentGuard.Co
 
     EffectInstance current = p.effect(ABSORPTION);
     int useAmplifier = current == null ? amplifier : Math.max(current.amplifier(), amplifier);
+    if (current != null && p.absorption() > 0D && masterworked(p)) {
+      useAmplifier = Math.max(useAmplifier, Math.min(current.amplifier() + 1, amplifier + getConfig().masterworkExtraTiers));
+    }
     int useDuration = current == null || !current.isInfinite()
         ? Math.max(current == null ? 0 : current.durationTicks(), duration)
         : EffectInstance.INFINITE;
@@ -159,6 +162,8 @@ public class SwordsCrescentGuard extends SimpleAdaptation<SwordsCrescentGuard.Co
     double durationTicksFactor = 180;
     @ConfigDoc(value = "Controls Xp Per Guard for the Swords Crescent Guard adaptation.", impact = "Higher values usually increase intensity, limits, or frequency; lower values reduce it.")
     double xpPerGuard = 8;
+    @ConfigDoc(value = "Masterwork: most absorption tiers that kills while the guard is still up stack above the normal tier.", impact = "Higher values let a kill streak build a bigger guard.")
+    int masterworkExtraTiers = 2;
 
     public Config() {
       baseCost = 2;

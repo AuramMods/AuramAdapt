@@ -19,6 +19,8 @@
 package art.arcane.adapt.content.adaptation.tragoul;
 
 import art.arcane.adapt.api.advancement.AdaptAdvancement;
+import art.arcane.adapt.api.attribute.AdaptAttributeService;
+import art.arcane.adapt.api.attribute.Attributes;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
 import art.arcane.adapt.api.content.Adaptation;
@@ -39,6 +41,7 @@ import art.arcane.adapt.content.fx.Looks;
 import art.arcane.adapt.content.skill.TragOulDeclarations;
 import art.arcane.adapt.platform.advancement.AdvancementFrame;
 import art.arcane.adapt.platform.advancement.AdvancementVisibility;
+import art.arcane.adapt.platform.entity.AttributeOperation;
 import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.adapt.platform.event.EventPriority;
 import art.arcane.adapt.platform.event.Handle;
@@ -49,11 +52,12 @@ import art.arcane.adapt.platform.value.Rgb;
 
 public class TragoulSoulSiphon extends SimpleAdaptation<TragoulSoulSiphon.Config> {
   public static final Id ID = Id.adapt("tragoul/soul_siphon");
+  private static final String ABSORPTION_SLOT = "masterwork-absorption";
   private final TragoulSiphon siphon = new TragoulSiphon(this, playerState(), this::getHealPercent,
       this::getHealCapPerSecond, (PlayerRef owner, double healed) -> {
         addStat(owner, "tragoul.soul-siphon.health-siphoned", healed);
         xp(owner, getConfig().xpPerHeal);
-      });
+      }, this::bank, this::masterworked);
 
   public TragoulSoulSiphon() {
     super(ID);
@@ -64,12 +68,12 @@ public class TragoulSoulSiphon extends SimpleAdaptation<TragoulSoulSiphon.Config
         .icon(Id.minecraft("soul_lantern"))
         .key("challenge_tragoul_siphon_500")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("soul_campfire"))
             .key("challenge_tragoul_siphon_10k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_tragoul_siphon_500", "tragoul.soul-siphon.health-siphoned", 500, 400);
@@ -91,6 +95,32 @@ public class TragoulSoulSiphon extends SimpleAdaptation<TragoulSoulSiphon.Config
   public void unregister() {
     siphon.stop();
     super.unregister();
+  }
+
+  @Override
+  public void onMasterworkChanged(PlayerRef player, boolean masterworked) {
+    if (!masterworked) {
+      AdaptAttributeService.get().remove(player, getId().toString(), ABSORPTION_SLOT, Attributes.MAX_ABSORPTION);
+    }
+  }
+
+  /**
+   * Masterwork: healing past full health tops up absorption, raising the ceiling the game clamps it to; Blood Reserve
+   * raises that ceiling to its own.
+   */
+  void bank(PlayerRef owner, double overflow) {
+    double cap = Math.max(0D, mastery(owner, BloodReserve.ID) ? getConfig().masteryBloodReserveMaxAbsorption
+        : getConfig().masterworkMaxAbsorption);
+    double current = owner.absorption();
+    if (current >= cap) {
+      return;
+    }
+    AdaptAttributeService attributes = AdaptAttributeService.get();
+    if (owner.hasAttribute(Attributes.MAX_ABSORPTION) || attributes.isEmulated(Attributes.MAX_ABSORPTION)) {
+      attributes.applyTimed(owner, getId().toString(), ABSORPTION_SLOT, Attributes.MAX_ABSORPTION, cap,
+          AttributeOperation.ADD_VALUE, Math.max(1L, getConfig().masterworkAbsorptionTicks));
+    }
+    owner.setAbsorption(Math.min(cap, current + overflow));
   }
 
   public double getHealPercent(int level) {
@@ -132,6 +162,12 @@ public class TragoulSoulSiphon extends SimpleAdaptation<TragoulSoulSiphon.Config
     double healCapPerSecondFactor = 6.5;
     @ConfigDoc(value = "XP granted per successful siphon heal.", impact = "Higher values accelerate skill progression from this adaptation.")
     double xpPerHeal = 3;
+    @ConfigDoc(value = "Masterwork: most absorption points overflow siphon healing can build up.", impact = "Higher values let a masterworked player bank more overflow healing as absorption.")
+    double masterworkMaxAbsorption = 4.0;
+    @ConfigDoc(value = "Masterwork: ticks the raised absorption ceiling lasts after the last overflow.", impact = "Higher values keep banked absorption longer before it is clamped away.")
+    long masterworkAbsorptionTicks = 600;
+    @ConfigDoc(value = "Mastery Blood Reserve: most absorption points overflow lifesteal can build up.", impact = "Higher values let a player with Blood Reserve bank more overflow healing as absorption.")
+    double masteryBloodReserveMaxAbsorption = 20.0;
 
     public Config() {
       baseCost = 5;

@@ -76,6 +76,7 @@ public final class AlchemistsBandolier extends MutationTool<AlchemistsBandolier.
   public void applyLore(Data data, List<String> lines) {
     List<ItemRef> potions = potions(data);
     lines.add(TextFormat.GRAY + Text.key("adapt.tool.brewing.bandolier.stored").withMarkup("count", potions == null ? "?" : Integer.toString(potions.size())).resolve());
+    lines.add(TextFormat.DARK_GRAY + Text.key("adapt.tool.brewing.bandolier.controls").resolve());
   }
 
   @Override
@@ -305,13 +306,19 @@ public final class AlchemistsBandolier extends MutationTool<AlchemistsBandolier.
     int index = Math.floorMod(data.active, potions.size());
     FxArgs.Builder radial = FxArgs.builder().integer(HudWidgets.COUNT, potions.size())
         .integer(HudWidgets.VALUE, index).id(HudWidgets.ICON_ID, potions.get(index).type())
-        .text(HudWidgets.LABEL, name(potions.get(index))).color(HudWidgets.COLOR, RADIAL_PICK)
+        .text(HudWidgets.LABEL, label(name(potions.get(index)))).color(HudWidgets.COLOR, RADIAL_PICK)
         .integer(HudWidgets.TICKS, RADIAL_TICKS).text(HudWidgets.KEY, "bandolier");
     for (int slot = 0; slot < Math.min(potions.size(), RADIAL_SLOTS); slot++) {
       radial.id(HudWidgets.ICON_ID + slot, slotIcon(potions.get(slot)));
     }
     ScreenPort.current().hud(player, HudWidgets.RADIAL, radial.build());
-    HudStatus.show(player, TextFormat.AQUA + Text.key("adapt.tool.brewing.bandolier.active").withMarkup("potion", name(potions.get(index))).withMarkup("slot", Integer.toString(index + 1)).withMarkup("count", Integer.toString(potions.size())).resolve());
+    HudStatus.showLocalizedNotice(player, TextFormat.AQUA, activeNotice(potions.get(index), index, potions.size()));
+  }
+
+  static Text activeNotice(ItemRef potion, int index, int count) {
+    Text notice = Text.key("adapt.tool.brewing.bandolier.active").with("slot", index + 1).with("count", count);
+    String customName = BrewingDoses.customName(potion);
+    return customName == null ? notice.withMarkup("potion", name(potion)) : notice.withComponentLiteral("potion", customName);
   }
 
   /** A slot's icon in the radial: the potion's first effect, or its bottle when it shows no effect. */
@@ -323,6 +330,14 @@ public final class AlchemistsBandolier extends MutationTool<AlchemistsBandolier.
   private static String name(ItemRef potion) {
     String name = BrewingDoses.name(potion);
     return name == null ? Format.capitalizeWords(potion.type().path().replace('_', ' ')) : name;
+  }
+
+  /** {@code name} cut to fit a cue argument; a renamed potion can carry a longer one. */
+  private static String label(String name) {
+    if (name.length() <= FxArgs.MAX_TEXT) {
+      return name;
+    }
+    return name.substring(0, Character.isHighSurrogate(name.charAt(FxArgs.MAX_TEXT - 1)) ? FxArgs.MAX_TEXT - 1 : FxArgs.MAX_TEXT);
   }
 
   private static void giveBack(PlayerRef player, ItemRef item) {

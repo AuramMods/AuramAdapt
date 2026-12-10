@@ -16,11 +16,14 @@ public final class SkinScreen extends AbstractContainerScreen<AbstractContainerM
     private final MinecraftUiDraw draw = new MinecraftUiDraw();
     private final SkinFields fields = new SkinFields();
     private final SkinPainter painter;
+    private final ShownSlots slots;
 
     SkinScreen(AbstractContainerMenu menu, Inventory inventory, Component title, SkinView skin, SkinPlan.Window window) {
         super(menu, inventory, title);
         this.imageHeight = window.height();
         this.painter = new SkinPainter(skin, window, title.getString(), PageTone.current());
+        this.slots = new ShownSlots(menu, window);
+        this.slots.show(painter.window());
     }
 
     @Override
@@ -29,21 +32,38 @@ public final class SkinScreen extends AbstractContainerScreen<AbstractContainerM
     }
 
     @Override
+    public SkinView view() {
+        return painter.view();
+    }
+
+    @Override
     public void apply(SkinView skin) {
+        SkinPlan.Window before = painter.window();
         painter.apply(skin);
+        if (!painter.window().equals(before)) {
+            slots.show(painter.window());
+            centre();
+        }
         syncFields();
     }
 
     @Override
     protected void init() {
         super.init();
+        centre();
         syncFields();
+    }
+
+    /** Sizes and centres the window as the skin shows it, which may be shorter than the container it opened as. */
+    private void centre() {
+        imageHeight = painter.window().height();
+        topPos = (height - imageHeight) / 2;
     }
 
     @Override
     public void added() {
         super.added();
-        SkinScreens.binding().shown(this);
+        SkinScreens.shown(this);
     }
 
     @Override

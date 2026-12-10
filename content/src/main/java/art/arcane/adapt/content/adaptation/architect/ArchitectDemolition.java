@@ -24,6 +24,7 @@ import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
 import art.arcane.adapt.api.content.Adaptation;
 import art.arcane.adapt.api.content.AdaptationConfig;
+import art.arcane.adapt.api.content.ReceiveCancelledEvents;
 import art.arcane.adapt.api.content.SimpleAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.FxCue;
@@ -35,6 +36,7 @@ import art.arcane.adapt.api.fx.Sounds;
 import art.arcane.adapt.api.mutation.Mutations;
 import art.arcane.adapt.api.preference.CommonPreferences;
 import art.arcane.adapt.api.preference.PlayerPreference;
+import art.arcane.adapt.api.protection.ProtectionProbes;
 import art.arcane.adapt.api.text.Text;
 import art.arcane.adapt.api.text.TextFormat;
 import art.arcane.adapt.content.fx.TradeLooks;
@@ -61,9 +63,13 @@ import art.arcane.adapt.platform.value.Id;
 import art.arcane.adapt.platform.value.Loc;
 import art.arcane.adapt.platform.value.Rgb;
 import art.arcane.adapt.platform.world.BlockRef;
+import art.arcane.adapt.platform.world.BlockStateRef;
 import art.arcane.adapt.platform.world.WorldRef;
 
+import org.jetbrains.annotations.Nullable;
+
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -82,6 +88,10 @@ public class ArchitectDemolition extends SimpleAdaptation<ArchitectDemolition.Co
 
   private final Map<BlockKey, DemolitionMark> placed;
   private final Map<UUID, ConcurrentLinkedDeque<BlockKey>> order;
+  private final Map<Long, Chain> pendingChains = new ConcurrentHashMap<>();
+
+  private static final Id AIR = Id.minecraft("air");
+  private static final List<String> USE_COUNTERS = List.of("bites", "servings");
 
   public ArchitectDemolition() {
     super(ID);
@@ -94,12 +104,12 @@ public class ArchitectDemolition extends SimpleAdaptation<ArchitectDemolition.Co
         .icon(Id.minecraft("tnt"))
         .key("challenge_architect_demolition_500")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("tnt"))
             .key("challenge_architect_demolition_5k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_architect_demolition_500", "architect.demolition.blocks-demolished", 500, 300);
@@ -147,7 +157,7 @@ public class ArchitectDemolition extends SimpleAdaptation<ArchitectDemolition.Co
     BlockKey block = BlockKey.of(e.block());
     ConcurrentLinkedDeque<BlockKey> deque = order.computeIfAbsent(id, unused -> new ConcurrentLinkedDeque<>());
     deque.addLast(block);
-    placed.put(block, new DemolitionMark(id, System.currentTimeMillis(), placedItem));
+    placed.put(block, new DemolitionMark(id, System.currentTimeMillis(), placedItem, useCounters(e.block().state())));
     cue(e.block().location().add(0.5, 0.5, 0.5), FxCue.of(ArchitectDeclarations.Cues.DEMOLISH_TAG), FxPriority.AMBIENT,
         FxKind.AESTHETIC, p, (FxEmitter fallback) -> fallback.burst(Particles.CRIT, 2, 0.1D));
     int cap = trackingCap((int) (getConfig().maxTrackedPerPlayer * Mutations.strength(this, p)));
@@ -238,6 +248,63 @@ public class ArchitectDemolition extends SimpleAdaptation<ArchitectDemolition.Co
     addStat(p, "architect.demolition.blocks-demolished", 1);
     Mutations.landed(this, p);
     xp(p, getConfig().xpPerDemolish);
+    if (masterworked(p)) {
+      pendingChains.put(e.dispatchId(), new Chain(demolished,
+          (long) (getWindowMillis(getLevelPercent(level)) * Mutations.strength(this, p)), SiteStores.wholeRow(this, p)));
+    }
+  }
+
+  /** Masterwork: once the erase went through, erases the player's fresh placements of the same block touching it. */
+  @ReceiveCancelledEvents
+  @Handle(priority = EventPriority.MONITOR)
+  public void onErased(BlockBreakEvent e) {
+    if (pendingChains.isEmpty()) {
+      return;
+    }
+    Chain chain = pendingChains.remove(e.dispatchId());
+    if (chain == null || e.isCancelled()) {
+      return;
+    }
+    PlayerRef p = e.player();
+    UUID id = p.uuid();
+    long now = System.currentTimeMillis();
+    List<BlockRef> touching = ArchitectBuilds.connected(e.block(), chain.whole() ? siteStoresRowBlocks() : getConfig().masterworkChainBlocks,
+        (BlockRef candidate) -> chained(candidate, id, chain, now) != null);
+    for (BlockRef block : touching) {
+      BlockKey key = BlockKey.of(block);
+      DemolitionMark mark = chained(block, id, chain, now);
+      if (mark == null || !canBlockBreak(p, block.location()) || !placed.remove(key, mark)) {
+        continue;
+      }
+      if (!ProtectionProbes.attemptBlockBreakProbe(p, block)) {
+        placed.putIfAbsent(key, mark);
+        continue;
+      }
+      List<ItemRef> restitution = collectRestitution(block, mark, p);
+      block.setType(AIR, true);
+      restitute(p, block.location().add(0.5, 0.5, 0.5), restitution);
+      cue(block.location().add(0.5, 0.5, 0.5), FxCue.of(ArchitectDeclarations.Cues.DEMOLISH_POP), FxPriority.AMBIENT,
+          FxKind.AESTHETIC, p, (FxEmitter fallback) -> fallback.dustBurst(new Rgb(255, 120, 40), 2, 0.3D, 0.8F));
+    }
+  }
+
+  /** Site Stores: the most placements one erase takes with it. */
+  public int siteStoresRowBlocks() {
+    return Math.max(getConfig().masterworkChainBlocks, getConfig().siteStoresRowBlocks);
+  }
+
+  /**
+   * The player's mark on a plain block placed inside the chain's window, of the chain's type unless it takes the whole run, or null. A block holding
+   * anything beyond its item, such as a container, is left for a direct erase.
+   */
+  private @Nullable DemolitionMark chained(BlockRef block, UUID owner, Chain chain, long now) {
+    DemolitionMark mark = placed.get(BlockKey.of(block));
+    if (mark == null || !mark.owner().equals(owner) || now - mark.at() > chain.windowMillis()
+        || (!chain.whole() && !chain.type().equals(block.type())) || !stillPlaced(block, mark)) {
+      return null;
+    }
+    return block.blockEntityData() == null && !block.hasData() && block.container() == null
+        && block.blockInventory() == null && block.campfire().isEmpty() ? mark : null;
   }
 
   @Handle(priority = EventPriority.MONITOR)
@@ -280,10 +347,27 @@ public class ArchitectDemolition extends SimpleAdaptation<ArchitectDemolition.Co
     }
   }
 
-  /** True while the block at the mark is still one its remembered item places. */
+  /** True while the block at the mark is still one its remembered item places, with none of it eaten. */
   private static boolean stillPlaced(BlockRef block, DemolitionMark mark) {
     ItemRef item = mark.placed();
-    return item != null && item.type().equals(block.state().placementItem());
+    BlockStateRef state = block.state();
+    return item != null && item.type().equals(state.placementItem()) && mark.uses().equals(useCounters(state));
+  }
+
+  /**
+   * The properties of {@code state} that count what was eaten or served from it, such as a cake's bites. A refund
+   * needs them as they were at placement, so a half-eaten block never pays back the whole item.
+   */
+  static Map<String, String> useCounters(BlockStateRef state) {
+    Map<String, String> properties = state.properties();
+    Map<String, String> counters = new HashMap<>();
+    for (String name : USE_COUNTERS) {
+      String value = properties.get(name);
+      if (value != null) {
+        counters.put(name, value);
+      }
+    }
+    return counters;
   }
 
   @Handle
@@ -400,7 +484,10 @@ public class ArchitectDemolition extends SimpleAdaptation<ArchitectDemolition.Co
     return items;
   }
 
-  private record DemolitionMark(UUID owner, long at, ItemRef placed) {
+  private record DemolitionMark(UUID owner, long at, ItemRef placed, Map<String, String> uses) {
+  }
+
+  private record Chain(Id type, long windowMillis, boolean whole) {
   }
 
   record BlockKey(UUID worldId, BlockPos pos) {
@@ -419,6 +506,10 @@ public class ArchitectDemolition extends SimpleAdaptation<ArchitectDemolition.Co
     int maxTrackedPerPlayer = 64;
     @ConfigDoc(value = "Adaptation xp granted per demolished block.", impact = "Higher values speed up adaptation progression from demolition.")
     double xpPerDemolish = 1;
+    @ConfigDoc(value = "Most touching fresh placements of the same block a masterworked erase takes with the one erased.", impact = "Higher values clear more at once.")
+    int masterworkChainBlocks = 16;
+    @ConfigDoc(value = "Site Stores Mastery: most touching fresh placements, of any block, an erase takes with the one erased.", impact = "Higher values clear longer runs at once.")
+    int siteStoresRowBlocks = 64;
 
     public Config() {
       baseCost = 2;

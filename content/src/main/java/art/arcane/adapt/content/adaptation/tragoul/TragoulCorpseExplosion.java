@@ -86,6 +86,11 @@ public class TragoulCorpseExplosion extends SimpleAdaptation<TragoulCorpseExplos
     public double damage(int level, double victimMaxHealth) {
       return getNovaDamage(level, victimMaxHealth);
     }
+
+    @Override
+    public int chainDepth(PlayerRef owner) {
+      return masterworked(owner) ? Math.max(0, getConfig().masterworkChainDepth) : 0;
+    }
   }, (PlayerRef owner, List<LivingRef> hits) -> {
     addStat(owner, "tragoul.corpse-explosion.mobs-detonated", hits.size());
     xp(owner, hits.size() * getConfig().xpPerMobHit);
@@ -100,12 +105,12 @@ public class TragoulCorpseExplosion extends SimpleAdaptation<TragoulCorpseExplos
         .icon(Id.minecraft("wither_rose"))
         .key("challenge_tragoul_corpse_500")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("netherrack"))
             .key("challenge_tragoul_corpse_5k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_tragoul_corpse_500", "tragoul.corpse-explosion.mobs-detonated", 500, 400);
@@ -201,6 +206,8 @@ public class TragoulCorpseExplosion extends SimpleAdaptation<TragoulCorpseExplos
     int maxTargets = 12;
     @ConfigDoc(value = "Window in milliseconds during which a nova-damaged mob cannot trigger another nova.", impact = "Prevents chain-reaction detonations.")
     long chainSuppressionMillis = 5000;
+    @ConfigDoc(value = "Masterwork: further nova generations a nova-killed corpse can chain through.", impact = "Higher values let novas cascade further through packed groups once Trag Oul is masterworked; 0 keeps chains suppressed.")
+    int masterworkChainDepth = 2;
     @ConfigDoc(value = "XP granted per hostile mob hit by a nova.", impact = "Higher values accelerate skill progression from this adaptation.")
     double xpPerMobHit = 6;
 

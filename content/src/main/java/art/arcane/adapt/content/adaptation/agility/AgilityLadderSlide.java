@@ -110,12 +110,12 @@ public class AgilityLadderSlide extends SimpleAdaptation<AgilityLadderSlide.Conf
         .icon(Id.minecraft("ladder"))
         .key("challenge_agility_ladder_500")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("iron_chain"))
             .key("challenge_agility_ladder_10k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_agility_ladder_500", "agility.ladder-slide.blocks-climbed", 500, 300);
@@ -208,7 +208,7 @@ public class AgilityLadderSlide extends SimpleAdaptation<AgilityLadderSlide.Conf
       return;
     }
     PlayerRef p = e.player();
-    if (p.isClimbing()) {
+    if (p.isClimbing() && p.vehicle() == null) {
       withPlayerThread(p, e, () -> startControl(p));
       return;
     }
@@ -303,7 +303,7 @@ public class AgilityLadderSlide extends SimpleAdaptation<AgilityLadderSlide.Conf
 
     UUID playerId = p.uuid();
     ControlSession session = controlSessions.get(playerId);
-    if (isInColumnEndBuffer(climbable)) {
+    if (!masterworked(p) && isInColumnEndBuffer(climbable)) {
       if (session != null) {
         finishControlInEndBuffer(session, context, climbable, location);
       }
@@ -368,7 +368,7 @@ public class AgilityLadderSlide extends SimpleAdaptation<AgilityLadderSlide.Conf
       return;
     }
 
-    if (isInColumnEndBuffer(climbable)) {
+    if (!masterworked(p) && isInColumnEndBuffer(climbable)) {
       finishControlInEndBuffer(session, context, climbable, current);
       return;
     }

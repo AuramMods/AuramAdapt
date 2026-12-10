@@ -62,7 +62,6 @@ import art.arcane.adapt.platform.world.BlockRef;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
-import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
 public class SeaborneDeepSalvager extends SimpleAdaptation<SeaborneDeepSalvager.Config> {
@@ -108,12 +107,12 @@ public class SeaborneDeepSalvager extends SimpleAdaptation<SeaborneDeepSalvager.
         .icon(Id.minecraft("chest"))
         .key("challenge_seaborne_salvage_100")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("heart_of_the_sea"))
             .key("challenge_seaborne_salvage_1k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_seaborne_salvage_100", "seaborne.deep-salvager.containers-salvaged", 100, 400);
@@ -128,6 +127,11 @@ public class SeaborneDeepSalvager extends SimpleAdaptation<SeaborneDeepSalvager.
   @Override
   public void onPlayerPreferencesChanged(PlayerProfile player) {
     shimmer.forget(player.player().uuid());
+  }
+
+  @Override
+  public boolean scalesPastMaxLevel() {
+    return false;
   }
 
   @Override
@@ -175,14 +179,14 @@ public class SeaborneDeepSalvager extends SimpleAdaptation<SeaborneDeepSalvager.
 
   private void scanShimmer(PlayerRef player, int level) {
     int durationTicks = Math.max(20, (int) Math.min(200L, (getConfig().shimmerScanCooldownMillis / 50L) + 20L));
-    shimmer.scan(player, (int) Math.round(getDetectionRange(level)), preference(player, CONTAINER_TYPES), durationTicks);
+    int range = (int) Math.round(getDetectionRange(level));
+    int verticalRange = masterworked(player) ? range : SeaborneShimmer.VERTICAL_RANGE;
+    shimmer.scan(player, range, verticalRange, preference(player, CONTAINER_TYPES), durationTicks);
   }
 
-  @Handle(priority = EventPriority.MONITOR, ignoreCancelled = false)
+  @Handle(priority = EventPriority.MONITOR)
   public void on(PlayerQuitEvent event) {
-    UUID playerId = event.player().uuid();
-    shimmerCooldowns.clear(playerId);
-    shimmer.forget(playerId);
+    shimmer.forget(event.player().uuid());
   }
 
   @Override
@@ -191,7 +195,7 @@ public class SeaborneDeepSalvager extends SimpleAdaptation<SeaborneDeepSalvager.
     super.unregister();
   }
 
-  @Handle(priority = EventPriority.MONITOR, ignoreCancelled = false)
+  @Handle(priority = EventPriority.MONITOR)
   public void on(InventoryOpenEvent e) {
     PlayerRef p = e.player();
     BlockRef block = e.holderBlock();

@@ -37,7 +37,8 @@ import art.arcane.adapt.util.config.TomlCodec;
 import art.arcane.adapt.util.project.redis.RedisConfig;
 import art.arcane.volmlib.util.collection.KList;
 import art.arcane.volmlib.util.collection.KMap;
-import com.google.gson.Gson;
+import art.arcane.volmlib.util.io.AtomicFileIO;
+import art.arcane.volmlib.util.io.IO;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import lombok.Getter;
@@ -46,9 +47,7 @@ import lombok.Setter;
 import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -159,6 +158,7 @@ public class AdaptConfig {
   private XpIntegrity xpIntegrity = new XpIntegrity();
   private XpEarningLimits xpEarningLimits = new XpEarningLimits();
   private Mutations mutations = new Mutations();
+  private Masterwork masterwork = new Masterwork();
   private RedisConfig redis = new RedisConfig();
   private SqlSettings sql = new SqlSettings();
   private Protector protectorSupport = new Protector();
@@ -274,28 +274,26 @@ public class AdaptConfig {
     return reloaded;
   }
 
+  /**
+   * Writes {@code locale} into what adapt.toml holds now, not into the live config, so an edit on disk that the watcher
+   * has not applied yet survives, then installs the written config as the live one; returns the written content. A
+   * missing file starts from the live config; an unreadable one is left alone.
+   */
   public static String selectLanguage(String locale) throws IOException {
+    File file = AdaptEnvironment.dataFile("adapt.toml");
+    String raw;
+    boolean reconcilePreferences;
     synchronized (CONFIG_LOCK) {
-      AdaptConfig current = get();
-      Gson serializer = new Gson();
-      AdaptConfig candidate = serializer.fromJson(serializer.toJson(current), AdaptConfig.class);
+      String current = file.exists() ? IO.readAll(file) : TomlCodec.toToml(get(), "core-config");
+      AdaptConfig candidate = ConfigFileSupport.parseSnapshot(current, file, AdaptConfig.class, "core-config", null);
       candidate.language = locale;
-      String raw = TomlCodec.toToml(candidate, "core-config");
-      Path target = AdaptEnvironment.dataFile("adapt.toml").toPath();
-      Path temporary = null;
-      try {
-        Files.createDirectories(target.toAbsolutePath().getParent());
-        temporary = Files.createTempFile(target.toAbsolutePath().getParent(), "adapt-", ".toml.tmp");
-        Files.writeString(temporary, raw);
-        Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-        current.language = locale;
-        return raw;
-      } finally {
-        if (temporary != null) {
-          Files.deleteIfExists(temporary);
-        }
-      }
+      raw = TomlCodec.toToml(candidate, "core-config");
+      AtomicFileIO.writeString(file.toPath(), raw);
+      candidate.normalize();
+      reconcilePreferences = installSnapshot(candidate);
     }
+    reloaded(reconcilePreferences);
+    return raw;
   }
 
   static AdaptConfig preserveRestartBoundSettings(AdaptConfig previous, AdaptConfig loaded) {
@@ -403,6 +401,8 @@ public class AdaptConfig {
     xpEarningLimits.normalize();
     mutations = mutations == null ? new Mutations() : mutations;
     mutations.normalize();
+    masterwork = masterwork == null ? new Masterwork() : masterwork;
+    masterwork.normalize();
     pack = ClientUiService.modded() ? null : pack == null ? new Pack() : pack;
     if (pack != null) {
       pack.normalize();
@@ -473,6 +473,33 @@ public class AdaptConfig {
     private double overchargeStrength = 1.5D;
     @ConfigDoc(value = "Most blocks all build batches together place, break or undo in one server tick.", impact = "Lower values spread large fills over more ticks and keep the server smoother.")
     private int buildBlocksPerTick = 64;
+    @ConfigDoc(value = "Mutations this server refuses: a skill id such as \"swords\" refuses every mutation with that skill, two ids joined by + such as \"swords+stealth\" refuse that pair in either order.", impact = "Refused partners show greyed out in the partner picker. Mutations players already hold are kept. Applies on config reload.")
+    private List<String> deniedMutations = List.of();
+
+    /** Whether {@link #deniedMutations} refuses merging the two skills, in either order. */
+    public boolean denies(Id lead, Id partner) {
+      for (String entry : deniedMutations) {
+        String[] sides = entry.split("\\+", -1);
+        if (sides.length == 1 && denied(sides[0], lead, partner)) {
+          return true;
+        }
+        if (sides.length == 2 && ((denied(sides[0], lead) && denied(sides[1], partner))
+            || (denied(sides[0], partner) && denied(sides[1], lead)))) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    private static boolean denied(String side, Id... skills) {
+      String key = contentKey(side);
+      for (Id skill : skills) {
+        if (key.equals(skill.toString())) {
+          return true;
+        }
+      }
+      return false;
+    }
 
     /** Whether a player holding {@code held} mutations may make another. */
     public boolean allowsAnother(int held) {
@@ -489,6 +516,65 @@ public class AdaptConfig {
       upgradeXpPerMinute = Double.isFinite(upgradeXpPerMinute) ? Math.max(0D, upgradeXpPerMinute) : 600D;
       overchargeStrength = Double.isFinite(overchargeStrength) ? Math.max(1D, Math.min(4D, overchargeStrength)) : 1.5D;
       buildBlocksPerTick = Math.max(1, Math.min(4096, buildBlocksPerTick));
+      deniedMutations = deniedMutations(deniedMutations);
+    }
+
+    /** The entries that name one skill or two different skills, as {@link #contentKey}s; warns about the rest. */
+    private static List<String> deniedMutations(List<String> entries) {
+      if (entries == null) {
+        return List.of();
+      }
+      List<String> kept = new ArrayList<>();
+      List<String> invalid = new ArrayList<>();
+      for (String entry : entries) {
+        String[] sides = entry == null ? new String[0] : entry.split("\\+", -1);
+        List<String> keys = new ArrayList<>();
+        for (String side : sides) {
+          String key = contentKey(side);
+          if (Id.tryParse(key) != null) {
+            keys.add(key);
+          }
+        }
+        if (keys.size() != sides.length || keys.isEmpty() || keys.size() > 2
+            || (keys.size() == 2 && keys.get(0).equals(keys.get(1)))) {
+          invalid.add(String.valueOf(entry));
+          continue;
+        }
+        kept.add(String.join("+", keys));
+      }
+      if (!invalid.isEmpty()) {
+        AdaptEnvironment.warn("Ignoring mutations.deniedMutations entries in adapt.toml that are not a skill id or two"
+            + " joined by +: " + String.join(", ", invalid));
+      }
+      return List.copyOf(kept);
+    }
+  }
+
+  @Getter
+  public static class Masterwork {
+    @ConfigDoc(value = "Levels every learned adaptation of a masterworked skill acts above its learned level, at no knowledge or power cost; 0 turns the bonus off.", impact = "Adaptations that would make more items, XP or durability stop at their max level; the others act past it. Skills reach masterwork at mutations.requiredSkillLevel.")
+    private int bonusLevels = 1;
+    @ConfigDoc(value = "Who is told in chat when a player masterworks a skill: OFF, NEARBY (players within announceRadius blocks) or SERVER (everyone online).", impact = "The player who masterworked always sees the title and the ceremony; this only adds the chat line for others. /adapt masterwork preview never announces.")
+    private Announce announce = Announce.NEARBY;
+    @ConfigDoc(value = "Blocks from the player within which NEARBY announces a masterwork.", impact = "Clamped to 8 through 256. Players in other worlds are never told under NEARBY.")
+    private int announceRadius = 48;
+    @ConfigDoc(value = "Knowledge of the skill one Mastery of a masterworked skill costs.", impact = "A bought Mastery holds its learned adaptations in one power slot and turns on its joint effect. Undoing the masterwork returns what was paid.")
+    private int masteryCost = 20;
+    @ConfigDoc(value = "Knowledge of the skill the capstone of a masterworked skill costs.", impact = "The capstone upgrades the skill's masterwork perk and needs every Mastery of the skill first.")
+    private int capstoneCost = 30;
+
+    private void normalize() {
+      bonusLevels = Math.max(0, Math.min(10, bonusLevels));
+      masteryCost = Math.max(0, masteryCost);
+      capstoneCost = Math.max(0, capstoneCost);
+      announce = announce == null ? Announce.NEARBY : announce;
+      announceRadius = Math.max(8, Math.min(256, announceRadius));
+    }
+
+    public enum Announce {
+      OFF,
+      NEARBY,
+      SERVER
     }
   }
 

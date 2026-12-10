@@ -85,12 +85,12 @@ public class SeaborneSpeed extends SimpleAdaptation<SeaborneSpeed.Config> {
         .icon(Id.minecraft("heart_of_the_sea"))
         .key("challenge_seaborne_speed_10k")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("trident"))
             .key("challenge_seaborne_speed_100k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_seaborne_speed_10k", "seaborne.speed.blocks-swum", 10000, 300);
@@ -139,7 +139,7 @@ public class SeaborneSpeed extends SimpleAdaptation<SeaborneSpeed.Config> {
     }
 
     PlayerRef player = e.player();
-    boolean inWater = player.isInWater();
+    boolean inWater = player.isInWater() && player.vehicle() == null;
     if (!inWater && swimSessions.isEmpty()) {
       return;
     }
@@ -172,7 +172,7 @@ public class SeaborneSpeed extends SimpleAdaptation<SeaborneSpeed.Config> {
     withPlayerThread(player, e, () -> endSession(player));
   }
 
-  @Handle(priority = EventPriority.LOWEST, ignoreCancelled = false)
+  @Handle(priority = EventPriority.LOWEST)
   public void on(PlayerQuitEvent e) {
     endSession(e.player());
     PredictedMotion.forget(e.player().uuid());
@@ -226,7 +226,7 @@ public class SeaborneSpeed extends SimpleAdaptation<SeaborneSpeed.Config> {
     if (level <= 0) {
       return 0;
     }
-    return SeaborneSwim.wearsDepthStrider(player) ? 0 : level;
+    return SeaborneSwim.wearsDepthStrider(player) && !masterworked(player) ? 0 : level;
   }
 
   private void applySwimBoost(PlayerRef player, int level) {

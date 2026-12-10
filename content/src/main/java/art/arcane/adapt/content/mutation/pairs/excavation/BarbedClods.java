@@ -12,13 +12,13 @@ import art.arcane.adapt.api.mutation.BlockUse;
 import art.arcane.adapt.api.mutation.MutationSlot;
 import art.arcane.adapt.api.mutation.Outcome;
 import art.arcane.adapt.content.adaptation.axe.AxeSunderMarks;
+import art.arcane.adapt.content.adaptation.excavation.ExcavationClodHurler;
 import art.arcane.adapt.content.adaptation.excavation.ExcavationFidelity;
 import art.arcane.adapt.content.mutation.pairs.PairAbility;
 import art.arcane.adapt.platform.entity.LivingRef;
 import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.adapt.platform.event.EventPriority;
 import art.arcane.adapt.platform.event.Handle;
-import art.arcane.adapt.platform.event.entity.ProjectileHitEvent;
 import art.arcane.adapt.platform.event.player.PlayerQuitEvent;
 import art.arcane.adapt.platform.value.Id;
 import org.jetbrains.annotations.Nullable;
@@ -37,6 +37,7 @@ public final class BarbedClods extends PairAbility<BarbedClods.Config> {
 
   public BarbedClods(MutationSlot slot) {
     super(slot, Config.class, Id.minecraft("iron_axe"));
+    requires(ExcavationClodHurler.ID);
     Clods.route(this, this::clod);
   }
 
@@ -44,11 +45,6 @@ public final class BarbedClods extends PairAbility<BarbedClods.Config> {
   public void addSignatureStats(int level, StatLines v) {
     statLore(v, byLevel(getConfig().hitsPerStackByLevel, level), 1);
     statLore(v, byLevel(getConfig().maxStacksByLevel, level), 2);
-  }
-
-  @Handle(priority = EventPriority.HIGH)
-  public void on(ProjectileHitEvent e) {
-    clod(Clods.of(e));
   }
 
   private void clod(@Nullable Clods.Hit hit) {

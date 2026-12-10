@@ -42,6 +42,7 @@ import art.arcane.adapt.api.text.TextFormat;
 import art.arcane.adapt.platform.advancement.AdvancementFrame;
 import art.arcane.adapt.platform.advancement.AdvancementVisibility;
 import art.arcane.adapt.platform.entity.EffectInstance;
+import art.arcane.adapt.platform.entity.EntityRef;
 import art.arcane.adapt.platform.entity.EntityTrait;
 import art.arcane.adapt.platform.entity.LivingRef;
 import art.arcane.adapt.platform.entity.PlayerRef;
@@ -79,13 +80,13 @@ public class ChronosAberrantTouch extends SimpleAdaptation<ChronosAberrantTouch.
         .icon(Id.minecraft("clock"))
         .key("challenge_chronos_aberrant_500")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
     registerAdvancement(AdaptAdvancement.builder()
         .icon(Id.minecraft("clock"))
         .key("challenge_chronos_aberrant_frozen")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
     registerMilestone("challenge_chronos_aberrant_500", "chronos.aberrant-touch.slowness-stacks-applied", 500, 400);
   }
@@ -103,6 +104,7 @@ public class ChronosAberrantTouch extends SimpleAdaptation<ChronosAberrantTouch.
     statLore(v, TextFormat.RED, "* ", getConfig().playerAmplifierCap, 3);
     v.addLore(TextFormat.AQUA + "* " + Text.key("adapt.chronos.aberrant_touch.root_lore").withMarkup("stacks", String.valueOf(getConfig().rootAtStacks)).withMarkup("seconds", String.valueOf(getConfig().rootDurationTicks / 20D)).resolve());
     v.addLore(TextFormat.AQUA + "* " + Text.key("adapt.chronos.aberrant_touch.root_player_lore").withMarkup("level", String.valueOf(getConfig().playerRootAmplifier + 1)).withMarkup("seconds", String.valueOf(getConfig().playerRootDurationTicks / 20D)).resolve());
+    statLore(v, TextFormat.RED, "* ", getConfig().hungerCost, Text.key("adapt.chronos.aberrant_touch.lore_cost_hunger"));
   }
 
   private int getPvEAmplifierCap(int level) {
@@ -135,6 +137,7 @@ public class ChronosAberrantTouch extends SimpleAdaptation<ChronosAberrantTouch.
 
     attacker = combat.attacker();
     LivingRef target = combat.target();
+    boolean masterworked = masterworked(attacker);
     if (target instanceof PlayerRef && !preferenceEnabled(attacker, PLAYERS)
         || !(target instanceof PlayerRef) && !target.has(EntityTrait.ENEMY) && !preferenceEnabled(attacker, PASSIVE)
         || preferenceEnabled(attacker, FOOD_RESERVE) && attacker.foodLevel() - getConfig().hungerCost < 8) {
@@ -155,7 +158,8 @@ public class ChronosAberrantTouch extends SimpleAdaptation<ChronosAberrantTouch.
     int currentAmplifier = existing == null ? -1 : existing.amplifier();
     int currentDuration = existing == null ? 0 : existing.durationTicks();
 
-    int newAmplifier = Math.min(amplifierCap, currentAmplifier + 1);
+    int gained = StillPoint.stacks(this, attacker, target);
+    int newAmplifier = Math.min(amplifierCap, currentAmplifier + gained);
     int newDuration = Math.min(durationCap, currentDuration + getDurationAddedTicks(level));
 
     if (!ChronosTime.slow(target, Math.max(20, newDuration), Math.max(0, newAmplifier))) {
@@ -164,7 +168,7 @@ public class ChronosAberrantTouch extends SimpleAdaptation<ChronosAberrantTouch.
     addStat(attacker, "chronos.aberrant-touch.slowness-stacks-applied", 1);
 
     StackState state = targetStacks.getOrDefault(target.uuid(), new StackState(0, 0L));
-    int stacks = (now - state.lastHitMillis() > getConfig().stackResetMillis) ? 1 : state.stacks() + 1;
+    int stacks = (now - state.lastHitMillis() > getConfig().stackResetMillis) ? gained : state.stacks() + gained;
     boolean rooted = stacks >= getConfig().rootAtStacks;
     int chargeStacks = stacks;
     if (rooted) {
@@ -174,6 +178,9 @@ public class ChronosAberrantTouch extends SimpleAdaptation<ChronosAberrantTouch.
         ChronosRoot.root(target, getConfig().rootDurationTicks, getConfig().rootAmplifier);
       }
       stacks = 0;
+      if (masterworked) {
+        spreadSlow(attacker, target, level);
+      }
       if (AdaptApi.settings().advancements() && !getPlayer(attacker).isGranted(getId(), "challenge_chronos_aberrant_frozen")) {
         getPlayer(attacker).grant(getId(), "challenge_chronos_aberrant_frozen");
       }
@@ -186,6 +193,43 @@ public class ChronosAberrantTouch extends SimpleAdaptation<ChronosAberrantTouch.
     emitTouchFx(target, Math.max(0, newAmplifier), rooted, chargeStacks);
     xp(attacker, attacker.location(), getConfig().xpPerProc + (getConfig().xpPerLevel * level));
     cooldowns.mark(attacker.uuid());
+  }
+
+  /** The values the Still Point text names. */
+  public Map<String, String> stillPointValues() {
+    return Map.of("stacks", String.valueOf(Math.max(1, getConfig().masteryStillPointStacks)));
+  }
+
+  /** Masterworked: a root gives every other hostile near {@code rooted} one stack of slowed time. */
+  private void spreadSlow(PlayerRef attacker, LivingRef rooted, int level) {
+    Loc center = rooted.location();
+    double radius = getConfig().masterworkSpreadRadius;
+    int left = getConfig().masterworkSpreadMaxTargets;
+    int ticks = Math.max(20, getDurationAddedTicks(level));
+    int amplifierCap = getPvEAmplifierCap(level);
+    for (EntityRef entity : center.world().nearbyEntities(center.position(), radius, radius, radius)) {
+      if (left <= 0) {
+        break;
+      }
+      if (!(entity instanceof LivingRef living) || entity instanceof PlayerRef || entity.uuid().equals(rooted.uuid())
+          || !living.has(EntityTrait.ENEMY) || living.location().distanceSquared(center) > radius * radius
+          || !canPVE(attacker, living.location())) {
+        continue;
+      }
+      left--;
+      AdaptApi.scheduler().runEntity(living, () -> {
+        if (!living.isValid() || living.isDead()) {
+          return;
+        }
+        EffectInstance existing = living.effect(ChronosTime.slowEffect());
+        int amplifier = existing == null ? 0 : Math.min(amplifierCap, existing.amplifier() + 1);
+        int duration = Math.max(ticks, existing == null ? 0 : existing.durationTicks());
+        if (!ChronosTime.slow(living, duration, amplifier)) {
+          living.addEffect(EffectInstance.of(SLOWNESS, duration, amplifier).withAmbient(true));
+        }
+        emitTouchFx(living, amplifier, false, 1);
+      });
+    }
   }
 
   /** The flash and collapsing ring of a root. */
@@ -249,6 +293,8 @@ public class ChronosAberrantTouch extends SimpleAdaptation<ChronosAberrantTouch.
     int minimumFoodLevel = 4;
     @ConfigDoc(value = "Controls Root At Stacks for the Chronos Aberrant Touch adaptation.", impact = "Higher values usually increase intensity, limits, or frequency; lower values reduce it.")
     int rootAtStacks = 5;
+    @ConfigDoc(value = "Mastery Still Point: stacks one hit adds to a mob inside your own Stasis Field.", impact = "Higher values slow and root mobs in the field in fewer hits.")
+    int masteryStillPointStacks = 2;
     @ConfigDoc(value = "Controls Root Duration Ticks for the Chronos Aberrant Touch adaptation.", impact = "Higher values usually increase intensity, limits, or frequency; lower values reduce it.")
     int rootDurationTicks = 20;
     @ConfigDoc(value = "Controls Root Amplifier for the Chronos Aberrant Touch adaptation.", impact = "Higher values usually increase intensity, limits, or frequency; lower values reduce it.")
@@ -261,6 +307,10 @@ public class ChronosAberrantTouch extends SimpleAdaptation<ChronosAberrantTouch.
     long stackResetMillis = 2500;
     @ConfigDoc(value = "Controls Cooldown Millis for the Chronos Aberrant Touch adaptation.", impact = "Higher values usually increase intensity, limits, or frequency; lower values reduce it.")
     long cooldownMillis = 250;
+    @ConfigDoc(value = "Masterworked: radius in blocks round a rooted mob in which other hostiles take one stack of slowed time.", impact = "Higher values spread the slow further.")
+    double masterworkSpreadRadius = 4;
+    @ConfigDoc(value = "Masterworked: most hostiles one root spreads slowed time to.", impact = "Higher values slow more of a crowd at once.")
+    int masterworkSpreadMaxTargets = 8;
     @ConfigDoc(value = "Controls Xp Per Proc for the Chronos Aberrant Touch adaptation.", impact = "Higher values usually increase intensity, limits, or frequency; lower values reduce it.")
     double xpPerProc = 4;
     @ConfigDoc(value = "Controls Xp Per Level for the Chronos Aberrant Touch adaptation.", impact = "Higher values usually increase intensity, limits, or frequency; lower values reduce it.")

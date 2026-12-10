@@ -45,6 +45,7 @@ import art.arcane.adapt.api.preference.PlayerPreference;
 import art.arcane.adapt.api.text.Format;
 import art.arcane.adapt.api.text.Text;
 import art.arcane.adapt.api.text.TextFormat;
+import art.arcane.adapt.api.world.BlockClicks;
 import art.arcane.adapt.content.fx.PackScene;
 import art.arcane.adapt.content.fx.ShellRig;
 import art.arcane.adapt.content.input.BindingRoute;
@@ -59,6 +60,7 @@ import art.arcane.adapt.platform.entity.display.Brightness;
 import art.arcane.adapt.platform.event.EventPriority;
 import art.arcane.adapt.platform.event.Handle;
 import art.arcane.adapt.platform.event.entity.EntityDamageEvent;
+import art.arcane.adapt.platform.event.entity.EntityDeathEvent;
 import art.arcane.adapt.platform.event.entity.EntityRemoveEvent;
 import art.arcane.adapt.platform.event.player.InteractAction;
 import art.arcane.adapt.platform.event.player.PlayerInteractEvent;
@@ -117,12 +119,12 @@ public class ChronosStasisField extends SimpleAdaptation<ChronosStasisField.Conf
         .icon(Id.minecraft("amethyst_shard"))
         .key("challenge_chronos_stasis_50")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("clock"))
             .key("challenge_chronos_stasis_500")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_chronos_stasis_50", "chronos.stasis-field.casts", 50, 400);
@@ -179,6 +181,22 @@ public class ChronosStasisField extends SimpleAdaptation<ChronosStasisField.Conf
     ChronosFieldDamage.handle(e);
   }
 
+  /** Masterworked: a creature the caster kills inside their own field keeps the field up a little longer. */
+  @Handle(priority = EventPriority.MONITOR)
+  public void on(EntityDeathEvent e) {
+    PlayerRef killer = e.killer();
+    if (e.platformCancelled() || killer == null || e.entity() instanceof PlayerRef || !masterworked(killer)
+        || getActiveLevel(killer) <= 0) {
+      return;
+    }
+    stasis.extendHolding(killer.uuid(), e.entity().location(), getConfig().masterworkKillExtendTicks);
+  }
+
+  /** When the live field {@code ownerId} cast around {@code target} ends; 0 when none holds it. */
+  long holdsUntil(UUID ownerId, LivingRef target) {
+    return stasis.holdingUntil(ownerId, target.location());
+  }
+
   @Handle(priority = EventPriority.HIGHEST)
   public void on(PlayerInteractEvent e) {
     InteractAction action = e.action();
@@ -188,7 +206,7 @@ public class ChronosStasisField extends SimpleAdaptation<ChronosStasisField.Conf
 
     PlayerRef player = e.player();
     // The shard has no vanilla use to protect, so modded casts on a plain right-click; Bukkit keeps its sneak.
-    if (!BindingRoute.bound() && !player.isSneaking() || opensBlock(e)) {
+    if (!BindingRoute.bound() && !player.isSneaking() || BlockClicks.opensBlock(e)) {
       return;
     }
     Hand hand = e.hand();
@@ -215,12 +233,6 @@ public class ChronosStasisField extends SimpleAdaptation<ChronosStasisField.Conf
     })) {
       e.setCancelled(true);
     }
-  }
-
-  /** A plain right-click on a chest, door, button or the like keeps its vanilla use; only a sneak casts there. */
-  public static boolean opensBlock(PlayerInteractEvent e) {
-    return e.action() == InteractAction.RIGHT_CLICK_BLOCK && !e.player().isSneaking() && e.clickedBlock() != null
-        && AdaptApi.platform().host().items().isInteractable(e.clickedBlock().type());
   }
 
   /** Whether the field opened. */
@@ -261,6 +273,24 @@ public class ChronosStasisField extends SimpleAdaptation<ChronosStasisField.Conf
     HudStatus.cooldown(ownerId, this, now, cooldownMillis);
     ItemCooldowns.pushMaterial(player, AMETHYST_SHARD, cooldownMillis);
     emitDeploy(player, bubble, level);
+    return true;
+  }
+
+  /**
+   * Opens a field on the player for {@code millis} with no shard, cooldown or XP: the freeze of the Chronos masterwork
+   * perk. False when no field could open.
+   */
+  public boolean stop(PlayerRef player, double radius, long millis) {
+    if (!stasis.isAccepting()) {
+      return false;
+    }
+    long now = System.currentTimeMillis();
+    ChronosStasis.StasisBubble bubble = stasis.open(player, player.location().add(0D, getCenterYOffset(), 0D), radius, now,
+        now + millis);
+    if (bubble == null) {
+      return false;
+    }
+    stasis.castFx(bubble);
     return true;
   }
 
@@ -456,6 +486,8 @@ public class ChronosStasisField extends SimpleAdaptation<ChronosStasisField.Conf
 
   @ConfigDescription("Sneak and right click with an amethyst shard to deploy a stasis bubble that freezes projectiles and locks down mobs inside.")
   protected static class Config extends AdaptationConfig {
+    @ConfigDoc(value = "Masterworked: ticks each kill inside your own field adds to it, up to the field's own limit.", impact = "Higher values hold the field open longer per kill.")
+    int masterworkKillExtendTicks = 20;
     @ConfigDoc(value = "Controls clock sounds for Chronos Stasis Field.", impact = "True enables deployment and rejection sounds.")
     boolean playClockSounds = true;
     @ConfigDoc(value = "Consumes the amethyst shard used to deploy a stasis bubble.", impact = "True makes each admitted cast cost one shard.")

@@ -55,7 +55,7 @@ public class AxeDropToInventory extends SimpleAdaptation<AxeDropToInventory.Conf
   public AxeDropToInventory() {
     super(ID);
     registerConfiguration(AxeDropToInventory.Config.class);
-    setDescriptionText(Text.key("adapt.pickaxe.drop_to_inventory.description"));
+    setDescriptionText(Text.key("adapt.axe.drop_to_inventory.description"));
     setNameText(Text.key("adapt.axe.drop_to_inventory.name"));
     setIcon(Id.minecraft("barrel"));
     setInterval(8800);
@@ -63,7 +63,7 @@ public class AxeDropToInventory extends SimpleAdaptation<AxeDropToInventory.Conf
         .icon(Id.minecraft("chest"))
         .key("challenge_axe_dti_5k")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
     registerMilestone("challenge_axe_dti_5k", "axe.drop-to-inv.items-caught", 5000, 500);
   }

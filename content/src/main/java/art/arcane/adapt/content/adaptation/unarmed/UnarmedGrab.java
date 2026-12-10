@@ -15,6 +15,7 @@ import art.arcane.adapt.api.input.Subscription;
 import art.arcane.adapt.api.item.ItemKinds;
 import art.arcane.adapt.content.input.BindingRoute;
 import art.arcane.adapt.content.skill.UnarmedDeclarations;
+import art.arcane.adapt.platform.TaskHandle;
 import art.arcane.adapt.platform.entity.EntityRef;
 import art.arcane.adapt.platform.entity.EntityTrait;
 import art.arcane.adapt.platform.entity.LivingRef;
@@ -124,6 +125,7 @@ public final class UnarmedGrab {
     grabs.put(p.uuid(), new Grab(victim, now));
     HudStatus.duration(p.uuid(), owner, now, grabTimeoutMillis.getAsLong());
     UnarmedGrapple.grabFx(owner, p, victim);
+    Wrestler.grabbed(owner, p, victim, grabTimeoutMillis.getAsLong());
   }
 
   /**
@@ -274,11 +276,12 @@ public final class UnarmedGrab {
     }
     Throw tuning = throwAtLevel.apply(level);
     int maxTicks = (int) Math.max(20L, grabTimeoutMillis.getAsLong() / 50L);
+    int victimTicks = victim instanceof PlayerRef ? maxTicks / 2 : maxTicks;
     HoldSpec spec = HoldSpec.builder(tuning.maxMass())
         .handOffset(HAND_OFFSET.multiply(p.hasAttribute(Attributes.SCALE) ? p.attributeValue(Attributes.SCALE) : 1D))
         .breakFree(victim instanceof PlayerRef ? HoldSpec.BreakFree.JUMP_TAPS : HoldSpec.BreakFree.BY_MASS)
         .holderSlow(HOLDER_SLOW)
-        .maxTicks(victim instanceof PlayerRef ? maxTicks / 2 : maxTicks)
+        .maxTicks(victimTicks)
         .onEnd((HoldEnd end) -> AdaptApi.scheduler().runEntity(p, () -> ended(p, end)))
         .onImpact((HoldImpact impact) -> {
           UnarmedHolds.impacted(impact);
@@ -295,6 +298,7 @@ public final class UnarmedGrab {
     grabs.put(p.uuid(), new Grab(victim, now));
     HudStatus.duration(p.uuid(), owner, now, UnarmedHolds.holdTicks(hold.get().mass(), maxTicks) * 50L);
     UnarmedGrapple.grabFx(owner, p, victim);
+    Wrestler.grabbed(owner, p, victim, UnarmedHolds.holdTicks(hold.get().mass(), victimTicks) * 50L);
   }
 
   private void releaseHeld(PlayerRef p) {
@@ -411,5 +415,55 @@ public final class UnarmedGrab {
 
   private record HurlRequest(PlayerRef player, LivingRef target, Loc playerLocation, Vec3 velocity,
                              double maxRangeSquared, UUID playerId) {
+  }
+
+  /**
+   * Follows a thrown {@code target} on its own thread until it comes back down and runs {@code landed} there; gives up
+   * after {@code maxTicks} or once the target is gone. For throws without a real hold, which report no impact.
+   */
+  public static void followLanding(LivingRef target, int maxTicks, Runnable landed) {
+    AdaptApi.scheduler().runEntity(target, () -> new Flight(target, maxTicks, landed).start());
+  }
+
+  private static final class Flight implements Runnable {
+    private final LivingRef target;
+    private final int maxTicks;
+    private final Runnable landed;
+    private TaskHandle handle;
+    private int ticks;
+    private boolean airborne;
+
+    private Flight(LivingRef target, int maxTicks, Runnable landed) {
+      this.target = target;
+      this.maxTicks = maxTicks;
+      this.landed = landed;
+    }
+
+    private void start() {
+      handle = AdaptApi.scheduler().repeatEntity(target, this, 1, 1, null);
+    }
+
+    @Override
+    public void run() {
+      ticks++;
+      if (!target.isValid() || target.isDead() || ticks > maxTicks) {
+        stop();
+        return;
+      }
+      if (!target.isOnGround()) {
+        airborne = true;
+        return;
+      }
+      if (airborne) {
+        stop();
+        landed.run();
+      }
+    }
+
+    private void stop() {
+      if (handle != null) {
+        handle.cancel();
+      }
+    }
   }
 }

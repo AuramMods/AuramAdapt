@@ -25,6 +25,7 @@ import art.arcane.adapt.api.config.ConfigDoc;
 import art.arcane.adapt.api.content.Adaptation;
 import art.arcane.adapt.api.content.Cooldowns;
 import art.arcane.adapt.api.content.AdaptationConfig;
+import art.arcane.adapt.api.content.ReceiveCancelledEvents;
 import art.arcane.adapt.api.content.SimpleAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.FxArgs;
@@ -40,6 +41,9 @@ import art.arcane.adapt.api.player.PlayerProfile;
 import art.arcane.adapt.api.preference.CommonPreferences;
 import art.arcane.adapt.api.preference.PlayerPreference;
 import art.arcane.adapt.api.text.Format;
+import art.arcane.adapt.api.hud.HudStatus;
+import art.arcane.adapt.api.item.ItemKinds;
+import art.arcane.adapt.api.text.Text;
 import art.arcane.adapt.api.text.TextFormat;
 import art.arcane.adapt.api.viewer.MarkPort;
 import art.arcane.adapt.api.viewer.MarkStyle;
@@ -53,7 +57,6 @@ import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.adapt.platform.event.EventPriority;
 import art.arcane.adapt.platform.event.Handle;
 import art.arcane.adapt.platform.event.block.BlockBreakEvent;
-import art.arcane.adapt.platform.event.player.InteractAction;
 import art.arcane.adapt.platform.event.player.PlayerInteractEvent;
 import art.arcane.adapt.platform.event.player.PlayerQuitEvent;
 import art.arcane.adapt.platform.item.ItemOps;
@@ -66,6 +69,7 @@ import art.arcane.adapt.platform.world.BlockRef;
 import art.arcane.adapt.platform.world.BlockStateRef;
 import art.arcane.adapt.platform.world.WorldRef;
 import art.arcane.adapt.api.world.BlockScan;
+import art.arcane.adapt.api.world.BlockClicks;
 import art.arcane.adapt.content.fx.TradeLooks;
 
 import java.util.ArrayList;
@@ -107,7 +111,7 @@ public class PickaxeQuarrySense extends SimpleAdaptation<PickaxeQuarrySense.Conf
         .icon(Id.minecraft("spyglass"))
         .key("challenge_pickaxe_quarry_200")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
     registerMilestone("challenge_pickaxe_quarry_200", "pickaxe.quarry-sense.scans", 200, 300);
   }
@@ -124,10 +128,10 @@ public class PickaxeQuarrySense extends SimpleAdaptation<PickaxeQuarrySense.Conf
     statLore(v, TextFormat.YELLOW, "* ", Format.duration(getCooldownTicks(level) * 50D, 1), 3);
   }
 
-  @Handle(priority = EventPriority.HIGHEST, ignoreCancelled = false)
+  @ReceiveCancelledEvents
+  @Handle(priority = EventPriority.HIGHEST)
   public void on(PlayerInteractEvent e) {
-    InteractAction action = e.action();
-    if (action != InteractAction.RIGHT_CLICK_BLOCK && action != InteractAction.RIGHT_CLICK_AIR) {
+    if (!e.startsItemUse()) {
       return;
     }
 
@@ -140,7 +144,7 @@ public class PickaxeQuarrySense extends SimpleAdaptation<PickaxeQuarrySense.Conf
       return;
     }
     if (!p.isSneaking()) {
-      if (e.clickedBlock() != null && items().isInteractable(e.clickedBlock().type())) {
+      if (BlockClicks.opensBlock(e)) {
         return;
       }
       for (Adaptation<?> sibling : getSkill().getAdaptations()) {
@@ -161,6 +165,11 @@ public class PickaxeQuarrySense extends SimpleAdaptation<PickaxeQuarrySense.Conf
     }
 
     ItemRef hand = p.inventory().mainHand();
+    if (ItemKinds.isPickaxe(hand) && !isEligiblePickaxe(hand)) {
+      showPickaxeCostFailure(p);
+      HudStatus.show(p, this, Text.key("adapt.pickaxe.quarry_sense.weak_pickaxe"));
+      return false;
+    }
     if (!isEligiblePickaxe(hand) || p.hasCooldown(hand.type())
         || !scanCooldowns.isReady(p.uuid(), getCooldownTicks(level) * 50L)) {
       return false;
@@ -194,6 +203,7 @@ public class PickaxeQuarrySense extends SimpleAdaptation<PickaxeQuarrySense.Conf
     }
 
     PickaxePreferences.Materials filter = preference(p, PickaxePreferences.MATERIALS);
+    boolean anyOre = masterworked(p);
     ArrayList<BlockScan.Supplied> hiddenMatches = new ArrayList<>();
     for (HiddenVein vein : Integrations.hiddenVeins(origin, radius)) {
       Loc at = vein.location();
@@ -220,7 +230,8 @@ public class PickaxeQuarrySense extends SimpleAdaptation<PickaxeQuarrySense.Conf
         .maxSamples(checks)
         .maxResults(getMaxHighlights(level))
         .supply(hiddenMatches)
-        .matching((Id material) -> isQuarryOre(material) && filter.accepts(material))
+        .matching((Id material) -> (anyOre ? PickaxeVein.isOre(material) : isQuarryOre(material))
+            && filter.accepts(material))
         .onComplete((BlockScan.Result result) -> completeScan(p, pickaxeType, radius, result))
         .build();
     UUID scanId = request.submit(this, p.uuid());
@@ -271,6 +282,7 @@ public class PickaxeQuarrySense extends SimpleAdaptation<PickaxeQuarrySense.Conf
       p.setCooldown(pickaxeType, cooldownTicks);
       scanCooldowns.mark(playerId, cooldownTicks * 50L);
       showSuccessfulScan(p, scanRadius, ores.size());
+      OreReader.scanned(this, p);
     });
     if (!scheduled) {
       activeScans.remove(playerId, result.scan());
@@ -393,7 +405,7 @@ public class PickaxeQuarrySense extends SimpleAdaptation<PickaxeQuarrySense.Conf
   @Handle(priority = EventPriority.MONITOR)
   public void on(BlockBreakEvent e) {
     BlockRef block = e.block();
-    if (!isQuarryOre(block.type())) {
+    if (!PickaxeVein.isOre(block.type())) {
       return;
     }
     String key = "ore-" + block.x() + ":" + block.y() + ":" + block.z();
@@ -403,7 +415,7 @@ public class PickaxeQuarrySense extends SimpleAdaptation<PickaxeQuarrySense.Conf
     }
   }
 
-  @Handle(ignoreCancelled = false)
+  @Handle
   public void on(PlayerQuitEvent e) {
     UUID playerId = e.player().uuid();
     markerGenerations.merge(playerId, 1L, Long::sum);
@@ -548,7 +560,7 @@ public class PickaxeQuarrySense extends SimpleAdaptation<PickaxeQuarrySense.Conf
 
   private double getDurabilityCostPercent(int level) {
     return Math.max(getConfig().minDurabilityCostPercent,
-        getConfig().durabilityCostPercentBase - (getLevelPercent(level) * getConfig().durabilityCostPercentFactor));
+        getConfig().durabilityCostPercentBase - (costLevelPercent(level) * getConfig().durabilityCostPercentFactor));
   }
 
   private static ItemOps items() {

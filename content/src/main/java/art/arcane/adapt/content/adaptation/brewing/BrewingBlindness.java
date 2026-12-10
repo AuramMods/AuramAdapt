@@ -34,11 +34,13 @@ import art.arcane.adapt.api.item.BrewingRecipe;
 import art.arcane.adapt.api.item.Potions;
 import art.arcane.adapt.api.player.PlayerProfile;
 import art.arcane.adapt.api.text.Text;
-import art.arcane.adapt.api.item.Potions;
+import art.arcane.adapt.content.adaptation.stealth.LoseTarget;
 import art.arcane.adapt.content.declare.AdaptIds;
 import art.arcane.adapt.content.skill.BrewingDeclarations;
 import art.arcane.adapt.platform.advancement.AdvancementFrame;
 import art.arcane.adapt.platform.advancement.AdvancementVisibility;
+import art.arcane.adapt.platform.entity.LivingRef;
+import art.arcane.adapt.platform.entity.MobRef;
 import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.adapt.platform.event.EventPriority;
 import art.arcane.adapt.platform.event.Handle;
@@ -51,6 +53,7 @@ import art.arcane.adapt.platform.value.Rgb;
 
 public class BrewingBlindness extends SimpleAdaptation<BrewingBlindness.Config> {
   public static final Id ID = Id.adapt("brewing/blindness");
+  private static final Id BLINDNESS = Id.minecraft("blindness");
   public BrewingBlindness() {
     super(ID);
     registerConfiguration(Config.class);
@@ -70,7 +73,7 @@ public class BrewingBlindness extends SimpleAdaptation<BrewingBlindness.Config> 
         .icon(Id.minecraft("ink_sac"))
         .key("challenge_brewing_blindness_25")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
     registerMilestone("challenge_brewing_blindness_25", "brewing.blindness.potions-brewed", 25, 300);
   }
@@ -95,6 +98,10 @@ public class BrewingBlindness extends SimpleAdaptation<BrewingBlindness.Config> 
 
   @Handle(priority = EventPriority.MONITOR)
   public void on(PotionSplashEvent e) {
+    PlayerRef brewer = BrewingBrews.ownSplash(e, BLINDNESS);
+    if (brewer != null && masterworked(brewer) && getActiveLevel(brewer) > 0) {
+      dropTargets(e, brewer);
+    }
     Id potion = e.isCancelled() ? null : e.item().potionContents().map(PotionContents::potion).orElse(null);
     if (potion == null || (!AdaptIds.Potions.BLINDNESS.equals(potion)
         && !BrewingDeclarations.strong(AdaptIds.Potions.BLINDNESS).equals(potion))) {
@@ -103,6 +110,15 @@ public class BrewingBlindness extends SimpleAdaptation<BrewingBlindness.Config> 
     cue(e.potion().location(), FxCue.of(BrewingDeclarations.Cues.BLINDNESS_INK), FxPriority.COMBAT, FxKind.AESTHETIC,
         e.potion().shooter() instanceof PlayerRef thrower ? thrower : null, (FxEmitter fallback) -> {
         });
+  }
+
+  /** Masterwork: mobs your own Blindness splash reaches lose their target. */
+  private void dropTargets(PotionSplashEvent e, PlayerRef thrower) {
+    for (LivingRef living : e.affected().keySet()) {
+      if (living instanceof MobRef mob && canDamageTarget(thrower, mob)) {
+        LoseTarget.drop(mob);
+      }
+    }
   }
 
   @ConfigDescription("Brew a Potion of Blindness from Awkward Potion and Ink Sack.")

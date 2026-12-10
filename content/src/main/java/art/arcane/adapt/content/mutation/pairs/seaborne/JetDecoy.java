@@ -13,6 +13,7 @@ import art.arcane.adapt.api.mutation.BlockUse;
 import art.arcane.adapt.api.mutation.MutationSlot;
 import art.arcane.adapt.api.mutation.Outcome;
 import art.arcane.adapt.api.text.Format;
+import art.arcane.adapt.content.adaptation.seaborrne.SeaborneHydroJet;
 import art.arcane.adapt.content.adaptation.stealth.StealthShadowDecoy;
 import art.arcane.adapt.content.declare.AdaptIds;
 import art.arcane.adapt.content.mutation.pairs.PairAbility;
@@ -30,6 +31,7 @@ import java.util.Optional;
 public final class JetDecoy extends PairAbility<JetDecoy.Config> {
   public JetDecoy(MutationSlot slot) {
     super(slot, Config.class, Id.minecraft("carved_pumpkin"));
+    requires(SeaborneHydroJet.ID);
     SeaborneKit.onJet(this, this::jet);
   }
 
@@ -63,7 +65,7 @@ public final class JetDecoy extends PairAbility<JetDecoy.Config> {
       Optional<Decoy> spawned = DecoyPort.current().spawn(player, player.location(), DecoySpec.builder(AdaptIds.EntityStyles.SHADOW_DECOY)
           .lifetimeTicks(ticks)
           .mimicEquipment()
-          .lureRadius(getConfig().radius)
+          .lureRadius(getConfig().radius, StealthShadowDecoy.lures(this, player))
           .build());
       if (spawned.isPresent()) {
         Fx.attach(this, spawned.get().entity(), FxCue.of(SeaborneDeclarations.Cues.JET_DECOY), FxKind.AESTHETIC, player);

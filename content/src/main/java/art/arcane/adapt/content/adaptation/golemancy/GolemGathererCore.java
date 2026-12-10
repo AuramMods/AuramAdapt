@@ -34,6 +34,7 @@ import art.arcane.adapt.api.text.Format;
 import art.arcane.adapt.content.golem.GolemCapacity;
 import art.arcane.adapt.content.golem.GolemCoreBehaviors;
 import art.arcane.adapt.content.golem.GolemCoreType;
+import art.arcane.adapt.content.golem.GolemGroupPerks;
 import art.arcane.adapt.content.golem.GolemHandle;
 import art.arcane.adapt.content.golem.GolemMastery;
 import art.arcane.adapt.content.golem.NodeType;
@@ -141,9 +142,9 @@ public class GolemGathererCore extends SimpleAdaptation<GolemGathererCore.Config
   public boolean isPlayerPreferenceVisible(PlayerProfile player, PlayerPreference<?> preference) {
     Config config = getConfig();
     if (preference == GolemancyPreferences.MAGNET) {
-      return GathererRules.unlocked(getLevel(player), config.magnetLevel) && config.magnetRadius > 0D;
+      return GathererRules.unlocked(ownerEffectLevel(player.uuid()), config.magnetLevel) && config.magnetRadius > 0D;
     }
-    return preference != GolemancyPreferences.ABSORB_ORBS || GathererRules.essenceCap(config.essenceCapByLevel, getLevel(player)) > 0;
+    return preference != GolemancyPreferences.ABSORB_ORBS || GathererRules.essenceCap(config.essenceCapByLevel, ownerEffectLevel(player.uuid())) > 0;
   }
 
   @Override
@@ -176,6 +177,11 @@ public class GolemGathererCore extends SimpleAdaptation<GolemGathererCore.Config
     return owners.enabled(owner, GolemancyPreferences.ABSORB_ORBS);
   }
 
+  /** Overflow Lines, the Logistics group perk: Gatherers also empty hoppers and chest minecarts in their area. */
+  boolean overflowLines(UUID owner) {
+    return GolemGroupPerks.active(owner, GolemGroupPerks.LOGISTICS);
+  }
+
   private final class GathererCarry implements GolemCapacity.Source {
     @Override
     public String id() {
@@ -189,7 +195,7 @@ public class GolemGathererCore extends SimpleAdaptation<GolemGathererCore.Config
         return GolemCapacity.Contribution.NONE;
       }
       Config config = getConfig();
-      return GathererRules.carryBonus(cores, ownerLevel(handle.owner()), config.carryBonusLevel, config.carryBonusFraction);
+      return GathererRules.carryBonus(cores, ownerEffectLevel(handle.owner()), config.carryBonusLevel, config.carryBonusFraction);
     }
   }
 

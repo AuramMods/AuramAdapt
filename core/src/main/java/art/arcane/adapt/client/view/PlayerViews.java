@@ -22,8 +22,11 @@ import art.arcane.adapt.engine.world.PlayerAdaptation;
 import art.arcane.adapt.engine.world.PlayerData;
 import art.arcane.adapt.engine.world.PlayerSkillLine;
 import art.arcane.adapt.engine.xp.XP;
+import art.arcane.adapt.engine.gui.MasterworkGui;
 import art.arcane.adapt.engine.gui.SkillsGui;
+import art.arcane.adapt.engine.masterwork.SkillMasterworks;
 import art.arcane.adapt.platform.entity.PlayerRef;
+import art.arcane.adapt.platform.value.Id;
 import art.arcane.volmlib.util.localization.LanguageAudience;
 
 import java.util.ArrayList;
@@ -42,6 +45,8 @@ public final class PlayerViews {
     List<SkillLineView> skills = new ArrayList<>();
     Map<String, Integer> levels = new HashMap<>();
     List<PreferenceValue> preferences = new ArrayList<>();
+    PlayerRef ref = player.getPlayer();
+    boolean masterworkPermitted = ref != null && ref.hasPermission(MasterworkGui.PERMISSION);
     for (Skill<?> registered : registry.getSkills()) {
       Skill<?> skill = SkillMutations.listedSkill(registry, data, registered);
       if (skill == null) {
@@ -50,7 +55,7 @@ public final class PlayerViews {
       PlayerSkillLine stored = data.getSkillLineNullable(SkillHost.lineKey(skill));
       PlayerSkillLine line = stored == null ? new PlayerSkillLine() : stored;
       skills.add(new SkillLineView(SkillHost.lineKey(skill), line.getXp(), line.getLevel(), line.getLevelProgress(),
-          line.getXPForLevelUpAbsolute(), line.getKnowledge()));
+          line.getXPForLevelUpAbsolute(), line.getKnowledge(), masterwork(skill, data, masterworkPermitted)));
       preferences.add(new PreferenceValue(
           new PreferenceKey(PreferenceOwner.SKILL, SkillHost.lineKey(skill), CommonPreferences.SKILL_ENABLED.id()),
           PlayerPreferences.resolve(skill, data, CommonPreferences.SKILL_ENABLED).name()));
@@ -82,27 +87,61 @@ public final class PlayerViews {
         AestheticEffects.resolve(data).name()));
     preferences.add(new PreferenceValue(new PreferenceKey(PreferenceOwner.PLAYER, "", DarkMode.ID), DarkMode.SETTING.resolve(data).name()));
     preferences.sort(Comparator.comparing(PreferenceValue::key));
-    PlayerRef ref = player.getPlayer();
     PlayerAccess access = ref == null ? PlayerAccess.NONE
         : LanguageAudience.call(ref.uuid(), () -> access(registry, player, ref));
-    return new PlayerView(header(data), skills, levels, preferences, access);
+    return new PlayerView(header(data), skills, levels, preferences, access, data.getMasteries().stream().map(Id::toString).toList(),
+        capstones(registry, data));
+  }
+
+  private static List<String> capstones(SkillRegistry registry, PlayerData data) {
+    List<String> capstones = new ArrayList<>();
+    for (Skill<?> skill : registry.getSkills()) {
+      if (data.hasCapstone(skill.getId())) {
+        capstones.add(SkillHost.lineKey(skill));
+      }
+    }
+    return capstones;
+  }
+
+  /**
+   * Where {@code skill} stands on Masterwork for the player: masterworked whatever the permission, otherwise the
+   * chest menu's rules, and hidden without {@code permitted} or for a disabled skill.
+   */
+  static MasterworkState masterwork(Skill<?> skill, PlayerData data, boolean permitted) {
+    if (!skill.isEnabled()) {
+      return MasterworkState.HIDDEN;
+    }
+    if (!(skill instanceof MutatedSkill) && data.isMasterworked(skill.getId())) {
+      return MasterworkState.MASTERWORKED;
+    }
+    if (!permitted) {
+      return MasterworkState.HIDDEN;
+    }
+    return switch (SkillMasterworks.check(data, skill, AdaptConfig.get().getMutations())) {
+      case MASTERWORKED -> MasterworkState.AVAILABLE;
+      case MUTATED -> MasterworkState.MUTATED;
+      case LEVEL_TOO_LOW -> MasterworkState.LEVEL_TOO_LOW;
+      default -> MasterworkState.HIDDEN;
+    };
   }
 
   private static void addPreferences(List<PreferenceValue> preferences, Adaptation<?> adaptation, PlayerData data, int level) {
     for (PlayerPreference<?> preference : adaptation.getPlayerPreferences()) {
       preferences.add(new PreferenceValue(
           new PreferenceKey(PreferenceOwner.ADAPTATION, adaptation.getId().toString(), preference.id()),
-          PlayerPreferences.resolve(adaptation, data, level, preference).name()));
+          PlayerPreferences.resolve(adaptation, data, SkillMasterworks.effectLevel(data, adaptation, level), preference)
+              .name()));
     }
   }
 
   /**
-   * A cheap stamp of the stored numbers a view is built from: master xp, wisdom, region power bonus, and each
-   * skill line's xp, knowledge and paid adaptation levels. Equal data gives an equal stamp. Preferences, permissions
-   * and config are not covered.
+   * A cheap stamp of the stored numbers a view is built from: master xp, wisdom, region power bonus, the masterworked
+   * skills, and each skill line's xp, knowledge and paid adaptation levels. Equal data gives an equal stamp.
+   * Preferences, permissions and config are not covered.
    */
   public static long fingerprint(PlayerData data) {
     long stamp = Double.doubleToLongBits(data.getMasterXp());
+    stamp = 31L * stamp + data.getMasterworks().hashCode();
     stamp = 31L * stamp + data.getWisdom();
     stamp = 31L * stamp + data.getRegionPowerBonus();
     for (Map.Entry<String, PlayerSkillLine> entry : data.getSkillLines().entrySet()) {

@@ -44,6 +44,7 @@ import art.arcane.adapt.content.adaptation.unarmed.UnarmedFx;
 import art.arcane.adapt.content.skill.StealthDeclarations;
 import art.arcane.adapt.platform.advancement.AdvancementFrame;
 import art.arcane.adapt.platform.advancement.AdvancementVisibility;
+import art.arcane.adapt.platform.entity.LivingRef;
 import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.adapt.platform.event.EventPriority;
 import art.arcane.adapt.platform.event.Handle;
@@ -95,12 +96,12 @@ public class StealthShadowmeld extends SimpleAdaptation<StealthShadowmeld.Config
         .icon(Id.minecraft("black_wool"))
         .key("challenge_stealth_shadowmeld_100")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("sculk_shrieker"))
             .key("challenge_stealth_shadowmeld_1k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_stealth_shadowmeld_100", "stealth.shadowmeld.melds", 100, 350);
@@ -173,7 +174,7 @@ public class StealthShadowmeld extends SimpleAdaptation<StealthShadowmeld.Config
       }
       lastArmPress.remove(player.uuid());
     }
-    startSessionIfEligible(player);
+    startSessionIfEligible(player, true);
   }
 
   @Handle(priority = EventPriority.LOWEST)
@@ -197,6 +198,14 @@ public class StealthShadowmeld extends SimpleAdaptation<StealthShadowmeld.Config
   public void onAct(EntityDamageByEntityEvent e) {
     if (!(e.damager() instanceof PlayerRef player)) {
       return;
+    }
+    if (e.entity() instanceof LivingRef victim && e.finalDamage() >= victim.health()
+        && masterworked(player)) {
+      return;
+    }
+    MeldSession session = coordinator.get(player.uuid());
+    if (session != null) {
+      session.struck = true;
     }
     resetSession(player, true);
   }
@@ -224,7 +233,7 @@ public class StealthShadowmeld extends SimpleAdaptation<StealthShadowmeld.Config
       if (player == null) {
         continue;
       }
-      AdaptApi.scheduler().runEntity(player, () -> startSessionIfEligible(player));
+      AdaptApi.scheduler().runEntity(player, () -> startSessionIfEligible(player, player.isSneaking()));
     }
 
     for (MeldSession session : coordinator.takeRefreshes(MAX_SESSION_VISITS_PER_TICK)) {
@@ -255,9 +264,11 @@ public class StealthShadowmeld extends SimpleAdaptation<StealthShadowmeld.Config
       return;
     }
 
+    StealthCore core = stealth.get();
+    core.trackFor(player, this);
     boolean eligible = canRemainEligible(
         player.isSneaking(),
-        smokePellet.get().isConcealed(player) || stealth.get().isCurrentlyUndetected(player),
+        smokePellet.get().isConcealed(player) || core.isCurrentlyUndetected(player),
         session.melded
     );
     if (!eligible) {
@@ -270,7 +281,8 @@ public class StealthShadowmeld extends SimpleAdaptation<StealthShadowmeld.Config
       session.eligibleSince = now;
     }
     if (!session.melded) {
-      if (now - session.eligibleSince >= getMeldDelay(getActiveLevel(player))) {
+      long delay = getMeldDelay(getActiveLevel(player));
+      if (now - session.eligibleSince >= (session.struck ? Nightcloak.delay(this, player, delay) : delay)) {
         enterMeld(session);
       }
       return;
@@ -278,9 +290,10 @@ public class StealthShadowmeld extends SimpleAdaptation<StealthShadowmeld.Config
     applyInvisibility(session);
   }
 
-  private void startSessionIfEligible(PlayerRef player) {
+  /** {@code sneaking} is the event's state on a sneak press, which fires before the server flips the player's. */
+  private void startSessionIfEligible(PlayerRef player, boolean sneaking) {
     UUID playerId = player.uuid();
-    if (!player.isOnline() || !player.isSneaking() || getActiveLevel(player) <= 0
+    if (!player.isOnline() || !sneaking || getActiveLevel(player) <= 0
         || coordinator.contains(playerId)) {
       return;
     }
@@ -290,6 +303,7 @@ public class StealthShadowmeld extends SimpleAdaptation<StealthShadowmeld.Config
   private void enterMeld(MeldSession session) {
     PlayerRef player = session.player;
     session.melded = true;
+    session.struck = false;
     MELDED.add(session.id);
     HudStatus.toggle(session.id, this, true);
     applyInvisibility(session);
@@ -396,6 +410,8 @@ public class StealthShadowmeld extends SimpleAdaptation<StealthShadowmeld.Config
     private volatile long eligibleSince;
     private volatile boolean melded;
     private volatile boolean appliedInvisibility;
+    /** Whether the player's own attack broke the meld this session last formed. */
+    private volatile boolean struck;
 
     private MeldSession(PlayerRef player, UUID id) {
       this.player = player;

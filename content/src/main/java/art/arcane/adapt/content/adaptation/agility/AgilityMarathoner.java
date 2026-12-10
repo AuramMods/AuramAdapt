@@ -27,6 +27,7 @@ import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.text.Format;
 import art.arcane.adapt.platform.advancement.AdvancementFrame;
 import art.arcane.adapt.platform.advancement.AdvancementVisibility;
+import art.arcane.adapt.platform.entity.EffectInstance;
 import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.adapt.platform.event.EventPriority;
 import art.arcane.adapt.platform.event.Handle;
@@ -35,6 +36,7 @@ import art.arcane.adapt.platform.value.Id;
 
 public class AgilityMarathoner extends SimpleAdaptation<AgilityMarathoner.Config> {
   public static final Id ID = Id.adapt("agility/marathoner");
+  private static final Id SPEED = Id.minecraft("speed");
   public AgilityMarathoner() {
     super(ID);
     registerConfiguration(Config.class);
@@ -43,12 +45,12 @@ public class AgilityMarathoner extends SimpleAdaptation<AgilityMarathoner.Config
         .icon(Id.minecraft("leather_boots"))
         .key("challenge_agility_marathoner_5k")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("golden_boots"))
             .key("challenge_agility_marathoner_50k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_agility_marathoner_5k", "agility.marathoner.saturation-saved", 5000, 400);
@@ -84,9 +86,21 @@ public class AgilityMarathoner extends SimpleAdaptation<AgilityMarathoner.Config
     }
 
     e.setExhaustion(after);
-    double saved = before - after;
-    addStat(p, "agility.marathoner.saturation-saved", saved);
-    xpSilent(p, saved * getConfig().xpPerSaturationSaved, "agility:marathoner");
+    addStat(p, "agility.marathoner.saturation-saved", before - after);
+    xpSilent(p, (before - after) * getConfig().xpPerSaturationSaved, "agility:marathoner");
+    if (masterworked(p)) {
+      keepSpeed(p);
+    }
+  }
+
+  /** The masterwork: Speed I held while sprinting, never over a stronger or longer Speed. */
+  private void keepSpeed(PlayerRef p) {
+    int ticks = Math.max(1, getConfig().masterworkSpeedTicks);
+    EffectInstance active = p.effect(SPEED);
+    if (active != null && (active.amplifier() > 0 || active.isInfinite() || active.durationTicks() >= ticks)) {
+      return;
+    }
+    p.addEffect(EffectInstance.of(SPEED, ticks, 0).withParticles(false).withIcon(false));
   }
 
   public static boolean isSprintExhaustion(EntityExhaustionEvent.Reason reason, boolean sprinting) {
@@ -97,7 +111,7 @@ public class AgilityMarathoner extends SimpleAdaptation<AgilityMarathoner.Config
 
   private double getDrainReduction(int level) {
     return Math.min(getConfig().maxDrainReduction,
-        getConfig().drainReductionBase + (getLevelPercent(level) * getConfig().drainReductionFactor));
+        getConfig().drainReductionBase + (costLevelPercent(level) * getConfig().drainReductionFactor));
   }
 
   @ConfigDescription("Sprinting drains less saturation, letting you run further before hunger bites.")
@@ -110,6 +124,8 @@ public class AgilityMarathoner extends SimpleAdaptation<AgilityMarathoner.Config
     double maxDrainReduction = 0.6;
     @ConfigDoc(value = "Experience granted per unit of saturation saved.", impact = "Higher values reward long-distance sprinting with more skill xp.")
     double xpPerSaturationSaved = 0.6;
+    @ConfigDoc(value = "Masterwork: ticks of Speed I each sprint step keeps on a masterworked runner.", impact = "Higher values let the Speed outlast the sprint longer.")
+    int masterworkSpeedTicks = 40;
 
     public Config() {
       baseCost = 1;

@@ -18,6 +18,7 @@ import art.arcane.adapt.api.fx.FxPriority;
 import art.arcane.adapt.api.item.ItemKinds;
 import art.arcane.adapt.api.preference.CommonPreferences;
 import art.arcane.adapt.api.preference.PlayerPreference;
+import art.arcane.adapt.api.projectile.Thrown;
 import art.arcane.adapt.api.projectile.ThrownHit;
 import art.arcane.adapt.api.projectile.ThrownPort;
 import art.arcane.adapt.api.projectile.ThrownSpec;
@@ -56,6 +57,7 @@ import art.arcane.adapt.platform.value.Loc;
 import art.arcane.adapt.platform.value.Vec3;
 import art.arcane.adapt.platform.world.BlockRef;
 import art.arcane.adapt.platform.world.BlockStateRef;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.Map;
@@ -70,6 +72,7 @@ public class ExcavationClodHurler extends SimpleAdaptation<ExcavationClodHurler.
   public static final PlayerPreference<ExcavationPreferences.Trigger> TRIGGER = ExcavationPreferences.trigger("trigger",
       Text.key("adapt.excavation.preferences.excavationclodhurler.trigger"), ExcavationPreferences.Trigger.ALWAYS);
   private static final Id ENCHANT_SHARPNESS = Id.minecraft("sharpness");
+  private static final Id DIRT = Id.minecraft("dirt");
   private static final Map<String, Double> HEFT = Map.ofEntries(
       Map.entry("snow", 0.4D), Map.entry("snow_block", 0.5D),
       Map.entry("sand", 0.7D), Map.entry("red_sand", 0.7D),
@@ -104,10 +107,6 @@ public class ExcavationClodHurler extends SimpleAdaptation<ExcavationClodHurler.
 
     @Override
     public void hit(PlayerRef owner, LivingRef target) {
-      addStat(owner, "excavation.clod-hurler.hits", 1);
-      if (MobOrigin.paysKillReward(getSkill(), owner, target)) {
-        xp(owner, target.location(), getConfig().xpPerHit, "excavation:clod-hurler");
-      }
     }
 
     @Override
@@ -130,7 +129,6 @@ public class ExcavationClodHurler extends SimpleAdaptation<ExcavationClodHurler.
 
     @Override
     public void hitFx(PlayerRef owner, LivingRef target) {
-      BlockFling.hitFx(ExcavationClodHurler.this, owner, target);
     }
 
     @Override
@@ -153,6 +151,10 @@ public class ExcavationClodHurler extends SimpleAdaptation<ExcavationClodHurler.
   private record Aim(BlockRef block, BlockStateRef state, LivingRef target, double damage, long tick) {
   }
 
+  /** What a flung clod is made of and its flight, shared by every leg of a bounced clod. */
+  private record Clod(Id block, BlockStateRef state, ItemRef look, ExcavationClods.Flight flight) {
+  }
+
   public ExcavationClodHurler() {
     super(ID);
     registerConfiguration(Config.class);
@@ -162,7 +164,7 @@ public class ExcavationClodHurler extends SimpleAdaptation<ExcavationClodHurler.
         .icon(Id.minecraft("coarse_dirt"))
         .key("challenge_excavation_clod_hurler_500")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
     registerMilestone("challenge_excavation_clod_hurler_500", "excavation.clod-hurler.hits", 500, 600);
   }
@@ -204,7 +206,7 @@ public class ExcavationClodHurler extends SimpleAdaptation<ExcavationClodHurler.
     }
     double f = getLevelPercent(level);
     Vec3 from = block.center().position();
-    LivingRef target = nearestQuarry(p, from, range(f));
+    LivingRef target = nearestQuarry(p, from, range(f), null);
     if (target == null) {
       return;
     }
@@ -239,10 +241,9 @@ public class ExcavationClodHurler extends SimpleAdaptation<ExcavationClodHurler.
       addStat(p, "excavation.clod-hurler.thrown", 1);
       return;
     }
-    ItemRef look = lookOf(aim.state(), carried);
-    AxeThrow.Fling fling = new AxeThrow.Fling(carried, aim.state(), look, velocity, aim.damage(), true, true,
-        ticks + getConfig().flightGraceTicks);
-    if (!throwing.fling(p, spawn, fling, getConfig().maxInFlight)) {
+    Clod clod = new Clod(carried.type(), aim.state(), lookOf(aim.state(), carried),
+        new ExcavationClods.Flight(aim.damage()));
+    if (!fling(p, spawn, velocity, ticks, carried, true, clod)) {
       return;
     }
     e.items().remove(drop);
@@ -268,15 +269,10 @@ public class ExcavationClodHurler extends SimpleAdaptation<ExcavationClodHurler.
 
   private void landed(PlayerRef owner, ThrownHit hit, Aim aim, ItemRef carried, ExcavationClods.Flight flight) {
     Loc impact = hit.at();
-    flight.current(hit.thrown());
-    if (hit.entity() instanceof LivingRef target && isQuarry(target) && owner.isOnline()) {
-      ExcavationClods.publish(new ExcavationClods.Strike(owner, target, carried.type(), impact, flight));
-      AbilityDamage.deal(target, flight.damage(), owner);
-      addStat(owner, "excavation.clod-hurler.hits", 1);
-      if (MobOrigin.paysKillReward(getSkill(), owner, target)) {
-        xp(owner, target.location(), getConfig().xpPerHit, "excavation:clod-hurler");
-      }
-      BlockFling.hitFx(this, owner, target);
+    Thrown flying = hit.thrown();
+    flight.course((EntityRef next) -> flying.active() && flying.redirect(next));
+    if (hit.entity() instanceof LivingRef target) {
+      strike(owner, target, carried.type(), impact, flight);
     }
     ExcavationFidelity.cue(this, impact, "clod_impact", FxArgs.builder().id("block", carried.type()).build(),
         FxPriority.COMBAT, FxKind.AESTHETIC, owner,
@@ -292,51 +288,119 @@ public class ExcavationClodHurler extends SimpleAdaptation<ExcavationClodHurler.
     }
   }
 
+  /**
+   * Flings a clod where thrown blocks are unavailable. Its hits land through {@link #strike} like a thrown block's, and
+   * a bounce flings a second leg from above the mob it hit; only the first leg carries {@code carried}.
+   */
+  private boolean fling(PlayerRef p, Loc spawn, Vec3 velocity, int ticks, ItemRef carried, boolean keeps, Clod clod) {
+    AxeThrow.Fling fling = new AxeThrow.Fling(carried, clod.state(), clod.look(), velocity, clod.flight().damage(),
+        keeps, keeps, ticks + getConfig().flightGraceTicks, (PlayerRef owner, LivingRef target, Loc impact) -> {
+          clod.flight().course((EntityRef next) -> next instanceof LivingRef living && bounce(owner, target, living, clod));
+          strike(owner, target, clod.block(), impact, clod.flight());
+        });
+    return throwing.fling(p, spawn, fling, getConfig().maxInFlight);
+  }
+
+  private boolean bounce(PlayerRef owner, LivingRef from, LivingRef next, Clod clod) {
+    Loc spawn = from.location().add(0D, from.height() + 0.3D, 0D);
+    double distance = spawn.position().distance(BlockFling.aimPoint(next, 0));
+    int ticks = BlockFling.flightTicks(distance, getConfig().throwSpeed);
+    Vec3 velocity = BlockFling.launch(spawn.position(), BlockFling.aimPoint(next, ticks), ticks);
+    return fling(owner, spawn, velocity, ticks, clod.look().copy(), false, clod);
+  }
+
+  /** One clod landing on a mob, however it flew: the routes hear it, then it deals its damage and may bounce on. */
+  private void strike(PlayerRef owner, LivingRef target, Id block, Loc impact, ExcavationClods.Flight flight) {
+    if (!isQuarry(target) || !owner.isOnline()) {
+      return;
+    }
+    ExcavationClods.publish(new ExcavationClods.Strike(owner, target, block, impact, flight));
+    double dealt = flight.damage();
+    AbilityDamage.deal(target, dealt, owner);
+    if (!flight.unpaid()) {
+      addStat(owner, "excavation.clod-hurler.hits", 1);
+      if (MobOrigin.paysKillReward(getSkill(), owner, target)) {
+        xp(owner, target.location(), getConfig().xpPerHit, "excavation:clod-hurler");
+      }
+    }
+    BlockFling.hitFx(this, owner, target);
+    if (masterworked(owner)) {
+      LivingRef next = nearestQuarry(owner, target.location().position(), getConfig().masterworkBounceRange, target);
+      if (next != null) {
+        flight.bounceUnpaid(next, dealt * getConfig().masterworkBounceShare);
+      }
+    }
+  }
+
   @Handle(priority = EventPriority.MONITOR)
   public void on(ProjectileHitEvent e) {
     throwing.projectileHit(e);
   }
 
-  @Handle(priority = EventPriority.MONITOR, ignoreCancelled = false)
+  @Handle(priority = EventPriority.MONITOR)
   public void on(EntityRemoveEvent e) {
     throwing.entityRemoved(e);
   }
 
-  @Handle(priority = EventPriority.MONITOR, ignoreCancelled = false)
+  @Handle(priority = EventPriority.MONITOR)
   public void on(EntityDamageByEntityEvent e) {
     throwing.entityDamaged(e);
   }
 
-  @Handle(priority = EventPriority.MONITOR, ignoreCancelled = false)
+  @Handle(priority = EventPriority.MONITOR)
   public void on(EntityDeathEvent e) {
     throwing.entityDied(e);
   }
 
-  @Handle(ignoreCancelled = false)
+  @Handle
   public void on(ChunkEntitiesEvent e) {
     if (e.phase() == ChunkEntitiesEvent.Phase.LOAD) {
       throwing.sweep(e.entities());
     }
   }
 
-  @Handle(ignoreCancelled = false)
+  @Handle
   public void on(PlayerJoinEvent event) {
     throwing.joined(event.player());
   }
 
-  @Handle(ignoreCancelled = false)
+  @Handle
   public void on(PlayerQuitEvent event) {
     aims.remove(event.player().uuid());
     throwing.quit(event.player());
   }
 
-  private LivingRef nearestQuarry(PlayerRef p, Vec3 from, double range) {
+  /**
+   * Earthshaper: throws a dirt clod made from nothing at {@code target}. It hits like a dug dirt block and is spent
+   * wherever it lands, so it never becomes an item.
+   */
+  void hurlConjuredDirt(PlayerRef p, LivingRef target) {
+    int level = getActiveLevel(p);
+    BlockStateRef state = AdaptApi.platform().host().items().blockState(DIRT);
+    if (level <= 0 || state == null || !p.isOnline() || !isQuarry(target) || !target.world().equals(p.world())) {
+      return;
+    }
+    ItemRef dirt = AdaptApi.platform().host().items().create(DIRT);
+    Loc spawn = p.eyeLocation();
+    double distance = spawn.position().distance(BlockFling.aimPoint(target, 0));
+    int ticks = BlockFling.flightTicks(distance, getConfig().throwSpeed);
+    Vec3 velocity = BlockFling.launch(spawn.position(), BlockFling.aimPoint(target, ticks), ticks);
+    double damage = damage(heldDamage(p, p.inventory().mainHand()), heft(DIRT), distance, getLevelPercent(level),
+        getConfig());
+    fling(p, spawn, velocity, ticks, dirt, false, new Clod(DIRT, state, lookOf(state, dirt),
+        new ExcavationClods.Flight(damage)));
+  }
+
+  private @Nullable LivingRef nearestQuarry(PlayerRef p, Vec3 from, double range, @Nullable LivingRef except) {
     Box box = new Box(from.x() - range, from.y() - range, from.z() - range, from.x() + range, from.y() + range,
         from.z() + range);
     LivingRef nearest = null;
     double best = range * range;
     for (EntityRef entity : p.world().entitiesIn(box, (EntityRef candidate) -> candidate instanceof LivingRef)) {
       LivingRef living = (LivingRef) entity;
+      if (except != null && living.uuid().equals(except.uuid())) {
+        continue;
+      }
       double distance = living.location().position().distanceSquared(from);
       if (distance <= best && isQuarry(living) && p.hasLineOfSight(living) && canDamageTarget(p, living)) {
         nearest = living;
@@ -443,6 +507,10 @@ public class ExcavationClodHurler extends SimpleAdaptation<ExcavationClodHurler.
     int maxInFlight = 64;
     @ConfigDoc(value = "XP for each throw that hits a natural mob.", impact = "Higher values speed up Excavation from fighting with thrown blocks.")
     double xpPerHit = 4;
+    @ConfigDoc(value = "Blocks around a hit mob a masterworked clod looks for another hostile to bounce onto.", impact = "Higher values bounce farther.")
+    double masterworkBounceRange = 6;
+    @ConfigDoc(value = "Share of the clod's damage its masterworked bounce deals to the second mob.", impact = "Higher values make the bounce hit harder.")
+    double masterworkBounceShare = 0.5;
 
     public Config() {
       baseCost = 3;

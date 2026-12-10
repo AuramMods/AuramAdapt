@@ -82,7 +82,7 @@ public class HunterLuck extends SimpleAdaptation<HunterLuck.Config> {
         .icon(Id.minecraft("emerald"))
         .key("challenge_hunter_luck_200")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
     registerMilestone("challenge_hunter_luck_200", "hunter.luck.activations", 200, 300);
   }
@@ -120,7 +120,7 @@ public class HunterLuck extends SimpleAdaptation<HunterLuck.Config> {
     if (!preference(p, HunterPreferences.RESERVE).permits(p.foodLevel())) {
       return;
     }
-    int level = getActiveLevel(p);
+    int level = HunterStruck.raised(this, p, getActiveLevel(p));
     if (level <= 0
         || (AdaptApi.settings().hungerEffectPausesHunterAdaptations()
         && p.hasEffect(HUNGER))) {
@@ -131,8 +131,8 @@ public class HunterLuck extends SimpleAdaptation<HunterLuck.Config> {
       if (p.foodLevel() == 0) {
         starvePenalty(p, level);
       } else if (applyLuckBuff(p, level)) {
-        addPotionStacks(p, HUNGER, getConfig().baseHungerFromLevel - level,
-            getConfig().baseHungerDuration * level, getConfig().stackHungerPenalty);
+        addPotionStacks(p, HUNGER, getConfig().baseHungerFromLevel - costLevel(level),
+            getConfig().baseHungerDuration * costLevel(level), getConfig().stackHungerPenalty);
         recordActivation(p);
       }
       return;
@@ -193,7 +193,7 @@ public class HunterLuck extends SimpleAdaptation<HunterLuck.Config> {
     long now = System.currentTimeMillis();
     Long until = luckUntil.get(p.uuid());
     long remainingTicks = until == null ? 0L : Math.max(0L, (until - now) / 50L);
-    if (remainingTicks > 0L && !stackBuff) {
+    if (remainingTicks > 0L && !stackBuff && !masterworked(p)) {
       return false;
     }
 
@@ -223,7 +223,7 @@ public class HunterLuck extends SimpleAdaptation<HunterLuck.Config> {
 
   private void starvePenalty(PlayerRef p, int level) {
     if (getConfig().poisonPenalty) {
-      addPotionStacks(p, POISON, getConfig().basePoisonFromLevel - level,
+      addPotionStacks(p, POISON, getConfig().basePoisonFromLevel - costLevel(level),
           getConfig().baseHungerDuration, getConfig().stackPoisonPenalty);
       applyUnluckPenalty(p, level);
     }
@@ -249,7 +249,7 @@ public class HunterLuck extends SimpleAdaptation<HunterLuck.Config> {
     }
 
     AdaptAttributeService.get().applyTimed(p, getId().toString(), "unluck", Attributes.LUCK,
-        unluckAmount(getConfig().basePoisonFromLevel, level), AttributeOperation.ADD_VALUE, durationTicks);
+        unluckAmount(getConfig().basePoisonFromLevel, costLevel(level)), AttributeOperation.ADD_VALUE, durationTicks);
     unluckUntil.put(p.uuid(), now + (durationTicks * 50L));
   }
 

@@ -38,6 +38,7 @@ import art.arcane.adapt.api.preference.PlayerPreference;
 import art.arcane.adapt.api.text.Format;
 import art.arcane.adapt.api.text.Text;
 import art.arcane.adapt.api.text.TextFormat;
+import art.arcane.adapt.content.adaptation.stealth.StealthSmoke;
 import art.arcane.adapt.content.fx.Looks;
 import art.arcane.adapt.content.fx.TradeLooks;
 import art.arcane.adapt.content.skill.DiscoveryDeclarations;
@@ -72,19 +73,19 @@ public class DiscoveryXpResist extends SimpleAdaptation<DiscoveryXpResist.Config
         .icon(Id.minecraft("totem_of_undying"))
         .key("challenge_discovery_xp_resist_25")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("enchanted_golden_apple"))
             .key("challenge_discovery_xp_resist_250")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerAdvancement(AdaptAdvancement.builder()
         .icon(Id.minecraft("totem_of_undying"))
         .key("challenge_discovery_xp_resist_clutch")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
     registerMilestone("challenge_discovery_xp_resist_25", "discovery.xp-resist.saves", 25, 500);
     registerMilestone("challenge_discovery_xp_resist_250", "discovery.xp-resist.saves", 250, 2000);
@@ -95,6 +96,11 @@ public class DiscoveryXpResist extends SimpleAdaptation<DiscoveryXpResist.Config
   @Override
   public List<PlayerPreference<?>> getPlayerPreferences() {
     return List.of(CommonPreferences.ENABLED, XP_RESERVE);
+  }
+
+  @Override
+  public boolean scalesPastMaxLevel() {
+    return false;
   }
 
   @Override
@@ -131,20 +137,25 @@ public class DiscoveryXpResist extends SimpleAdaptation<DiscoveryXpResist.Config
     UUID id = p.uuid();
     if (cooldowns.isReady(id, COOLDOWN_MILLIS)) {
       int xpCost = getXpTaken(level);
-      if (preference(p, XP_RESERVE).amount() > 0 && p.level() - xpCost < preference(p, XP_RESERVE).amount()) {
+      int reserve = preference(p, XP_RESERVE).amount();
+      if (reserve > 0 && p.level() - xpCost < reserve) {
+        playCostFailure(p, xpCost + reserve);
         return;
       }
       double effectiveness = getEffectiveness(getLevelPercent(level));
       double originalDamage = e.damage();
       ExperienceLevelCharge defaultCharge = new ExperienceLevelCharge(p, xpCost);
       if (!payExperienceCost(p, "experience-levels", xpCost, defaultCharge::take)) {
-        playCostFailure(p);
+        playCostFailure(p, xpCost);
         return;
       }
       e.setDamage(Math.max(0D, e.damage() * (1D - effectiveness)));
       xp(p, 5);
       cooldowns.mark(id, COOLDOWN_MILLIS);
       addStat(p, "discovery.xp-resist.saves", 1);
+      if (masterworked(p)) {
+        StealthSmoke.shakeOff(p, getConfig().masterworkShakeOffRadius);
+      }
       if (defaultCharge.wasTaken()) {
         HudStatus.show(p, TextFormat.YELLOW + "-" + xpCost + " XP " + Text.key("adapt.gui.common.levels").resolve());
       }
@@ -213,12 +224,13 @@ public class DiscoveryXpResist extends SimpleAdaptation<DiscoveryXpResist.Config
     return true;
   }
 
-  private void playCostFailure(PlayerRef p) {
+  private void playCostFailure(PlayerRef p, int levels) {
     if (!failFxThrottle.isReady(p.uuid(), FAIL_FX_THROTTLE_MILLIS)) {
       return;
     }
 
     failFxThrottle.mark(p.uuid());
+    HudStatus.show(p, TextFormat.RED + Text.key("adapt.discovery.resist.needs").withMarkup("levels", String.valueOf(levels)).resolve());
     fx(p.location(), FxPriority.COMBAT, FxKind.FUNCTIONAL, p)
         .dustBurst(new Rgb(255, 0, 0), 10, 0.8D, 1.0F)
         .chord(Sounds.BLOCK_FUNGUS_BREAK, 0.6F, 0.6F, Sounds.BLOCK_GLASS_BREAK, 0.5F, 0.8F);
@@ -238,6 +250,8 @@ public class DiscoveryXpResist extends SimpleAdaptation<DiscoveryXpResist.Config
     double amplifier = 1.0;
     @ConfigDoc(value = "Controls Trigger Health Threshold for the Discovery Xp Resist adaptation.", impact = "Higher values usually increase intensity, limits, or frequency; lower values reduce it.")
     double triggerHealthThreshold = 10.0;
+    @ConfigDoc(value = "Masterwork: radius in blocks within which mobs targeting you lose track of you when Experimental Resistance saves you.", impact = "Higher values shake off mobs from farther away.")
+    double masterworkShakeOffRadius = 8.0;
 
     public Config() {
       baseCost = 5;

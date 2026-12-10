@@ -1,0 +1,38 @@
+# Masterwork text of enchanting: [skill.enchanting] masterwork_perk and masterwork_capstone, the names of its
+# Masteries ([skill.enchanting.mastery_perk] <mastery> is a Mastery's joint effect), and [enchanting.<adaptation>] masterwork
+
+[skill.enchanting]
+masterwork_perk = "Steady Anvil: anvils never refuse your work as too expensive. Prior work on an item adds nothing, and the level cost stops at {cap}."
+masterwork_capstone = "Anvil cost never goes above {cap} levels (was {was})."
+
+[skill.enchanting.mastery]
+grinders_art = "Grinder's Art"
+soulwright = "Soulwright"
+
+[skill.enchanting.mastery_perk]
+grinders_art = "Grindstone Recovery saves the highest-level enchantment, not a random one."
+soulwright = "Bonus XP from killing enchanted mobs also charges your enchant-upgrade book, wherever it sits."
+
+[enchanting.quick_enchant]
+masterwork = "A book with the same enchantment at the same level raises it one level, up to the vanilla maximum."
+
+[enchanting.offer_reroll]
+masterwork = "Sneak-right-click air to reroll a table you can see from far away, not just within 5 blocks."
+
+[enchanting.bookshelf_attunement]
+masterwork = "Attunement counts as a full shelf ring, so a bare table gives top-tier offers."
+
+[enchanting.curse_cleansing]
+masterwork = "Sneak-right-click a grindstone to strip Binding and Vanishing from your armor and held items."
+
+[enchanting.tome_rebinding]
+masterwork = "Drop a multi-enchant book while sneaking to split it anywhere, no anvil needed."
+
+[enchanting.soul_link]
+masterwork = "A kept item comes back in your main hand when that hand is empty."
+
+[enchanting.infusion_transfer]
+masterwork = "One right-click moves every compatible enchantment, paying the XP cost for each."
+
+[enchanting.echo_of_knowledge]
+masterwork = "An enchanted book in the off hand charges too."

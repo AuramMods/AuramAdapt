@@ -2,6 +2,7 @@ package art.arcane.adapt.mod.event;
 
 import art.arcane.adapt.platform.event.entity.EntityRemoveEvent;
 import art.arcane.adapt.platform.event.inventory.InventoryAction;
+import art.arcane.adapt.platform.event.inventory.InventoryClickEvent.BundleTransfer;
 import art.arcane.adapt.platform.event.inventory.InventoryKind;
 import art.arcane.adapt.platform.event.inventory.SlotKind;
 import art.arcane.adapt.platform.menu.ClickKind;
@@ -30,6 +31,7 @@ import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.inventory.LoomMenu;
 import net.minecraft.world.inventory.MerchantMenu;
 import net.minecraft.world.inventory.PlayerEnderChestContainer;
+import net.minecraft.world.inventory.ResultContainer;
 import net.minecraft.world.inventory.ResultSlot;
 import net.minecraft.world.inventory.ShulkerBoxMenu;
 import net.minecraft.world.inventory.Slot;
@@ -137,11 +139,12 @@ public final class ModEventMaps {
         return slot.container instanceof Inventory ? InventoryKind.PLAYER : kind(menu);
     }
 
-    static SlotKind slotKind(AbstractContainerMenu menu, Slot slot) {
+    static SlotKind slotKind(InventoryKind view, Slot slot) {
         if (slot == null) {
             return SlotKind.OUTSIDE;
         }
-        if (slot instanceof ResultSlot) {
+        // The container test also covers the crafter's output, which sits after the player rows at raw slot 45.
+        if (slot instanceof ResultSlot || slot.container instanceof ResultContainer) {
             return SlotKind.RESULT;
         }
         if (slot.container instanceof Inventory) {
@@ -154,16 +157,26 @@ public final class ModEventMaps {
             }
             return SlotKind.CONTAINER;
         }
-        if (menu instanceof InventoryMenu || menu instanceof CraftingMenu) {
-            return SlotKind.CRAFTING;
-        }
-        if (menu instanceof AbstractFurnaceMenu && slot.index == 1) {
-            return SlotKind.FUEL;
-        }
-        if (menu instanceof AbstractFurnaceMenu && slot.index == 2) {
-            return SlotKind.RESULT;
-        }
-        return SlotKind.CONTAINER;
+        return topSlotKind(view, slot.index);
+    }
+
+    /**
+     * Paper's InventoryView.getSlotType for a slot of the top inventory. Most vanilla output slots are not
+     * {@link ResultSlot}s (MerchantResultSlot, FurnaceResultSlot and the stonecutter, loom, cartography, grindstone and
+     * item-combiner outputs), so the index decides. Paper calls the brewing ingredient slot FUEL and the blaze powder
+     * slot CRAFTING. Spigot differs on smithing: it reports the addition slot, not the output, as the result.
+     */
+    private static SlotKind topSlotKind(InventoryKind view, int index) {
+        return switch (view) {
+            case FURNACE, SMOKER, BLAST_FURNACE -> index == 2 ? SlotKind.RESULT : index == 1 ? SlotKind.FUEL : SlotKind.CRAFTING;
+            case BREWING -> index == 3 ? SlotKind.FUEL : SlotKind.CRAFTING;
+            case ENCHANTING, BEACON -> SlotKind.CRAFTING;
+            case CRAFTING, WORKBENCH -> index == 0 ? SlotKind.RESULT : SlotKind.CRAFTING;
+            case ANVIL, CARTOGRAPHY, GRINDSTONE, MERCHANT -> index == 2 ? SlotKind.RESULT : SlotKind.CRAFTING;
+            case STONECUTTER -> index == 1 ? SlotKind.RESULT : SlotKind.CRAFTING;
+            case LOOM, SMITHING -> index == 3 ? SlotKind.RESULT : SlotKind.CRAFTING;
+            default -> SlotKind.CONTAINER;
+        };
     }
 
     static ClickKind clickKind(String input, int button) {
@@ -176,6 +189,41 @@ public final class ModEventMaps {
             case "PICKUP_ALL" -> ClickKind.DOUBLE_CLICK;
             default -> ClickKind.OTHER;
         };
+    }
+
+    enum StackContents {
+        EMPTY,
+        BUNDLE,
+        OTHER;
+
+        static StackContents of(ItemStack stack) {
+            if (stack.isEmpty()) {
+                return EMPTY;
+            }
+            return HookCompat.bundleContents(stack) ? BUNDLE : OTHER;
+        }
+    }
+
+    static BundleTransfer bundleTransfer(StackContents clicked, StackContents cursor, int button) {
+        // Vanilla lets the cursor item handle the click before the clicked item.
+        int occupiedButton = HookCompat.bundleOccupiedButton();
+        if (cursor == StackContents.BUNDLE) {
+            if (clicked == StackContents.EMPTY && button == 1) {
+                return BundleTransfer.TO_SLOT;
+            }
+            if (clicked != StackContents.EMPTY && button == occupiedButton) {
+                return BundleTransfer.TO_CURSOR;
+            }
+        }
+        if (clicked == StackContents.BUNDLE) {
+            if (cursor == StackContents.EMPTY && button == 1) {
+                return BundleTransfer.TO_CURSOR;
+            }
+            if (cursor != StackContents.EMPTY && button == occupiedButton) {
+                return BundleTransfer.TO_SLOT;
+            }
+        }
+        return BundleTransfer.NONE;
     }
 
     /** Bukkit's click-to-action table, computed before the click runs. */

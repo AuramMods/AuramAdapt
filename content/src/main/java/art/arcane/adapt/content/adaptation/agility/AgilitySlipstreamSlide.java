@@ -18,6 +18,7 @@
 
 package art.arcane.adapt.content.adaptation.agility;
 
+import art.arcane.adapt.content.skill.SkillAgility;
 import art.arcane.adapt.api.fx.FxArgs;
 import art.arcane.adapt.api.fx.FxCue;
 import art.arcane.adapt.api.fx.FxEmitter;
@@ -39,6 +40,7 @@ import art.arcane.adapt.api.fx.FxKind;
 import art.arcane.adapt.api.fx.FxPriority;
 import art.arcane.adapt.api.fx.Particles;
 import art.arcane.adapt.api.fx.Sounds;
+import art.arcane.adapt.api.hud.HudGlyph;
 import art.arcane.adapt.api.hud.HudStatus;
 import art.arcane.adapt.api.player.PlayerProfile;
 import art.arcane.adapt.api.preference.CommonPreferences;
@@ -68,6 +70,7 @@ import java.util.UUID;
 
 public class AgilitySlipstreamSlide extends SimpleAdaptation<AgilitySlipstreamSlide.Config> {
   public static final Id ID = Id.adapt("agility/slipstream_slide");
+  private static final String HUNGRY = "adapt.agility.slipstream_slide.hungry";
   public static final PlayerPreference<Control> CONTROL = PlayerPreference.of("control", Control.class, Control.TAP, List.of(
           new PlayerPreference.Choice<>(Control.TAP, Text.key("adapt.agilityslipstreamslide.preferences.preference_control_tap"), Id.minecraft("feather"), 1),
           new PlayerPreference.Choice<>(Control.HOLD, Text.key("adapt.agilityslipstreamslide.preferences.preference_control_hold"), Id.minecraft("leather_boots"), 1))).labelled(Text.key("adapt.agilityslipstreamslide.preferences.preference_control"));
@@ -91,12 +94,12 @@ public class AgilitySlipstreamSlide extends SimpleAdaptation<AgilitySlipstreamSl
         .icon(Id.minecraft("packed_ice"))
         .key("challenge_agility_slipstream_500")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("blue_ice"))
             .key("challenge_agility_slipstream_5k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_agility_slipstream_500", "agility.slipstream-slide.slides", 500, 400);
@@ -110,7 +113,7 @@ public class AgilitySlipstreamSlide extends SimpleAdaptation<AgilitySlipstreamSl
     kernel.sync(p, ID, new MotionTuning(level, Map.of(
         "speed", getSlideForce(level),
         "maxTicks", (double) Math.max(3, (int) (getSlideTicks(level) * preference(p, DURATION).multiplier())),
-        "cooldown", (double) Math.max(1L, getCooldownMillis(level) / 50L))));
+        "cooldown", (double) Math.max(1L, SkillAgility.flowCooldown(this, p, getCooldownMillis(level)) / 50L))));
   }
 
   private void slid(PlayerRef p, MotionResult result) {
@@ -123,8 +126,10 @@ public class AgilitySlipstreamSlide extends SimpleAdaptation<AgilitySlipstreamSl
     }
     AgilityStamina.spend(p, getConfig().hungerCost);
     int maxTicks = Math.max(3, (int) (getSlideTicks(level) * preference(p, DURATION).multiplier()));
-    HudStatus.cooldown(p, this, (maxTicks * 50L) + getCooldownMillis(level));
+    HudStatus.cooldown(p, this, (maxTicks * 50L) + SkillAgility.flowCooldown(this, p, getCooldownMillis(level)));
     addStat(p, "agility.slipstream-slide.slides", 1);
+    SkillAgility.flow(this, p, "slipstream-slide");
+    MomentumLine.slid(this, p);
     xp(p, getConfig().xpPerSlide);
     if (level >= getMaxLevel()) {
       slide.slowThroughKernel(p, getSlideTicks(level), getSlowDurationTicks(), slowAmount(getConfig().slowAmplifier));
@@ -218,12 +223,13 @@ public class AgilitySlipstreamSlide extends SimpleAdaptation<AgilitySlipstreamSl
     }
 
     UUID id = p.uuid();
-    long cooldownMillis = getCooldownMillis(level);
+    long cooldownMillis = SkillAgility.flowCooldown(this, p, getCooldownMillis(level));
     if (!slideCooldown.isReady(id, cooldownMillis)) {
       return;
     }
 
     if (p.foodLevel() <= 0) {
+      HudStatus.show(p, this, Text.key(HUNGRY));
       return;
     }
 
@@ -238,11 +244,25 @@ public class AgilitySlipstreamSlide extends SimpleAdaptation<AgilitySlipstreamSl
         Math.max(3, (int) (getSlideTicks(level) * preference(p, DURATION).multiplier())), getSlideFrictionReduction());
 
     addStat(p, "agility.slipstream-slide.slides", 1);
+    SkillAgility.flow(this, p, "slipstream-slide");
+    MomentumLine.slid(this, p);
     xp(p, getConfig().xpPerSlide);
 
     if (level >= getMaxLevel()) {
       slide.slowThrough(p, getSlideTicks(level), getSlowDurationTicks(), slowAmount(getConfig().slowAmplifier));
     }
+  }
+
+  /** Makes the next slide ready at once; a masterworked Roll Landing calls it after a roll. */
+  public void resetCooldown(PlayerRef p) {
+    if (getActiveLevel(p) <= 0) {
+      return;
+    }
+    slideCooldown.clear(p.uuid());
+    if (kernel.granted(p.uuid())) {
+      kernel.charge(p, kernel.state(p).charges(), 0);
+    }
+    HudStatus.clear(p.uuid(), this, HudGlyph.COOLDOWN);
   }
 
   private double getSlideForce(int level) {

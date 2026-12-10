@@ -18,6 +18,7 @@
 
 package art.arcane.adapt.content.adaptation.herbalism;
 
+import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.advancement.AdaptAdvancement;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.content.Adaptation;
@@ -49,6 +50,8 @@ public class HerbalismHungryHippo extends SimpleAdaptation<HerbalismHungryHippo.
   private static final Id GOLDEN_APPLE = Id.minecraft("golden_apple");
   private static final Id ENCHANTED_GOLDEN_APPLE = Id.minecraft("enchanted_golden_apple");
   private static final Id GOLDEN_CARROT = Id.minecraft("golden_carrot");
+  private static final Id HUNGER = Id.minecraft("hunger");
+  private static final Id POISON = Id.minecraft("poison");
   private static final Set<Id> FOOD = Set.of(
       Id.minecraft("apple"),
       Id.minecraft("baked_potato"),
@@ -66,9 +69,10 @@ public class HerbalismHungryHippo extends SimpleAdaptation<HerbalismHungryHippo.
       Id.minecraft("cookie"),
       Id.minecraft("dried_kelp"),
       Id.minecraft("golden_apple"),
+      Id.minecraft("enchanted_golden_apple"),
       Id.minecraft("glow_berries"),
       Id.minecraft("golden_carrot"),
-      Id.minecraft("honey_block"),
+      Id.minecraft("honey_bottle"),
       Id.minecraft("melon_slice"),
       Id.minecraft("mushroom_stew"),
       Id.minecraft("poisonous_potato"),
@@ -99,7 +103,7 @@ public class HerbalismHungryHippo extends SimpleAdaptation<HerbalismHungryHippo.
         .icon(Id.minecraft("golden_apple"))
         .key("challenge_herbalism_hippo_500")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
     registerMilestone("challenge_herbalism_hippo_500", "herbalism.hungry-hippo.bonus-saturation", 500, 400);
   }
@@ -107,6 +111,11 @@ public class HerbalismHungryHippo extends SimpleAdaptation<HerbalismHungryHippo.
   @Override
   public void addStats(int level, StatLines v) {
     statLore(v, TextFormat.GREEN, "+ ", "(" + (2 + level) + " +", 1);
+  }
+
+  @Override
+  public boolean scalesPastMaxLevel() {
+    return false;
   }
 
   @Handle(priority = EventPriority.NORMAL)
@@ -121,12 +130,19 @@ public class HerbalismHungryHippo extends SimpleAdaptation<HerbalismHungryHippo.
       return;
     }
 
-    int level = getLevel(p);
+    int level = getActiveLevel(p);
     int bonus = 2 + level;
+    ForagersTable.sate(this, p, p.foodLevel() + bonus - 20);
     feed(p, bonus);
     addStat(p, "herbalism.hungry-hippo.bonus-saturation", bonus);
     xp(p, 5);
     mealFx(this, p, food, level);
+    if (masterworked(p)) {
+      AdaptApi.scheduler().runEntity(p, () -> {
+        p.removeEffect(HUNGER);
+        p.removeEffect(POISON);
+      }, 1);
+    }
   }
 
   public static boolean isFood(Id type) {

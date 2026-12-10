@@ -59,12 +59,12 @@ public class BlockingShieldbearersResolve extends SimpleAdaptation<BlockingShiel
         .icon(Id.minecraft("shield"))
         .key("challenge_blocking_resolve_100")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("netherite_ingot"))
             .key("challenge_blocking_resolve_1k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_blocking_resolve_100", "blocking.shieldbearers-resolve.recoveries", 100, 600);
@@ -74,6 +74,11 @@ public class BlockingShieldbearersResolve extends SimpleAdaptation<BlockingShiel
   @Override
   public List<PlayerPreference<?>> getPlayerPreferences() {
     return List.of(CommonPreferences.ENABLED, BlockingPreferences.RESISTANCE, BlockingPreferences.RECOVERY);
+  }
+
+  @Override
+  public boolean scalesPastMaxLevel() {
+    return false;
   }
 
   @Override
@@ -120,7 +125,7 @@ public class BlockingShieldbearersResolve extends SimpleAdaptation<BlockingShiel
     setStorage(p, "resolveGuardUntil", now + getConfig().reprocessGuardMillis);
 
     int reduced = (int) Math.round(cooldown * (1.0D - getRecoverySpeed(level)));
-    reduced = Math.max(getConfig().minCooldownTicks, reduced);
+    reduced = masterworked(p) ? 0 : Math.max(getConfig().minCooldownTicks, reduced);
     if (reduced < cooldown && preferenceEnabled(p, BlockingPreferences.RECOVERY)) {
       p.setCooldown(BlockingShields.SHIELD, reduced);
     }

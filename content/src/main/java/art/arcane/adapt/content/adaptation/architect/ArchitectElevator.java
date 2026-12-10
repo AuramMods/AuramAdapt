@@ -39,6 +39,7 @@ import art.arcane.adapt.api.motion.MotionPort;
 import art.arcane.adapt.api.motion.MotionTuning;
 import art.arcane.adapt.api.preference.CommonPreferences;
 import art.arcane.adapt.api.preference.PlayerPreference;
+import art.arcane.adapt.api.protection.ProtectionProbes;
 import art.arcane.adapt.api.text.Text;
 import art.arcane.adapt.content.fx.Looks;
 import art.arcane.adapt.content.motion.MotionLedger;
@@ -119,12 +120,12 @@ public class ArchitectElevator extends SimpleAdaptation<ArchitectElevator.Config
         .icon(Id.minecraft("white_wool"))
         .key("challenge_architect_elevator_100")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("white_wool"))
             .key("challenge_architect_elevator_penthouse")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_architect_elevator_100", "architect.elevator.trips", 100, 300);
@@ -139,6 +140,12 @@ public class ArchitectElevator extends SimpleAdaptation<ArchitectElevator.Config
   @Override
   public void onPlayerPreferencesChanged(PlayerProfile profile) {
     riders.remove(profile.player().uuid());
+  }
+
+  /** The ride kernel carries the range it was granted with, so the next ride grants it again. */
+  @Override
+  public void onMasterworkChanged(PlayerRef player, boolean masterworked) {
+    riders.remove(player.uuid());
   }
 
   private boolean sneakAscent(PlayerRef player) {
@@ -163,7 +170,7 @@ public class ArchitectElevator extends SimpleAdaptation<ArchitectElevator.Config
     super.unregister();
   }
 
-  private static boolean isElevator(BlockRef b) {
+  public static boolean isElevator(BlockRef b) {
     return (NOTE_BLOCK.equals(b.type()) || ArchitectDeclarations.ELEVATOR.is(b))
         && b.hasData()
         && b.data().has(ELEVATOR_KEY);
@@ -304,7 +311,8 @@ public class ArchitectElevator extends SimpleAdaptation<ArchitectElevator.Config
     int level = getActiveLevel(player);
     if (level == 0) return 0;
     Config config = getConfig();
-    return config.baseDistance * (level * config.multiplier);
+    int distance = config.baseDistance * (level * config.multiplier);
+    return masterworked(player) ? Math.max(distance, config.masterworkDistance) : distance;
   }
 
   @Handle(priority = EventPriority.LOWEST)
@@ -451,7 +459,7 @@ public class ArchitectElevator extends SimpleAdaptation<ArchitectElevator.Config
       return;
 
     BlockRef target = block.relative(down ? BlockFace.DOWN : BlockFace.UP, distance);
-    if (!isElevator(target))
+    if (!isElevator(target) || !canInteract(player, target.location()) || !ProtectionProbes.attemptBlockUse(player, target))
       return;
 
     Loc loc = player.location().withY(target.y() + 1);
@@ -599,6 +607,8 @@ public class ArchitectElevator extends SimpleAdaptation<ArchitectElevator.Config
     int baseDistance = 32;
     @ConfigDoc(value = "Controls Multiplier for the Architect Elevator adaptation.", impact = "Higher values usually increase intensity, limits, or frequency; lower values reduce it.")
     int multiplier = 1;
+    @ConfigDoc(value = "How far above or below a masterworked player's new Elevator links to another, in blocks.", impact = "Higher values link Elevators farther apart.")
+    int masterworkDistance = 96;
 
     public Config() {
       baseCost = 3;

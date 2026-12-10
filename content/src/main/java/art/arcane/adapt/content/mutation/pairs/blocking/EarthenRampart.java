@@ -1,5 +1,6 @@
 package art.arcane.adapt.content.mutation.pairs.blocking;
 
+import art.arcane.adapt.api.content.ReceiveCancelledEvents;
 import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
@@ -23,7 +24,6 @@ import art.arcane.adapt.content.skill.BlockingDeclarations;
 import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.adapt.platform.event.EventPriority;
 import art.arcane.adapt.platform.event.Handle;
-import art.arcane.adapt.platform.event.player.InteractAction;
 import art.arcane.adapt.platform.event.player.PlayerInteractEvent;
 import art.arcane.adapt.platform.value.BlockFace;
 import art.arcane.adapt.platform.value.Id;
@@ -38,6 +38,9 @@ import java.util.List;
  * ground in front of you. It stops shots for a few seconds, then crumbles to nothing.
  */
 public final class EarthenRampart extends WallMoves<EarthenRampart.Config> {
+  private static final Id SNOW = Id.minecraft("snow");
+  private static final Id SNOW_BLOCK = Id.minecraft("snow_block");
+
   public EarthenRampart(MutationSlot slot) {
     super(slot, Config.class, Id.minecraft("coarse_dirt"));
   }
@@ -55,12 +58,11 @@ public final class EarthenRampart extends WallMoves<EarthenRampart.Config> {
     statLore(v, Format.duration(byLevel(getConfig().standTicksByLevel, level) * 50D, 0), 3);
   }
 
+  @ReceiveCancelledEvents
   @Handle(priority = EventPriority.MONITOR)
   public void raised(PlayerInteractEvent e) {
-    InteractAction action = e.action();
     PlayerRef p = e.player();
-    if ((action == InteractAction.RIGHT_CLICK_AIR || action == InteractAction.RIGHT_CLICK_BLOCK)
-        && BlockingShields.held(this, p) && getActiveLevel(p) > 0 && ground(p) != null) {
+    if (e.startsItemUse() && BlockingShields.held(this, p) && getActiveLevel(p) > 0 && ground(p) != null) {
       fire(p, null, p.location(), false);
     }
   }
@@ -72,7 +74,7 @@ public final class EarthenRampart extends WallMoves<EarthenRampart.Config> {
     if (ground == null) {
       return Outcome.MISSED;
     }
-    Id type = ground.type();
+    Id type = SNOW.equals(ground.type()) ? SNOW_BLOCK : ground.type();
     List<BlockRef> heaped = new ArrayList<>();
     int ticks = byLevel(getConfig().standTicksByLevel, use.level());
     for (BlockRef block : front(p, byLevel(getConfig().widthByLevel, use.level()), byLevel(getConfig().heightByLevel, use.level()), 2)) {

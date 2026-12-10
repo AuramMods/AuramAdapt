@@ -18,6 +18,7 @@
 
 package art.arcane.adapt.content.adaptation.tragoul;
 
+import art.arcane.adapt.content.skill.SkillTragOul;
 import art.arcane.adapt.api.advancement.AdaptAdvancement;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
@@ -67,12 +68,12 @@ public class TragoulLastRites extends SimpleAdaptation<TragoulLastRites.Config> 
         .icon(Id.minecraft("totem_of_undying"))
         .key("challenge_tragoul_last_rites_5")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("soul_torch"))
             .key("challenge_tragoul_last_rites_50")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_tragoul_last_rites_5", "tragoul.last-rites.deaths-defied", 5, 500);
@@ -129,11 +130,28 @@ public class TragoulLastRites extends SimpleAdaptation<TragoulLastRites.Config> 
       }
       HudStatus.cooldown(p.uuid(), this, now, cooldownMillis);
 
-      TragoulSpirit.enter(this, p, e, getConfig().spiritDurationTicks, getConfig().resistanceAmplifier,
-          getConfig().targetClearRadius);
+      int spiritTicks = getSkill() instanceof SkillTragOul tragoul
+          ? tragoul.spiritTicks(p, getConfig().spiritDurationTicks) : getConfig().spiritDurationTicks;
+      TragoulSpirit.enter(this, p, e, spiritTicks, getConfig().resistanceAmplifier, getConfig().targetClearRadius);
+      if (masterworked(p)) {
+        raiseServant(p);
+      }
       addStat(p, "tragoul.last-rites.deaths-defied", 1);
       xp(p, getConfig().xpPerSave);
     });
+  }
+
+  /** Masterwork: a save raises one free servant beside the player when they have Skeletal Servant. */
+  private void raiseServant(PlayerRef p) {
+    if (getSkill() == null) {
+      return;
+    }
+    for (Adaptation<?> adaptation : getSkill().getAdaptations()) {
+      if (adaptation instanceof TragoulSkeletalServant pack) {
+        pack.raiseFree(p);
+        return;
+      }
+    }
   }
 
   private long getCooldownMillis(int level) {

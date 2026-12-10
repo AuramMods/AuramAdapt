@@ -47,6 +47,7 @@ public final class EnchantBreaker extends PairAbility<EnchantBreaker.Config> {
 
   public EnchantBreaker(MutationSlot slot) {
     super(slot, Config.class, Id.minecraft("book"));
+    requires(KineticsBreachwright.ID);
   }
 
   @Override
@@ -66,7 +67,7 @@ public final class EnchantBreaker extends PairAbility<EnchantBreaker.Config> {
     super.unregister();
   }
 
-  @Handle(priority = EventPriority.HIGHEST, ignoreCancelled = false)
+  @Handle(priority = EventPriority.HIGHEST)
   public void on(EntityAttemptSmashAttackEvent e) {
     PlayerRef p = KineticsKit.smasher(e);
     if (p != null && !(e.target() instanceof PlayerRef) && getActiveLevel(p) > 0

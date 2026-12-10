@@ -11,11 +11,12 @@ import art.arcane.adapt.client.view.GuideView;
 import art.arcane.adapt.client.view.MutationSpreadView;
 import art.arcane.adapt.client.view.PlayerView;
 import art.arcane.adapt.client.view.PreferenceOwner;
+import art.arcane.adapt.engine.notification.AdaptHud;
 import art.arcane.adapt.localization.AdaptLanguage;
 import art.arcane.adapt.localization.catalog.GuiMessages;
 import art.arcane.adapt.pack.PackResources;
 import art.arcane.adapt.pack.menu.PackMenuHost;
-import art.arcane.adapt.pack.surface.PackPrompts;
+import art.arcane.adapt.api.internal.MenuPrompts;
 import art.arcane.adapt.pack.surface.PackSession;
 import art.arcane.adapt.pack.surface.PackSlot;
 import art.arcane.adapt.platform.entity.PlayerRef;
@@ -49,13 +50,13 @@ public final class PackScreens {
   private final PackMenuHost host;
   private final PackViews views;
   private final PackActions actions;
-  private final PackPrompts prompts;
+  private final MenuPrompts prompts;
   private final PackClock clock;
   private final Speaker speaker;
   private final Map<UUID, Long> heard = new ConcurrentHashMap<>();
   private final Map<UUID, PackViewer> viewers = new ConcurrentHashMap<>();
 
-  public PackScreens(PackMenuHost host, PackViews views, PackActions actions, PackPrompts prompts, PackClock clock,
+  public PackScreens(PackMenuHost host, PackViews views, PackActions actions, MenuPrompts prompts, PackClock clock,
                      Speaker speaker) {
     this.host = Objects.requireNonNull(host, "host");
     this.views = Objects.requireNonNull(views, "views");
@@ -117,11 +118,11 @@ public final class PackScreens {
     }
     CatalogIndex catalog = views.catalog(viewer);
     PlayerView player = views.player(viewer);
-    AdaptationView adaptation = catalog == null ? null : catalog.adaptation(adaptationId);
-    if (adaptation == null || player == null || !player.access().shows(adaptation.skillId(), adaptationId)) {
+    AdaptationView adaptation = catalog == null || player == null ? null : catalog.adaptation(adaptationId);
+    if (adaptation == null || !catalog.shows(player, adaptation)) {
       return false;
     }
-    return go(viewer, PackViewer.Screen.ADAPTATION, adaptation.skillId(), adaptationId);
+    return go(viewer, PackViewer.Screen.ADAPTATION, adaptation.skillId(), adaptation.id());
   }
 
   /**
@@ -314,6 +315,79 @@ public final class PackScreens {
     }
   }
 
+  /** Opens what masterworking {@code skillId} gives the viewer when they see that skill's Masterwork control. */
+  public boolean openMasterwork(PlayerRef viewer, String skillId) {
+    if (!book(viewer)) {
+      return false;
+    }
+    PackViewer state = state(viewer);
+    state.go(PackViewer.Screen.MASTERWORK);
+    state.skillId = skillId;
+    state.adaptationId = "";
+    return show(viewer, state);
+  }
+
+  /** Undoes the masterwork of {@code skillId} on the second click of the debug-mode undo at {@code slot}. */
+  void unmasterwork(PlayerRef viewer, String skillId, PackSlot slot) {
+    armed(viewer, PackMasterworkScreen.UNDO, slot, GuiMessages.PACK_CONFIRM_UNMASTERWORK, () -> {
+      String text = actions.unmasterwork(viewer, skillId);
+      if (text == null) {
+        refuse(viewer, AdaptLanguage.text(GuiMessages.CLIENT_UNAVAILABLE));
+        return;
+      }
+      sound(viewer, MenuSounds.Action.BACK);
+      notice(viewer, text);
+    });
+  }
+
+  /** Opens the own menu of the bought Mastery {@code masteryId} of {@code skillId} in place of the page. */
+  void openMasteryMenu(PlayerRef viewer, String skillId, String masteryId) {
+    if (!actions.openMasteryMenu(viewer, skillId, masteryId)) {
+      refuse(viewer, AdaptLanguage.text(GuiMessages.CLIENT_UNAVAILABLE));
+    }
+  }
+
+  /** Buys the Mastery {@code masteryId} of {@code skillId}, or with a null id its capstone, and shows the page again. */
+  void buyMastery(PlayerRef viewer, String skillId, String masteryId) {
+    if (actions.buyMastery(viewer, skillId, masteryId)) {
+      notice(viewer, "");
+    } else {
+      refuse(viewer, AdaptLanguage.text(GuiMessages.CLIENT_UNAVAILABLE));
+    }
+  }
+
+  /** Opens what masterworking {@code skillId} gives the viewer, where they confirm it. */
+  void masterwork(PlayerRef viewer, String skillId) {
+    PackViewer state = viewers.get(viewer.uuid());
+    if (state == null) {
+      return;
+    }
+    sound(viewer, MenuSounds.Action.OPEN);
+    state.go(PackViewer.Screen.MASTERWORK);
+    state.skillId = skillId;
+    state.adaptationId = "";
+    show(viewer, state);
+  }
+
+  /** Masterworks {@code skillId} from its confirmation and returns to the skill's page. */
+  void masterworkNow(PlayerRef viewer, String skillId) {
+    PackActions.Masterwork masterwork = actions.masterwork(viewer, skillId);
+    if (masterwork == null) {
+      refuse(viewer, AdaptLanguage.text(GuiMessages.CLIENT_UNAVAILABLE));
+      return;
+    }
+    if (masterwork.masterworked()) {
+      PackViewer state = viewers.get(viewer.uuid());
+      if (state != null) {
+        state.go(PackViewer.Screen.SKILL);
+      }
+      quiet(viewer);
+      notice(viewer, masterwork.text());
+      return;
+    }
+    refuse(viewer, masterwork.text());
+  }
+
   /** Shows the partner candidates in place of the spread, where the window has no room for both. */
   void partners(PlayerRef viewer, boolean shown) {
     PackViewer state = viewers.get(viewer.uuid());
@@ -350,6 +424,11 @@ public final class PackScreens {
    * instead. {@code slot}, when not null, plays the armed wash.
    */
   void armed(PlayerRef viewer, String control, PackSlot slot, TextKey label, Runnable confirmed) {
+    armed(viewer, control, slot, AdaptLanguage.text(label), confirmed);
+  }
+
+  /** {@link #armed(PlayerRef, String, PackSlot, TextKey, Runnable)} showing {@code notice} while armed. */
+  void armed(PlayerRef viewer, String control, PackSlot slot, String notice, Runnable confirmed) {
     PackViewer state = viewers.get(viewer.uuid());
     if (state == null) {
       return;
@@ -363,7 +442,7 @@ public final class PackScreens {
     sound(viewer, MenuSounds.Action.ARM);
     state.armedUntil = clock.now() + SEAL_WINDOW_MS;
     state.armedControl = control;
-    state.notice = AdaptLanguage.text(label);
+    state.notice = notice;
     long armed = state.armedUntil;
     show(viewer, state);
     if (slot != null && state.session != null && state.session.isOpen()) {
@@ -547,6 +626,7 @@ public final class PackScreens {
       case ADAPTATION -> PackAdaptationScreen.render(frame);
       case MUTATE -> PackMutateScreen.render(frame);
       case GUIDE -> PackGuideScreen.render(frame);
+      case MASTERWORK -> PackMasterworkScreen.render(frame);
     };
     if (page == null) {
       if (state.session != null && state.session == host.window(viewer)) {
@@ -557,7 +637,7 @@ public final class PackScreens {
     state.fingerprint = views.fingerprint(viewer);
     state.catalogRevision = catalog.catalog().revision();
     if (!state.notice.isEmpty()) {
-      viewer.sendActionBar(state.notice);
+      AdaptHud.actionBar(viewer, state.notice);
     }
     ChestMenu menu = page.menu().toBuilder().onClose((MenuSession closing) -> closed(viewer, state, closing)).build();
     PackSession open = host.window(viewer);

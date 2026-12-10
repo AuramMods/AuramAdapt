@@ -48,6 +48,7 @@ public final class ShieldComet extends PairAbility<ShieldComet.Config> {
 
   public ShieldComet(MutationSlot slot) {
     super(slot, Config.class, Id.minecraft("iron_door"));
+    requires(KineticsMeteorCadence.ID);
   }
 
   @Override
@@ -57,7 +58,7 @@ public final class ShieldComet extends PairAbility<ShieldComet.Config> {
     statLore(v, Format.pc(byLevel(getConfig().fallCutByLevel, level), 0), 3);
   }
 
-  @Handle(priority = EventPriority.HIGHEST, ignoreCancelled = false)
+  @Handle(priority = EventPriority.HIGHEST)
   public void on(EntityAttemptSmashAttackEvent e) {
     PlayerRef p = KineticsKit.smasher(e);
     if (p != null && getActiveLevel(p) > 0 && BlockingShields.isShield(p.inventory().offHand())

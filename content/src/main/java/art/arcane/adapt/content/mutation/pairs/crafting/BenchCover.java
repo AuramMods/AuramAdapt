@@ -1,6 +1,8 @@
 package art.arcane.adapt.content.mutation.pairs.crafting;
 
+import art.arcane.adapt.api.content.ReceiveCancelledEvents;
 import art.arcane.adapt.content.adaptation.blocking.BlockingShields;
+import art.arcane.adapt.content.adaptation.crafting.CraftingStations;
 import java.util.concurrent.atomic.AtomicReference;
 import art.arcane.adapt.platform.TaskHandle;
 import art.arcane.adapt.api.mob.AccentPort;
@@ -47,6 +49,7 @@ public final class BenchCover extends PairAbility<BenchCover.Config> {
 
   public BenchCover(MutationSlot slot) {
     super(slot, Config.class, Id.minecraft("scaffolding"));
+    requires(CraftingStations.ID);
   }
 
   @Override
@@ -60,9 +63,10 @@ public final class BenchCover extends PairAbility<BenchCover.Config> {
     super.unregister();
   }
 
-  @Handle(priority = EventPriority.MONITOR, ignoreCancelled = false)
+  @ReceiveCancelledEvents
+  @Handle(priority = EventPriority.MONITOR)
   public void on(PlayerInteractEvent e) {
-    if (PortableUse.clicks(e)) {
+    if (CraftingStations.opensStation(e)) {
       opened(e.player());
     }
   }
@@ -86,17 +90,17 @@ public final class BenchCover extends PairAbility<BenchCover.Config> {
     }
   }
 
-  @Handle(priority = EventPriority.MONITOR, ignoreCancelled = false)
+  @Handle(priority = EventPriority.MONITOR)
   public void on(InventoryCloseEvent e) {
     crafting.remove(e.player().uuid());
   }
 
-  @Handle(priority = EventPriority.MONITOR, ignoreCancelled = false)
+  @Handle(priority = EventPriority.MONITOR)
   public void on(PlayerQuitEvent e) {
     crafting.remove(e.player().uuid());
   }
 
-  @Handle(priority = EventPriority.MONITOR, ignoreCancelled = false)
+  @Handle(priority = EventPriority.MONITOR)
   public void on(PlayerDeathEvent e) {
     crafting.remove(e.player().uuid());
   }

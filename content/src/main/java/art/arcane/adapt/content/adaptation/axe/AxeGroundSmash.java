@@ -19,6 +19,7 @@
 package art.arcane.adapt.content.adaptation.axe;
 
 import art.arcane.adapt.content.fx.GearRigs;
+import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.advancement.AdaptAdvancement;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
@@ -70,13 +71,13 @@ public class AxeGroundSmash extends SimpleAdaptation<AxeGroundSmash.Config> {
         .icon(Id.minecraft("iron_axe"))
         .key("challenge_axe_ground_smash_500")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
     registerAdvancement(AdaptAdvancement.builder()
         .icon(Id.minecraft("netherite_axe"))
         .key("challenge_axe_ground_smash_5")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
     registerMilestone("challenge_axe_ground_smash_500", "axe.ground-smash.mobs-hit", 500, 500);
   }
@@ -178,9 +179,10 @@ public class AxeGroundSmash extends SimpleAdaptation<AxeGroundSmash.Config> {
 
   private void smash(PlayerRef p, int level) {
     double f = getLevelPercent(level);
-    double radius = getRadius(f);
+    double boost = Ironbark.boost(this, p);
+    double radius = getRadius(f) * boost;
     Loc center = p.location();
-    boolean rippled = smasher.smash(p, center, radius, getDamage(f), getFalloffDamage(f), getForce(f),
+    boolean rippled = smasher.smash(p, center, radius, getDamage(f) * boost, getFalloffDamage(f) * boost, getForce(f),
         getConfig().ignorePassiveMobs || preferenceEnabled(p, AxePreferences.IGNORE_PASSIVE));
     if (rippled) {
       fx(center, FxPriority.GAMEPLAY, FxKind.FUNCTIONAL, p)
@@ -195,6 +197,12 @@ public class AxeGroundSmash extends SimpleAdaptation<AxeGroundSmash.Config> {
     addStat(player, "axe.ground-smash.mobs-hit", totalHits);
     if (totalHits >= 5) {
       grantOnce(player, "challenge_axe_ground_smash_5");
+    }
+    AxeSunder sunder = masterworked(player) ? AxeSunder.of(getSkill()) : null;
+    if (sunder != null) {
+      for (LivingRef target : hits) {
+        AdaptApi.scheduler().runEntity(target, () -> sunder.shred(player, target));
+      }
     }
   }
 
@@ -213,8 +221,13 @@ public class AxeGroundSmash extends SimpleAdaptation<AxeGroundSmash.Config> {
         .start();
   }
 
+  /** The Ironbark amounts its joint-effect text names. */
+  public Map<String, String> ironbarkValues() {
+    return Map.of("boost", Format.pc(getConfig().masteryIronbarkBoostPerHeart, 0));
+  }
+
   public int getCooldownTime(double factor) {
-    return (int) (((1D - factor) * getConfig().cooldownTicksInverseLevelMultiplier) + getConfig().cooldownTicksBase);
+    return (int) (((1D - Math.min(1D, factor)) * getConfig().cooldownTicksInverseLevelMultiplier) + getConfig().cooldownTicksBase);
   }
 
   public double getRadius(double factor) {
@@ -251,6 +264,8 @@ public class AxeGroundSmash extends SimpleAdaptation<AxeGroundSmash.Config> {
     double cooldownTicksBase = 80;
     @ConfigDoc(value = "Controls Cooldown Ticks Inverse Level Multiplier for the Axe Ground Smash adaptation.", impact = "Higher values usually increase intensity, limits, or frequency; lower values reduce it.")
     double cooldownTicksInverseLevelMultiplier = 225;
+    @ConfigDoc(value = "Mastery Ironbark: extra smash radius and damage for each Bark Hide heart spent, as a fraction.", impact = "Higher values make a bark-fed smash wider and harder.")
+    double masteryIronbarkBoostPerHeart = 0.2;
 
     public Config() {
       baseCost = 5;

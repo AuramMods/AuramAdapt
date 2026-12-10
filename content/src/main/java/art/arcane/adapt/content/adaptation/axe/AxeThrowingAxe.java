@@ -48,6 +48,7 @@ import art.arcane.adapt.platform.advancement.AdvancementVisibility;
 import art.arcane.adapt.platform.entity.LivingRef;
 import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.adapt.platform.entity.ProjectileRef;
+import art.arcane.adapt.platform.item.ItemRef;
 import art.arcane.adapt.platform.event.EventPriority;
 import art.arcane.adapt.platform.event.Handle;
 import art.arcane.adapt.platform.event.block.BlockBreakEvent;
@@ -62,6 +63,8 @@ import art.arcane.adapt.platform.value.Id;
 import art.arcane.adapt.platform.value.Loc;
 import art.arcane.adapt.platform.value.Vec3;
 import java.util.List;
+import java.util.Map;
+import org.jetbrains.annotations.Nullable;
 
 public class AxeThrowingAxe extends SimpleAdaptation<AxeThrowingAxe.Config> {
   public static final Id ID = Id.adapt("axe/throwing_axe");
@@ -137,6 +140,13 @@ public class AxeThrowingAxe extends SimpleAdaptation<AxeThrowingAxe.Config> {
     }
 
     @Override
+    public @Nullable AxeThrow.ReturnSweep returnSweep(PlayerRef owner) {
+      return masterworked(owner) ? new AxeThrow.ReturnSweep(getConfig().masterworkReturnTargets,
+          getConfig().masterworkReturnDamageRatio, getConfig().masterworkReturnPathWidth,
+          getConfig().masterworkReturnDurabilityPerHit) : null;
+    }
+
+    @Override
     public void returnFx(PlayerRef owner) {
       Fx.cue(AxeThrowingAxe.this, owner.eyeLocation(), new FxCue(AxesDeclarations.CUE_THROW_RETURN, FxArgs.EMPTY),
           FxPriority.TRANSITION, FxKind.AESTHETIC, owner,
@@ -154,12 +164,12 @@ public class AxeThrowingAxe extends SimpleAdaptation<AxeThrowingAxe.Config> {
         .icon(Id.minecraft("iron_axe"))
         .key("challenge_axe_throw_500")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("netherite_axe"))
             .key("challenge_axe_throw_5k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_axe_throw_500", "axe.throwing-axe.hits", 500, 500);
@@ -194,7 +204,7 @@ public class AxeThrowingAxe extends SimpleAdaptation<AxeThrowingAxe.Config> {
     }
   }
 
-  @Handle(priority = EventPriority.HIGHEST, ignoreCancelled = false)
+  @Handle(priority = EventPriority.HIGHEST)
   public void on(PlayerInteractEvent e) {
     throwing.interact(e);
   }
@@ -214,27 +224,39 @@ public class AxeThrowingAxe extends SimpleAdaptation<AxeThrowingAxe.Config> {
     throwing.projectileHit(e);
   }
 
-  @Handle(priority = EventPriority.MONITOR, ignoreCancelled = false)
+  @Handle(priority = EventPriority.MONITOR)
   public void on(EntityRemoveEvent e) {
     throwing.entityRemoved(e);
   }
 
-  @Handle(priority = EventPriority.MONITOR, ignoreCancelled = false)
+  @Handle(priority = EventPriority.MONITOR)
   public void on(EntityDamageByEntityEvent e) {
     throwing.entityDamaged(e);
   }
 
-  @Handle(priority = EventPriority.MONITOR, ignoreCancelled = false)
+  @Handle(priority = EventPriority.HIGH)
+  public void onThrownStrike(EntityDamageByEntityEvent e) {
+    if (!(e.damager() instanceof PlayerRef owner) || !(e.entity() instanceof LivingRef target)
+        || !throwing.isThrowDamage(e) || !masterworked(owner)) {
+      return;
+    }
+    AxeShieldSplitter splitter = AxeShieldSplitter.of(getSkill());
+    if (splitter != null) {
+      splitter.splitThrown(e, owner, target);
+    }
+  }
+
+  @Handle(priority = EventPriority.MONITOR)
   public void on(EntityDeathEvent e) {
     throwing.entityDied(e);
   }
 
-  @Handle(ignoreCancelled = false)
+  @Handle
   public void on(PlayerJoinEvent event) {
     throwing.joined(event.player());
   }
 
-  @Handle(ignoreCancelled = false)
+  @Handle
   public void on(PlayerQuitEvent event) {
     throwing.quit(event.player());
   }
@@ -283,6 +305,14 @@ public class AxeThrowingAxe extends SimpleAdaptation<AxeThrowingAxe.Config> {
     double returnUnlockLevelPercent = 1.0;
     @ConfigDoc(value = "XP granted per thrown-axe hit on an entity.", impact = "Higher values accelerate skill progression from throwing.")
     double xpPerHit = 6;
+    @ConfigDoc(value = "Most creatures a returning axe strikes on its way back while the Axes skill is masterworked.", impact = "Higher values cut through larger crowds on the way back.")
+    int masterworkReturnTargets = 8;
+    @ConfigDoc(value = "Fraction of the throw damage each creature on the return path takes while masterworked.", impact = "Higher values make the return hit harder.")
+    double masterworkReturnDamageRatio = 0.5;
+    @ConfigDoc(value = "How far from the line between the impact and you a creature is struck on the return, in blocks.", impact = "Higher values widen the return path.")
+    double masterworkReturnPathWidth = 1.25;
+    @ConfigDoc(value = "Axe durability each creature struck on the return costs while masterworked.", impact = "Higher values wear the axe faster; the return never breaks it.")
+    int masterworkReturnDurabilityPerHit = 1;
 
     public Config() {
       baseCost = 3;

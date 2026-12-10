@@ -76,12 +76,12 @@ public class HerbalismHungryShield extends SimpleAdaptation<HerbalismHungryShiel
         .icon(Id.minecraft("bread"))
         .key("challenge_herbalism_shield_500")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("golden_apple"))
             .key("challenge_herbalism_shield_5k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_herbalism_shield_500", "herbalism.hungry-shield.damage-absorbed", 500, 400);
@@ -121,7 +121,7 @@ public class HerbalismHungryShield extends SimpleAdaptation<HerbalismHungryShiel
   private void absorb(PlayerRef p, EntityDamageEvent e) {
     int level = getActiveLevel(p);
     DamageCause cause = e.cause();
-    if (level <= 0 || !covers(cause, level, getConfig()) || !preferenceEnabled(p, switch (cause) {
+    if (level <= 0 || (!masterworked(p) && !covers(cause, level, getConfig())) || !preferenceEnabled(p, switch (cause) {
       case CONTACT, CRAMMING, DROWNING, SUFFOCATION, FLY_INTO_WALL, HOT_FLOOR, FREEZE -> BASICS;
       case ENTITY_ATTACK, ENTITY_SWEEP_ATTACK, THORNS -> MELEE;
       case FIRE, FIRE_TICK, LAVA, CAMPFIRE -> FIRE;

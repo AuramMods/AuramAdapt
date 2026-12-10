@@ -23,6 +23,7 @@ import art.arcane.adapt.api.ability.AbilityDamage;
 import art.arcane.adapt.api.advancement.AdaptAdvancement;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
+import art.arcane.adapt.api.content.Adaptation;
 import art.arcane.adapt.api.content.AdaptationConfig;
 import art.arcane.adapt.api.content.SimpleAdaptation;
 import art.arcane.adapt.api.content.StatLines;
@@ -40,8 +41,10 @@ import art.arcane.adapt.content.fx.Looks;
 import art.arcane.adapt.content.skill.DiscoveryDeclarations;
 import art.arcane.adapt.platform.advancement.AdvancementFrame;
 import art.arcane.adapt.platform.advancement.AdvancementVisibility;
+import art.arcane.adapt.platform.entity.EntityRef;
 import art.arcane.adapt.platform.entity.LivingRef;
 import art.arcane.adapt.platform.entity.PlayerRef;
+import art.arcane.adapt.platform.entity.ProjectileRef;
 import art.arcane.adapt.platform.event.EventPriority;
 import art.arcane.adapt.platform.event.Handle;
 import art.arcane.adapt.platform.event.entity.EntityDamageByEntityEvent;
@@ -50,9 +53,11 @@ import art.arcane.adapt.platform.value.Id;
 import art.arcane.adapt.platform.value.Loc;
 
 import java.util.List;
+import java.util.Map;
 
 public class DiscoveryFieldNotes extends SimpleAdaptation<DiscoveryFieldNotes.Config> {
   public static final Id ID = Id.adapt("discovery/field_notes");
+  private static final double CAP_EPSILON = 1.0E-6D;
   public static final PlayerPreference<CommonPreferences.Toggle> DAMAGE = CommonPreferences.toggle("species-damage", Text.key("adapt.discovery.preferences.discoveryfieldnotes.species-damage"), CommonPreferences.Toggle.ON);
 
   public DiscoveryFieldNotes() {
@@ -64,12 +69,12 @@ public class DiscoveryFieldNotes extends SimpleAdaptation<DiscoveryFieldNotes.Co
         .icon(Id.minecraft("writable_book"))
         .key("challenge_discovery_fieldnotes_25")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("written_book"))
             .key("challenge_discovery_fieldnotes_100")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_discovery_fieldnotes_25", "discovery.field-notes.species", 25, 500);
@@ -80,6 +85,11 @@ public class DiscoveryFieldNotes extends SimpleAdaptation<DiscoveryFieldNotes.Co
   @Override
   public List<PlayerPreference<?>> getPlayerPreferences() {
     return List.of(CommonPreferences.ENABLED, DAMAGE);
+  }
+
+  @Override
+  public boolean scalesPastMaxLevel() {
+    return false;
   }
 
   @Override
@@ -106,6 +116,10 @@ public class DiscoveryFieldNotes extends SimpleAdaptation<DiscoveryFieldNotes.Co
 
   @Handle(priority = EventPriority.HIGH, ignoreCancelled = true)
   public void on(EntityDamageByEntityEvent e) {
+    if (e.entity() instanceof PlayerRef defender && !AbilityDamage.fixed(e)) {
+      guardOwned(defender, e);
+      return;
+    }
     if (!(e.entity() instanceof LivingRef victim) || victim instanceof PlayerRef || AbilityDamage.fixed(e)) {
       return;
     }
@@ -125,8 +139,41 @@ public class DiscoveryFieldNotes extends SimpleAdaptation<DiscoveryFieldNotes.Co
     if (bonus <= 0) {
       return;
     }
+    bonus *= studyMultiplier(attacker, victim);
 
     e.setDamage(e.damage() + bonus);
+  }
+
+  /** Insight's masterwork study multiplier on {@code victim}; 1 when it is not studied. */
+  private double studyMultiplier(PlayerRef attacker, LivingRef victim) {
+    for (Adaptation<?> adaptation : getSkill().getAdaptations()) {
+      if (adaptation instanceof DiscoveryInsight insight) {
+        return insight.studyMultiplier(attacker.uuid(), victim.uuid());
+      }
+    }
+    return 1D;
+  }
+
+  /** Masterworked: the bonus banked against the attacking species also comes off the hits that species lands. */
+  private void guardOwned(PlayerRef defender, EntityDamageByEntityEvent e) {
+    EntityRef damager = e.damager() instanceof ProjectileRef projectile ? projectile.shooter() : e.damager();
+    if (!(damager instanceof LivingRef source) || source instanceof PlayerRef || !masterworked(defender)) {
+      return;
+    }
+    int level = getActiveLevel(defender);
+    if (level <= 0) {
+      return;
+    }
+    double cap = perSpeciesCap(getLevelPercent(level), getConfig().perSpeciesCapBase, getConfig().perSpeciesCapFactor);
+    double bonus = SpeciesNotes.bankedBonus(getPlayer(defender), source.type(), cap);
+    if (bonus > 0) {
+      e.setDamage(Math.max(0D, e.damage() - bonus));
+    }
+  }
+
+  /** The joint-effect values of Field Guide, by placeholder. */
+  public Map<String, String> fieldGuideValues() {
+    return Map.of("factor", Format.f(Math.max(1D, getConfig().fieldGuideProgressFactor), 1));
   }
 
   public void recordKillOwned(PlayerRef killer, Id species, Loc where) {
@@ -137,7 +184,7 @@ public class DiscoveryFieldNotes extends SimpleAdaptation<DiscoveryFieldNotes.Co
 
     PlayerProfile data = getPlayer(killer);
     double cap = perSpeciesCap(getLevelPercent(level), getConfig().perSpeciesCapBase, getConfig().perSpeciesCapFactor);
-    if (!SpeciesNotes.record(data, species, getConfig().bonusPerKill, cap)) {
+    if (!SpeciesNotes.record(data, species, FieldGuide.banked(this, killer, species, getConfig().bonusPerKill), cap)) {
       return;
     }
 
@@ -155,6 +202,16 @@ public class DiscoveryFieldNotes extends SimpleAdaptation<DiscoveryFieldNotes.Co
         })
         .onComplete(() -> fx(where, FxPriority.GAMEPLAY, FxKind.AESTHETIC, killer).particle(Particles.TOTEM, 10, 0, 0, 0, 0.2, 0.08))
         .start());
+  }
+
+  /** Whether the player's banked bonus against the species has reached the cap of their Field Notes level. */
+  public boolean capped(PlayerRef player, Id species) {
+    int level = getActiveLevel(player);
+    if (level <= 0) {
+      return false;
+    }
+    double cap = perSpeciesCap(getLevelPercent(level), getConfig().perSpeciesCapBase, getConfig().perSpeciesCapFactor);
+    return cap > 0D && SpeciesNotes.bankedBonus(getPlayer(player), species, cap) >= cap - CAP_EPSILON;
   }
 
   public static double perSpeciesCap(double levelPercent, double base, double factor) {
@@ -178,6 +235,8 @@ public class DiscoveryFieldNotes extends SimpleAdaptation<DiscoveryFieldNotes.Co
     double firstKillXpFactor = 240;
     @ConfigDoc(value = "Damage bonus banked against a species per kill until the cap is reached.", impact = "Higher values reach the per-species cap in fewer kills.")
     double bonusPerKill = 0.15;
+    @ConfigDoc(value = "Field Guide Mastery: what a kill banks is multiplied by this while Insight is reading that species.", impact = "Higher values fill a species' notes in fewer kills; the cap does not move.")
+    double fieldGuideProgressFactor = 2D;
     @ConfigDoc(value = "Controls Per Species Cap Base for the Discovery Field Notes adaptation.", impact = "Higher values usually increase intensity, limits, or frequency; lower values reduce it.")
     double perSpeciesCapBase = 0.5;
     @ConfigDoc(value = "Controls Per Species Cap Factor for the Discovery Field Notes adaptation.", impact = "Higher values usually increase intensity, limits, or frequency; lower values reduce it.")

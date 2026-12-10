@@ -18,6 +18,7 @@
 
 package art.arcane.adapt.content.adaptation.rift;
 
+import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.advancement.AdaptAdvancement;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.content.Adaptation;
@@ -45,6 +46,7 @@ import art.arcane.adapt.platform.event.Handle;
 import art.arcane.adapt.platform.event.player.InteractAction;
 import art.arcane.adapt.platform.event.player.PlayerInteractEvent;
 import art.arcane.adapt.platform.item.ItemRef;
+import art.arcane.adapt.platform.menu.WindowLook;
 import art.arcane.adapt.platform.value.Id;
 import art.arcane.adapt.platform.value.Loc;
 
@@ -58,6 +60,7 @@ public class RiftEnderchest extends SimpleAdaptation<RiftEnderchest.Config> {
           new PlayerPreference.Choice<>(Gesture.RIGHT_AIR, Text.key("adapt.riftenderchest.preferences.preference_gesture_right_air"), Id.minecraft("feather"), 1))).labelled(Text.key("adapt.riftenderchest.preferences.preference_gesture"));
   public static final PlayerPreference<CommonPreferences.Toggle> SNEAK = CommonPreferences.toggle("sneak", Text.key("adapt.riftenderchest.preferences.preference_sneak"), CommonPreferences.Toggle.OFF);
   private static final Id ENDER_CHEST = Id.minecraft("ender_chest");
+  private static final String TITLE = "adapt.window.ender_chest";
   private static final int COOLDOWN_TICKS = 100;
 
   public RiftEnderchest() {
@@ -70,7 +73,7 @@ public class RiftEnderchest extends SimpleAdaptation<RiftEnderchest.Config> {
         .icon(Id.minecraft("ender_chest"))
         .key("challenge_rift_enderchest_200")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
     registerMilestone("challenge_rift_enderchest_200", "rift.enderchest.opens", 200, 300);
   }
@@ -97,6 +100,11 @@ public class RiftEnderchest extends SimpleAdaptation<RiftEnderchest.Config> {
     }
 
     PlayerRef p = e.player();
+    if (action == InteractAction.LEFT_CLICK_AIR && p.isSneaking() && p.inventory().mainHand().type().isAir()
+        && masterworked(p) && hasActiveAdaptation(p)) {
+      openChest(p);
+      return;
+    }
     Gesture gesture = preference(p, GESTURE);
     if ((preferenceEnabled(p, SNEAK) && !p.isSneaking())
         || (gesture == Gesture.LEFT && action == InteractAction.RIGHT_CLICK_AIR)
@@ -140,7 +148,8 @@ public class RiftEnderchest extends SimpleAdaptation<RiftEnderchest.Config> {
           .chord(Sounds.PARTICLE_SOUL_ESCAPE, 1f, 0.8f, Sounds.BLOCK_ENDER_CHEST_OPEN, 1f, 1.0f, Sounds.BLOCK_AMETHYST_BLOCK_CHIME, 0.4f, 1.4f);
       RiftCues.coilRig(owner, origin.add(0D, -0.5D, 0D), p, 0.4D, 0.8D);
     });
-    p.openEnderChest();
+    String kit = owner.getSkillId().path();
+    AdaptApi.platform().menus().openEnderChest(p, Text.key(TITLE).resolve(p), new WindowLook(kit + ":ender_chest", kit, ENDER_CHEST));
   }
 
 

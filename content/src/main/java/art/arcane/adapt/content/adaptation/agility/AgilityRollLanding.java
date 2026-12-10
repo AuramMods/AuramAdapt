@@ -18,6 +18,7 @@
 
 package art.arcane.adapt.content.adaptation.agility;
 
+import art.arcane.adapt.content.skill.SkillAgility;
 import art.arcane.adapt.api.fx.FxArgs;
 import art.arcane.adapt.api.fx.FxCue;
 import art.arcane.adapt.api.fx.FxEmitter;
@@ -90,12 +91,12 @@ public class AgilityRollLanding extends SimpleAdaptation<AgilityRollLanding.Conf
         .icon(Id.minecraft("hay_block"))
         .key("challenge_agility_roll_100")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("slime_block"))
             .key("challenge_agility_roll_1000")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerAdvancement(AdaptAdvancement.builder()
@@ -132,7 +133,7 @@ public class AgilityRollLanding extends SimpleAdaptation<AgilityRollLanding.Conf
   @Override
   public void addStats(int level, StatLines v) {
     statLore(v, Format.pc(getFallReduction(level), 0), 1);
-    statLore(v, Format.duration(getInputWindowMillis(level), 1), 2);
+    statLore(v, Format.duration(getInputWindowMillis(level, false), 1), 2);
     statLore(v, TextFormat.YELLOW, "* ", Format.duration(getCooldownTicks(level) * 50D, 1), 3);
   }
 
@@ -168,11 +169,14 @@ public class AgilityRollLanding extends SimpleAdaptation<AgilityRollLanding.Conf
       }
 
       int level = getActiveLevel(p);
-      if (rollInputs.remaining(p.uuid(), getInputWindowMillis(level)) <= 0) {
+      boolean masterworked = masterworked(p);
+      if (rollInputs.remaining(p.uuid(), getInputWindowMillis(level, masterworked)) <= 0) {
         return;
       }
 
-      RollAbsorption absorption = computeRollAbsorption(e.damage(), getFallReduction(level), getHungerPerDamage(level), Math.max(0, p.foodLevel() - preference(p, FOOD_RESERVE).ordinal() * 4));
+      int availableFood = Math.max(0, p.foodLevel() - preference(p, FOOD_RESERVE).ordinal() * 4);
+      RollAbsorption absorption = computeRollAbsorption(e.damage(), getFallReduction(level),
+          getHungerPerDamage(p), availableFood);
       double absorbed = absorption.absorbed();
       if (absorbed <= 0) {
         return;
@@ -187,10 +191,15 @@ public class AgilityRollLanding extends SimpleAdaptation<AgilityRollLanding.Conf
       int cooldownTicks = getCooldownTicks(level);
       p.setCooldown(HAY_BLOCK, cooldownTicks);
       HudStatus.cooldown(p, this, cooldownTicks * 50L);
+      if (masterworked) {
+        AdaptApi.content().adaptation(AgilitySlipstreamSlide.ID).filter(AgilitySlipstreamSlide.class::isInstance)
+            .map(AgilitySlipstreamSlide.class::cast).ifPresent((AgilitySlipstreamSlide slide) -> slide.resetCooldown(p));
+      }
       if (!MotionGrant.live()) {
         roll.roll(p, getProneTicks(level), absorbed);
       }
       addStat(p, "agility.roll-landing.damage-prevented", absorbed);
+      SkillAgility.flow(this, p, "roll-landing");
       if (p.fallDistance() >= 30) {
         Loc landed = p.location();
         cue(landed, new FxCue(AgilityMotionIds.CUE_FEARLESS_ROLL, FxArgs.builder()
@@ -238,12 +247,13 @@ public class AgilityRollLanding extends SimpleAdaptation<AgilityRollLanding.Conf
     return Math.min(getConfig().maxReduction, getConfig().reductionBase + (getLevelPercent(level) * getConfig().reductionFactor));
   }
 
-  private long getInputWindowMillis(int level) {
-    return inputWindowMillis(getConfig().inputWindowMillisBase, getConfig().inputWindowMillisFactor, getLevelPercent(level));
+  private long getInputWindowMillis(int level, boolean masterworked) {
+    return inputWindowMillis(getConfig().inputWindowMillisBase, getConfig().inputWindowMillisFactor, getLevelPercent(level),
+        masterworked ? getConfig().masterworkInputWindowMultiplier : 1D);
   }
 
-  static long inputWindowMillis(double base, double factor, double levelPercent) {
-    return Math.max(60L, Math.round(base + (levelPercent * factor)));
+  static long inputWindowMillis(double base, double factor, double levelPercent, double multiplier) {
+    return Math.max(60L, Math.round((base + (levelPercent * factor)) * Math.max(1D, multiplier)));
   }
 
   static boolean shouldRecordRollInput(boolean sneaking, boolean onGround, boolean flying, boolean gliding, boolean descending) {
@@ -262,8 +272,9 @@ public class AgilityRollLanding extends SimpleAdaptation<AgilityRollLanding.Conf
     return fromY != null && toY != null && toY < fromY;
   }
 
-  private double getHungerPerDamage(int level) {
-    return Math.max(0.1, getConfig().hungerPerDamageBase - (getLevelPercent(level) * getConfig().hungerPerDamageReduction));
+  private double getHungerPerDamage(PlayerRef player) {
+    return Math.max(0.1, getConfig().hungerPerDamageBase
+        - (getLearnedLevelPercent(player) * getConfig().hungerPerDamageReduction));
   }
 
   private int getCooldownTicks(int level) {
@@ -302,6 +313,8 @@ public class AgilityRollLanding extends SimpleAdaptation<AgilityRollLanding.Conf
     double inputWindowMillisBase = 450;
     @ConfigDoc(value = "Extra crouch-input window granted at max level, in milliseconds.", impact = "Higher values make leveling widen the roll timing more.")
     double inputWindowMillisFactor = 350;
+    @ConfigDoc(value = "Multiplier on the crouch-input window while Agility is masterworked.", impact = "Higher values let masterworked players arm the roll earlier in a fall.")
+    double masterworkInputWindowMultiplier = 2.0;
     @ConfigDoc(value = "Controls Hunger Per Damage Base for the Agility Roll Landing adaptation.", impact = "Higher values usually increase intensity, limits, or frequency; lower values reduce it.")
     double hungerPerDamageBase = 1.4;
     @ConfigDoc(value = "Controls Hunger Per Damage Reduction for the Agility Roll Landing adaptation.", impact = "Higher values usually increase intensity, limits, or frequency; lower values reduce it.")

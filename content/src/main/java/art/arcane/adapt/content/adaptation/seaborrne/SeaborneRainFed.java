@@ -18,6 +18,7 @@ import art.arcane.adapt.content.skill.SeaborneDeclarations;
 import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.adapt.platform.event.EventPriority;
 import art.arcane.adapt.platform.event.Handle;
+import art.arcane.adapt.platform.event.entity.EntityRegainHealthEvent;
 import art.arcane.adapt.platform.event.player.EntityExhaustionEvent;
 import art.arcane.adapt.platform.event.player.PlayerQuitEvent;
 import art.arcane.adapt.platform.value.Id;
@@ -30,7 +31,8 @@ import java.util.UUID;
 /**
  * While you are in water or rain your own activity costs no hunger, and a level-scaled allowance per minute tops your
  * food and saturation back up. Natural regeneration, the Hunger effect and every ability's hunger cost still drain as
- * usual; the allowance is all that refills them, and the food it gives is boon food, never eaten food.
+ * usual, masterworked or not; the allowance is all that refills them, and the food it gives is boon food, never eaten
+ * food. The masterwork heals {@code masterworkHealPerMinute} health a minute while you are actually wet.
  */
 public class SeaborneRainFed extends SimpleAdaptation<SeaborneRainFed.Config> {
   public static final Id ID = Id.adapt("seaborne/rain_fed");
@@ -83,16 +85,16 @@ public class SeaborneRainFed extends SimpleAdaptation<SeaborneRainFed.Config> {
 
   @Handle(priority = EventPriority.HIGH, ignoreCancelled = true)
   public void on(EntityExhaustionEvent e) {
+    PlayerRef player = e.player();
     if (!HELD.contains(e.reason()) || e.exhaustion() <= 0F) {
       return;
     }
-    PlayerRef player = e.player();
     if (getActiveLevel(player) > 0 && fed(player, System.currentTimeMillis())) {
       e.setExhaustion(0F);
     }
   }
 
-  @Handle(priority = EventPriority.MONITOR, ignoreCancelled = false)
+  @Handle(priority = EventPriority.MONITOR)
   public void on(PlayerQuitEvent e) {
     forget(e.player());
   }
@@ -115,6 +117,9 @@ public class SeaborneRainFed extends SimpleAdaptation<SeaborneRainFed.Config> {
     if (!fed(player, now)) {
       feed.allowance = 0D;
       return;
+    }
+    if (masterworked(player) && SeaborneWet.isWet(player)) {
+      player.regainHealth(Math.max(0D, getConfig().masterworkHealPerMinute) * seconds / 60D, EntityRegainHealthEvent.Reason.MAGIC);
     }
     feed.allowance = Math.min(Math.max(1D, getRefillPerMinute(level)),
         feed.allowance + getRefillPerMinute(level) * seconds / 60D);
@@ -150,7 +155,8 @@ public class SeaborneRainFed extends SimpleAdaptation<SeaborneRainFed.Config> {
       return true;
     }
     long grace = getGraceMillis(getActiveLevel(player));
-    boolean lingering = grace > 0L && feed.wetAt > 0L && now - feed.wetAt <= grace;
+    boolean lingering = (grace > 0L && feed.wetAt > 0L && now - feed.wetAt <= grace)
+        || Tideguard.lingers(this, player, feed.wetAt, now);
     if (!lingering) {
       feed.shown = false;
     }
@@ -196,6 +202,8 @@ public class SeaborneRainFed extends SimpleAdaptation<SeaborneRainFed.Config> {
     double graceMillisAtFirstLevel = 5000;
     @ConfigDoc(value = "Grace after drying off at the top level, in milliseconds.", impact = "Higher values keep you fed longer on land at the top level.")
     double graceMillisAtTopLevel = 15000;
+    @ConfigDoc(value = "Masterwork: health points healed each minute while a masterworked player is in water or rain.", impact = "Higher values heal masterworked players faster while wet.")
+    double masterworkHealPerMinute = 2;
 
     public Config() {
       baseCost = 3;

@@ -5,6 +5,7 @@ import art.arcane.adapt.api.fx.FxEmitter;
 import art.arcane.adapt.api.fx.FxCue;
 import art.arcane.adapt.api.world.SurfaceSpec;
 import art.arcane.adapt.api.world.SurfacePort;
+import art.arcane.adapt.api.world.TemporaryBlocks;
 import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.content.adaptation.architect.ArchitectFoundation;
 import art.arcane.adapt.api.config.ConfigDescription;
@@ -59,6 +60,7 @@ public final class LavaFooting extends PairAbility<LavaFooting.Config> {
 
   public LavaFooting(MutationSlot slot) {
     super(slot, Config.class, Id.minecraft("smooth_basalt"));
+    requires(ArchitectFoundation.ID);
   }
 
   @Override
@@ -78,10 +80,7 @@ public final class LavaFooting extends PairAbility<LavaFooting.Config> {
   @Override
   public void unregister() {
     for (BlockRef block : basalt.clear()) {
-      unjournal(block);
-      if (BASALT.equals(block.type())) {
-        block.setType(LAVA, true);
-      }
+      release(block, chunkData(block));
     }
     super.unregister();
   }
@@ -116,7 +115,7 @@ public final class LavaFooting extends PairAbility<LavaFooting.Config> {
     }
   }
 
-  @Handle(priority = EventPriority.HIGHEST)
+  @Handle(priority = EventPriority.LOWEST)
   public void on(BlockBreakEvent e) {
     if (basalt.contains(e.block())) {
       e.setCancelled(true);
@@ -165,6 +164,7 @@ public final class LavaFooting extends PairAbility<LavaFooting.Config> {
     }
     lava.setType(BASALT, false);
     basalt.add(lava);
+    TemporaryBlocks.hold(lava);
     laid.put(player.uuid(), used + 1);
     melt(player, lava);
     fx(lava.center(), FxPriority.TRAIL, FxKind.AESTHETIC, player)
@@ -179,16 +179,14 @@ public final class LavaFooting extends PairAbility<LavaFooting.Config> {
       if (!basalt.contains(block)) {
         return;
       }
-      if (player.isOnline() && player.world().equals(block.world())
+      DataHolder data = chunkData(block);
+      if (data != null && player.isOnline() && player.world().equals(block.world())
           && Footing.under(player).equals(block)) {
         melt(player, block);
         return;
       }
       basalt.remove(block);
-      unjournal(block);
-      if (BASALT.equals(block.type())) {
-        block.setType(LAVA, true);
-      }
+      release(block, data);
     }, (int) (getConfig().meltMillis / 50L));
   }
 
@@ -202,8 +200,15 @@ public final class LavaFooting extends PairAbility<LavaFooting.Config> {
     return ((block.y() - block.world().minHeight()) << 8) | ((block.z() & 15) << 4) | (block.x() & 15);
   }
 
+  private static DataHolder chunkData(BlockRef block) {
+    return block.world().chunkData(block.x() >> 4, block.z() >> 4);
+  }
+
   private static boolean journal(BlockRef block) {
-    DataHolder data = block.world().chunkData(block.x() >> 4, block.z() >> 4);
+    DataHolder data = chunkData(block);
+    if (data == null) {
+      return false;
+    }
     int encoded = encode(block);
     int[] journal = data.get(JOURNAL);
     if (journal == null) {
@@ -224,13 +229,26 @@ public final class LavaFooting extends PairAbility<LavaFooting.Config> {
     return true;
   }
 
-  private static void unjournal(BlockRef block) {
-    DataHolder data = block.world().chunkData(block.x() >> 4, block.z() >> 4);
+  private static void release(BlockRef block, DataHolder data) {
+    TemporaryBlocks.release(block);
+    // An unloaded chunk keeps the recovery entry until its next load.
+    if (data != null) {
+      restore(block, data);
+    }
+  }
+
+  private static void restore(BlockRef block, DataHolder data) {
+    if (BASALT.equals(block.type())) {
+      block.setType(LAVA, true);
+    }
+    unjournal(data, encode(block));
+  }
+
+  private static void unjournal(DataHolder data, int encoded) {
     int[] journal = data.get(JOURNAL);
     if (journal == null) {
       return;
     }
-    int encoded = encode(block);
     int[] kept = Arrays.stream(journal).filter((int entry) -> entry != encoded).toArray();
     if (kept.length == 0) {
       data.remove(JOURNAL);
@@ -246,10 +264,11 @@ public final class LavaFooting extends PairAbility<LavaFooting.Config> {
 
   /** Melts journaled basalt no running footing holds, as a restart or crash leaves it. */
   private void recover(WorldRef world, ChunkPos chunk) {
-    if (!world.isChunkLoaded(chunk.x(), chunk.z())) {
+    DataHolder data = world.chunkData(chunk.x(), chunk.z());
+    if (data == null) {
       return;
     }
-    int[] journal = world.chunkData(chunk.x(), chunk.z()).get(JOURNAL);
+    int[] journal = data.get(JOURNAL);
     if (journal == null) {
       return;
     }
@@ -259,10 +278,7 @@ public final class LavaFooting extends PairAbility<LavaFooting.Config> {
       if (basalt.contains(block)) {
         continue;
       }
-      unjournal(block);
-      if (BASALT.equals(block.type())) {
-        block.setType(LAVA, true);
-      }
+      restore(block, data);
     }
   }
 

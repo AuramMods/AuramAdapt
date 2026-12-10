@@ -24,6 +24,7 @@ import art.arcane.adapt.api.advancement.AdaptAdvancement;
 import art.arcane.adapt.api.attribute.Attributes;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
+import art.arcane.adapt.api.content.Adaptation;
 import art.arcane.adapt.api.content.AdaptationConfig;
 import art.arcane.adapt.api.content.PlatformNeed;
 import art.arcane.adapt.api.content.SimpleAdaptation;
@@ -95,14 +96,14 @@ public class BlockingBastionStance extends SimpleAdaptation<BlockingBastionStanc
         .icon(Id.minecraft("shield"))
         .key("challenge_blocking_bastion_500")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
     registerMilestone("challenge_blocking_bastion_500", "blocking.bastion-stance.projectiles-softened", 500, 500);
     registerAdvancement(AdaptAdvancement.builder()
         .icon(Id.minecraft("shield"))
         .key("challenge_blocking_bastion_10")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
   }
 
@@ -155,6 +156,9 @@ public class BlockingBastionStance extends SimpleAdaptation<BlockingBastionStanc
       hardParry(defender);
       xp(defender, getConfig().xpOnNegate);
       addStat(defender, "blocking.bastion-stance.projectiles-softened", 1);
+      if (masterworked(defender)) {
+        feedCounterGuard(defender);
+      }
       return;
     }
 
@@ -162,6 +166,15 @@ public class BlockingBastionStance extends SimpleAdaptation<BlockingBastionStanc
     softenPuff(defender);
     xp(defender, e.damage() * getConfig().xpPerMitigatedDamage);
     addStat(defender, "blocking.bastion-stance.projectiles-softened", 1);
+  }
+
+  private void feedCounterGuard(PlayerRef defender) {
+    for (Adaptation<?> adaptation : getSkill().getAdaptations()) {
+      if (adaptation instanceof BlockingCounterGuard counter) {
+        counter.addStack(defender);
+        return;
+      }
+    }
   }
 
   private void hardParry(PlayerRef defender) {
@@ -273,10 +286,11 @@ public class BlockingBastionStance extends SimpleAdaptation<BlockingBastionStanc
   }
 
   private boolean isBastionStance(PlayerRef p, int level) {
-    return level > 0 && p.isBlocking() && (!preferenceEnabled(p, BlockingPreferences.SNEAK_STANCE) || p.isSneaking()) && BlockingShields.held(this, p);
+    return level > 0 && (p.isBlocking() || ShieldLine.sneakStance(this, p)) && (!preferenceEnabled(p, BlockingPreferences.SNEAK_STANCE) || p.isSneaking())
+        && BlockingShields.held(this, p);
   }
 
-  private double getKnockbackReduction(int level) {
+  double getKnockbackReduction(int level) {
     return Math.min(getConfig().maxKnockbackReduction, getConfig().knockbackReductionBase + (getLevelPercent(level) * getConfig().knockbackReductionFactor));
   }
 

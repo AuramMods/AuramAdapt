@@ -14,6 +14,7 @@ import art.arcane.adapt.api.player.PlayerProfile;
 import art.arcane.adapt.api.preference.CommonPreferences;
 import art.arcane.adapt.api.preference.PlayerPreference;
 import art.arcane.adapt.api.preference.PreferenceToggleGroup;
+import art.arcane.adapt.api.text.Text;
 import art.arcane.adapt.platform.protection.ProtectionCheck;
 import art.arcane.adapt.platform.entity.EntityRef;
 import art.arcane.adapt.platform.entity.LivingRef;
@@ -29,6 +30,7 @@ import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.IntConsumer;
 import java.util.function.Predicate;
@@ -98,6 +100,15 @@ public interface Adaptation<T extends AdaptationConfig> extends ContentComponent
   /** The highest level a player can learn; at least 1. */
   int getMaxLevel();
 
+  /**
+   * Whether a masterwork bonus may lift the active level past {@link #getMaxLevel()}. False holds it at the max level,
+   * for adaptations whose higher levels would make items, blocks or XP, spare a cost, or have no level past the max.
+   */
+  @ApiStatus.Experimental
+  default boolean scalesPastMaxLevel() {
+    return true;
+  }
+
   /** The config's {@code baseCost}, at least 0; see {@link #costFor(int, int, double, int)}. */
   int getBaseCost();
 
@@ -118,6 +129,14 @@ public interface Adaptation<T extends AdaptationConfig> extends ContentComponent
 
   /** Recipes only a player who learned this adaptation can craft. */
   List<RecipeSpec> getRecipes();
+
+  /**
+   * What a craft of {@code recipe} needs beyond its grid, such as a cost or a limit the recipe book cannot show; empty
+   * for a recipe with no such condition.
+   */
+  default Optional<Text> recipeCondition(Id recipe) {
+    return Optional.empty();
+  }
 
   /** Whether a crafter block, which has no player to hold this adaptation, may still craft {@code recipe}. */
   default boolean craftableByCrafters(Id recipe) {
@@ -209,6 +228,35 @@ public interface Adaptation<T extends AdaptationConfig> extends ContentComponent
   }
 
   /**
+   * Whether {@code player} has masterworked the skill this adaptation is registered under. A set lookup that
+   * allocates nothing, for hot paths on any thread; false for a player whose data has not loaded. It says nothing
+   * about whether the player learned this adaptation.
+   */
+  @ApiStatus.Experimental
+  boolean masterworked(PlayerRef player);
+
+  /**
+   * Whether {@code player} masterworked this adaptation's skill and bought its Mastery {@code mastery}: the gate of
+   * that Mastery's joint effect. As cheap as {@link #masterworked}.
+   */
+  @ApiStatus.Experimental
+  boolean mastery(PlayerRef player, Id mastery);
+
+  /** Whether {@code player} masterworked this adaptation's skill and bought its capstone. As cheap as {@link #masterworked}. */
+  @ApiStatus.Experimental
+  boolean capstone(PlayerRef player);
+
+  /**
+   * Called on the player's thread after the player masterworked this adaptation's skill or bought one of its
+   * Masteries or its capstone ({@code masterworked} true), or the masterwork was removed (false), whether or not the
+   * player learned the adaptation. Clear per-player state that depends on {@link #masterworked}, {@link #mastery} or
+   * {@link #capstone} here.
+   */
+  @ApiStatus.Experimental
+  default void onMasterworkChanged(PlayerRef player, boolean masterworked) {
+  }
+
+  /**
    * The learned level, capped by the configured maximum. 0 for null, for a player whose data has not loaded, and
    * while the adaptation or its skill is disabled. An original that a held upgrade fuses reports the level the upgrade
    * lends it.
@@ -220,6 +268,12 @@ public interface Adaptation<T extends AdaptationConfig> extends ContentComponent
 
   /** The learned level of an online player by id; 0 when they are offline. */
   int ownerLevel(UUID owner);
+
+  /**
+   * {@link #ownerLevel} raised by the masterwork bonus the active level carries: the level an effect reads where no
+   * active level is live, such as a golem or summon acting for its owner.
+   */
+  int ownerEffectLevel(UUID owner);
 
   /** Whether the learned level is above 0. */
   default boolean hasAdaptation(PlayerRef player) {
@@ -268,21 +322,42 @@ public interface Adaptation<T extends AdaptationConfig> extends ContentComponent
     return 0;
   }
 
-  /** Learned level as a fraction of the maximum, 0 to 1; 0 while the adaptation or its skill is disabled. */
-  default double getLevelPercent(PlayerRef player) {
+  /**
+   * Learned level as a fraction of the maximum, 0 to 1, without the masterwork bonus; 0 while the adaptation or its
+   * skill is disabled. For costs, cooldowns and tool wear. An effect reads
+   * {@code getLevelPercent(getActiveLevel(player))}.
+   */
+  default double getLearnedLevelPercent(PlayerRef player) {
     if (!isEnabled() || !getSkill().isEnabled()) {
       return 0D;
     }
     return getLevelPercent(getLevel(player));
   }
 
-  /** {@code level} as a fraction of the maximum level, clamped to 0 to 1; 0 when the maximum is 0 or less. */
+  /**
+   * {@code level} as a fraction of the maximum level, never below 0; 0 when the maximum is 0 or less. A masterwork
+   * bonus lifts an active level past the maximum, which reads above 1.
+   */
   default double getLevelPercent(int level) {
     int maxLevel = getMaxLevel();
     if (maxLevel <= 0) {
       return 0D;
     }
-    return Math.min(1D, Math.max(0D, (double) level / maxLevel));
+    return Math.max(0D, (double) level / maxLevel);
+  }
+
+  /**
+   * {@code level} held at {@link #getMaxLevel()}: the level a cost, or a saving on what a use consumes, reads, so a
+   * masterwork bonus level never makes the adaptation cheaper to use than at its max level.
+   */
+  default int costLevel(int level) {
+    int maxLevel = getMaxLevel();
+    return maxLevel > 0 ? Math.min(level, maxLevel) : level;
+  }
+
+  /** {@link #getLevelPercent(int)} of {@link #costLevel(int)}: never above 1. */
+  default double costLevelPercent(int level) {
+    return getLevelPercent(costLevel(level));
   }
 
   /** Online players who have learned this adaptation, for tick loops. */

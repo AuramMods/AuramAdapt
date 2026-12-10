@@ -20,6 +20,7 @@ package art.arcane.adapt.content.adaptation.discovery;
 
 import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.advancement.AdaptAdvancement;
+import art.arcane.adapt.api.attribute.AdaptAttributeService;
 import art.arcane.adapt.api.attribute.Attributes;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
@@ -36,6 +37,7 @@ import art.arcane.adapt.api.fx.Particles;
 import art.arcane.adapt.api.fx.Sounds;
 import art.arcane.adapt.api.player.PlayerProfile;
 import art.arcane.adapt.api.text.Text;
+import art.arcane.adapt.api.text.Format;
 import art.arcane.adapt.api.text.TextFormat;
 import art.arcane.adapt.content.adaptation.discovery.upgraded.UnityPrime;
 import art.arcane.adapt.content.fx.TradeLooks;
@@ -43,8 +45,11 @@ import art.arcane.adapt.content.skill.DiscoveryDeclarations;
 import art.arcane.adapt.platform.advancement.AdvancementFrame;
 import art.arcane.adapt.platform.advancement.AdvancementVisibility;
 import art.arcane.adapt.platform.entity.AttributeMod;
+import art.arcane.adapt.platform.entity.AttributeOperation;
 import art.arcane.adapt.platform.entity.PlayerRef;
+import art.arcane.adapt.platform.event.EventPriority;
 import art.arcane.adapt.platform.event.Handle;
+import art.arcane.adapt.platform.event.entity.EntityDamageByEntityEvent;
 import art.arcane.adapt.platform.event.player.PlayerJoinEvent;
 import art.arcane.adapt.platform.value.Id;
 import art.arcane.adapt.platform.value.Rgb;
@@ -66,9 +71,11 @@ public class DiscoveryArmor extends SimpleAdaptation<DiscoveryArmor.Config> {
   private static final long UPDATE_COOLDOWN = TimeUnit.SECONDS.toMillis(3);
 
   private final Cooldowns updateThrottle = cooldowns();
-  private final WorldArmor armor = new WorldArmor(this, playerState());
+  private final Map<UUID, Double> appliedArmor = playerState();
+  private final WorldArmor armor = new WorldArmor(this, appliedArmor);
   private final Map<UUID, Long> bonusStatAt = playerState();
   private final Map<UUID, Boolean> legacyPurged = playerState();
+  private final Map<UUID, Long> coverAt = playerState();
   private Iterator<UUID> cleanupCursor = Map.<UUID, Double>of().keySet().iterator();
   private int playerCursor;
 
@@ -82,7 +89,7 @@ public class DiscoveryArmor extends SimpleAdaptation<DiscoveryArmor.Config> {
         .icon(Id.minecraft("iron_chestplate"))
         .key("challenge_discovery_armor_1hr")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
     registerMilestone("challenge_discovery_armor_1hr", "discovery.armor.ticks-with-bonus", 72000, 400);
   }
@@ -95,9 +102,16 @@ public class DiscoveryArmor extends SimpleAdaptation<DiscoveryArmor.Config> {
   }
 
   @Override
+  public void onMasterworkChanged(PlayerRef player, boolean masterworked) {
+    if (!masterworked) {
+      AdaptAttributeService.get().remove(player, getId().toString(), "masterwork-hit", Attributes.ARMOR);
+    }
+  }
+
+  @Override
   public void addStats(int level, StatLines v) {
     v.addLore(TextFormat.GREEN + "+ " + Text.key("adapt.discovery.armor.passive").resolve());
-    v.addLore(TextFormat.YELLOW + "~ " + Text.key("adapt.discovery.armor.strength").withMarkup("strength", TextFormat.BLUE + String.valueOf(level * 0.25)).resolve());
+    v.addLore(TextFormat.YELLOW + "~ " + Text.key("adapt.discovery.armor.strength").withMarkup("strength", TextFormat.BLUE + Format.f(WorldArmor.maximumArmor(level), 1)).resolve());
   }
 
   @Override
@@ -150,6 +164,18 @@ public class DiscoveryArmor extends SimpleAdaptation<DiscoveryArmor.Config> {
     withPlayerThread(player, () -> purgeLegacyModifier(player));
   }
 
+  /** Masterworked: a hit taken while World Armor holds raises it for a few seconds. */
+  @Handle(priority = EventPriority.MONITOR, ignoreCancelled = true)
+  public void on(EntityDamageByEntityEvent e) {
+    if (!(e.entity() instanceof PlayerRef player) || e.damager() == null || e.damager().uuid().equals(player.uuid())
+        || appliedArmor.getOrDefault(player.uuid(), 0D) <= 0D || !masterworked(player)
+        || !hasActiveAdaptation(player) || UnityPrime.covers(this, player)) {
+      return;
+    }
+    AdaptAttributeService.get().applyTimed(player, getId().toString(), "masterwork-hit", Attributes.ARMOR,
+        getConfig().masterworkHitArmor, AttributeOperation.ADD_VALUE, getConfig().masterworkHitArmorTicks);
+  }
+
   private void queueArmorUpdate(PlayerProfile adaptPlayer) {
     PlayerRef player = adaptPlayer.player();
     if (player == null || !player.isOnline()) {
@@ -172,7 +198,8 @@ public class DiscoveryArmor extends SimpleAdaptation<DiscoveryArmor.Config> {
     }
 
     UUID playerId = player.uuid();
-    WorldArmor.Change change = armor.update(player, getLevel(player));
+    WorldArmor.Change change = mastery(player, Survivor.ID) ? armor.toward(player, survivorTarget(player))
+        : armor.update(player, getActiveLevel(player));
     double oldArmor = change.before();
     double lerpedArmor = change.after();
     if (lerpedArmor > 0D) {
@@ -195,6 +222,24 @@ public class DiscoveryArmor extends SimpleAdaptation<DiscoveryArmor.Config> {
           FxPriority.AMBIENT, FxKind.AESTHETIC, player, (FxEmitter fallback) -> fallback
               .particle(Particles.CRIT, 2, 0, 0, 0, 0.05D, 0.01D));
     }
+  }
+
+  /** Survivor: the cover's armor plus the extra, held at the last applied armor for the hold time after leaving cover. */
+  double survivorTarget(PlayerRef player) {
+    long now = System.currentTimeMillis();
+    double cover = armor.armorAt(player.location(), getActiveLevel(player));
+    if (cover > 0D) {
+      coverAt.put(player.uuid(), now);
+    }
+    Long left = coverAt.get(player.uuid());
+    return Survivor.target(cover, armor.applied(player), left == null ? Long.MAX_VALUE : now - left,
+        getConfig().survivorArmor, getConfig().survivorHoldMillis);
+  }
+
+  /** The joint-effect values of Survivor, by placeholder. */
+  public Map<String, String> survivorValues() {
+    return Map.of("armor", Format.f(getConfig().survivorArmor, 0),
+        "time", Format.duration((double) getConfig().survivorHoldMillis, 0));
   }
 
   private void cleanupInactivePlayers() {
@@ -263,6 +308,14 @@ public class DiscoveryArmor extends SimpleAdaptation<DiscoveryArmor.Config> {
   protected static class Config extends AdaptationConfig {
     @ConfigDoc(value = "Maximum players examined per scheduler pass.", impact = "Higher values refresh large servers faster but increase per-tick block reads.")
     public int maxPlayersPerPass = 16;
+    @ConfigDoc(value = "Masterwork: armor points World Armor gains for a few seconds after you take a hit.", impact = "Higher values make you harder to hurt after a hit.")
+    public double masterworkHitArmor = 3D;
+    @ConfigDoc(value = "Masterwork: how long the extra armor after a hit lasts, in ticks.", impact = "Higher values keep it up longer.")
+    public int masterworkHitArmorTicks = 120;
+    @ConfigDoc(value = "Survivor Mastery: armor points World Armor adds while you are in cover.", impact = "Higher values make you harder to hurt near blocks.")
+    public double survivorArmor = 3D;
+    @ConfigDoc(value = "Survivor Mastery: how long World Armor holds after you leave cover, in milliseconds.", impact = "Higher values keep the armor up longer in the open.")
+    public long survivorHoldMillis = 7000L;
 
     public Config() {
       baseCost = 2;

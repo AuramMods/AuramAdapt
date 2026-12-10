@@ -12,6 +12,7 @@ import art.arcane.adapt.api.mutation.Outcome;
 import art.arcane.adapt.api.text.Format;
 import art.arcane.adapt.content.adaptation.axe.AxeFidelity;
 import art.arcane.adapt.content.adaptation.axe.upgraded.SunderingCleave;
+import art.arcane.adapt.content.adaptation.axe.upgraded.Worldsplitter;
 import art.arcane.adapt.content.mutation.pairs.PairAbility;
 import art.arcane.adapt.platform.entity.PlayerInventoryRef;
 import art.arcane.adapt.content.skill.AxesDeclarations;
@@ -38,6 +39,7 @@ public final class EmptyHanded extends PairAbility<EmptyHanded.Config> {
 
   public EmptyHanded(MutationSlot slot) {
     super(slot, Config.class, Id.minecraft("leather"));
+    requires(Worldsplitter.ID);
   }
 
   @Override
@@ -54,7 +56,7 @@ public final class EmptyHanded extends PairAbility<EmptyHanded.Config> {
     statLore(v, Format.duration(byLevel(getConfig().windowMillisByLevel, level), 0), 1);
   }
 
-  @Handle(priority = EventPriority.MONITOR, ignoreCancelled = false)
+  @Handle(priority = EventPriority.MONITOR)
   public void on(PlayerInteractEvent e) {
     thrown(e.player());
   }

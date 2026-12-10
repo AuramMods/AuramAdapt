@@ -96,12 +96,12 @@ public class AgilityFeatherfoot extends SimpleAdaptation<AgilityFeatherfoot.Conf
         .icon(Id.minecraft("rabbit_foot"))
         .key("challenge_agility_featherfoot_500")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("leather_boots"))
             .key("challenge_agility_featherfoot_5k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_agility_featherfoot_500", "agility.featherfoot.surfaces-ignored", 500, 300);
@@ -157,7 +157,7 @@ public class AgilityFeatherfoot extends SimpleAdaptation<AgilityFeatherfoot.Conf
     if (!protectsPreferredSurface(p, type, rules)) {
       return;
     }
-    if (!ignoresSurface(minimumLevel, hasSprintIntent(p), getActiveLevel(p), rules)) {
+    if (!ignoresSurface(minimumLevel, hasSprintIntent(p) || masterworked(p), getActiveLevel(p), rules)) {
       return;
     }
 
@@ -179,7 +179,7 @@ public class AgilityFeatherfoot extends SimpleAdaptation<AgilityFeatherfoot.Conf
       return;
     }
 
-    if (!ignoresSurface(minimumLevel, hasSprintIntent(p), getActiveLevel(p), rules)) {
+    if (!ignoresSurface(minimumLevel, hasSprintIntent(p) || masterworked(p), getActiveLevel(p), rules)) {
       return;
     }
 
@@ -227,6 +227,10 @@ public class AgilityFeatherfoot extends SimpleAdaptation<AgilityFeatherfoot.Conf
       return;
     }
 
+    if (p.vehicle() != null) {
+      return;
+    }
+
     rememberSprintIntent(p);
     if (p.freezeTicks() <= 0) {
       return;
@@ -238,7 +242,7 @@ public class AgilityFeatherfoot extends SimpleAdaptation<AgilityFeatherfoot.Conf
       return;
     }
 
-    if (ignoresSurface(rules.powderSnow().minLevel(), hasSprintIntent(p), level, rules)) {
+    if (ignoresSurface(rules.powderSnow().minLevel(), hasSprintIntent(p) || masterworked(p), level, rules)) {
       p.setFreezeTicks(0);
     }
   }

@@ -104,12 +104,12 @@ public class ArchitectFoundation extends SimpleAdaptation<ArchitectFoundation.Co
         .icon(Id.minecraft("scaffolding"))
         .key("challenge_architect_foundation_1k")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("scaffolding"))
             .key("challenge_architect_foundation_10k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_architect_foundation_1k", "architect.foundation.blocks-placed", 1000, 300);
@@ -149,7 +149,7 @@ public class ArchitectFoundation extends SimpleAdaptation<ArchitectFoundation.Co
     }
 
     PlayerRef p = e.player();
-    if (!holding(p) && preference(p, CONTROL) == Control.HOLD) {
+    if (p.vehicle() != null || !holding(p) && preference(p, CONTROL) == Control.HOLD) {
       return;
     }
 
@@ -220,7 +220,7 @@ public class ArchitectFoundation extends SimpleAdaptation<ArchitectFoundation.Co
 
     blockPower.put(id, power);
     if (power != startPower) {
-      HudStatus.charges(id, this, power, getBlockPower(getLevelPercent(p)));
+      HudStatus.charges(id, this, power, getBlockPower(getLevelPercent(getActiveLevel(p))));
     }
   }
 
@@ -242,7 +242,7 @@ public class ArchitectFoundation extends SimpleAdaptation<ArchitectFoundation.Co
     temporaryBlocks.spare(e.blocks());
   }
 
-  @Handle(priority = EventPriority.HIGHEST)
+  @Handle(priority = EventPriority.LOWEST)
   public void on(BlockBreakEvent e) {
     temporaryBlocks.on(e);
   }
@@ -281,7 +281,7 @@ public class ArchitectFoundation extends SimpleAdaptation<ArchitectFoundation.Co
       if (pressed && ready && !activeNow
           && (preference(p, EMPTY_HAND) != CommonPreferences.Toggle.ON || p.inventory().mainHand().type().isAir())) {
         active.put(id, Boolean.TRUE);
-        int power = getBlockPower(getLevelPercent(p));
+        int power = getBlockPower(getLevelPercent(getActiveLevel(p)));
         blockPower.put(id, power);
         HudStatus.charges(id, this, power, power);
         FxPresets.chargeRing(this, p.location(), 6);
@@ -300,13 +300,25 @@ public class ArchitectFoundation extends SimpleAdaptation<ArchitectFoundation.Co
     return (int) Math.floor((getConfig().minBlocks + factor * (getConfig().maxBlocks - getConfig().minBlocks)));
   }
 
+  /** The share of {@code cooldownMillis} that the glass used, {@code power - left} of {@code power}, earns. */
+  static long spentCooldown(long cooldownMillis, int power, int left) {
+    if (power <= 0) {
+      return cooldownMillis;
+    }
+    int spent = Math.max(0, Math.min(power, power - left));
+    return cooldownMillis * spent / power;
+  }
+
   private void deactivateFoundation(PlayerRef player, UUID playerId) {
     if (active.remove(playerId) == null) {
       return;
     }
-    blockPower.remove(playerId);
+    Integer left = blockPower.remove(playerId);
     HudStatus.clear(playerId, this, HudGlyph.CHARGES);
     long cooldownMillis = Math.max(0L, getConfig().cooldown);
+    if (masterworked(player)) {
+      cooldownMillis = spentCooldown(cooldownMillis, getBlockPower(getLevelPercent(getActiveLevel(player))), left == null ? 0 : left);
+    }
     long now = System.currentTimeMillis();
     long deadline = now + cooldownMillis;
     if (cooldownMillis > 0L) {

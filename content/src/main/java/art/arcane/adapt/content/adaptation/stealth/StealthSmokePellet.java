@@ -92,12 +92,12 @@ public class StealthSmokePellet extends SimpleAdaptation<StealthSmokePellet.Conf
         .icon(Id.minecraft("gunpowder"))
         .key("challenge_stealth_smoke_100")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("tnt"))
             .key("challenge_stealth_smoke_1k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_stealth_smoke_100", "stealth.smoke-pellet.thrown", 100, 400);
@@ -158,7 +158,10 @@ public class StealthSmokePellet extends SimpleAdaptation<StealthSmokePellet.Conf
     pelletKey = BindingRoute.on(this, StealthDeclarations.SMOKE_PELLET, (PlayerRef p) -> pellet(p, false));
   }
 
-  /** Throws a pellet; {@code gesture} applies the double-sneak preference of the vanilla gesture. */
+  /**
+   * Throws a pellet; {@code gesture} applies the double-sneak preference of the vanilla gesture, whose press counts as
+   * sneaking because it fires before the server flips the player's sneak state.
+   */
   private void pellet(PlayerRef p, boolean gesture) {
     PlayerInventoryRef inventory = p.inventory();
     EquipmentSlot hand = gunpowderHand(
@@ -191,7 +194,7 @@ public class StealthSmokePellet extends SimpleAdaptation<StealthSmokePellet.Conf
       return;
     }
     cooldowns.mark(p.uuid(), getConfig().cooldownMillis);
-    throwRay(p, level);
+    throwRay(p, level, gesture || p.isSneaking());
   }
 
   @Handle(priority = EventPriority.HIGHEST)
@@ -230,7 +233,7 @@ public class StealthSmokePellet extends SimpleAdaptation<StealthSmokePellet.Conf
     });
   }
 
-  private void throwRay(PlayerRef p, int level) {
+  private void throwRay(PlayerRef p, int level, boolean sneaking) {
     Loc eye = p.eyeLocation();
     Vec3 direction = eye.direction().normalize();
     double raycastRange = computeRaycastRange(getConfig().raycastRange);
@@ -255,9 +258,13 @@ public class StealthSmokePellet extends SimpleAdaptation<StealthSmokePellet.Conf
 
     addStat(p, "stealth.smoke-pellet.thrown", 1);
     xp(p, getConfig().xpOnThrow);
+    if (masterworked(p)) {
+      StealthSmoke.shakeOff(p, radius);
+    }
     ItemRef pellet = AdaptApi.platform().host().items().create(GUNPOWDER_ITEM, 1);
     if (StealthSmoke.lob(p, pellet, direction, (Loc landed) -> {
       smoke.release(p, landed, radius, pulses);
+      SecondSelf.land(this, p, sneaking, landed);
       HudStatus.duration(p.uuid(), this, System.currentTimeMillis(), pulses * StealthSmoke.PULSE_INTERVAL_TICKS * 50L);
     })) {
       fx(eye, FxPriority.TRANSITION, FxKind.AESTHETIC, p).sound(Sounds.ENTITY_WITCH_THROW, 0.4F, 1.4F);
@@ -268,6 +275,7 @@ public class StealthSmokePellet extends SimpleAdaptation<StealthSmokePellet.Conf
         .burst(Particles.SMOKE, 4, 0.15D)
         .sound(Sounds.ENTITY_WITCH_THROW, 0.4F, 1.4F);
     smoke.release(p, impact, radius, pulses);
+    SecondSelf.land(this, p, sneaking, impact);
     HudStatus.duration(p.uuid(), this, System.currentTimeMillis(), pulses * StealthSmoke.PULSE_INTERVAL_TICKS * 50L);
   }
 
@@ -285,6 +293,12 @@ public class StealthSmokePellet extends SimpleAdaptation<StealthSmokePellet.Conf
     pelletKey.cancel();
     smoke.close();
     super.unregister();
+  }
+
+  /** A pellet cloud at {@code at} with no pellet thrown, sized by the player's level; a first-level cloud unlearned. */
+  public void cloud(PlayerRef p, Loc at) {
+    int level = Math.max(1, getActiveLevel(p));
+    smoke.release(p, at, getRadius(level), getPulses(level));
   }
 
   private double getRadius(int level) {

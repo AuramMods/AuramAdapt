@@ -98,12 +98,12 @@ public class SeaborneTurtlesMiningSpeed extends SimpleAdaptation<SeaborneTurtles
         .icon(Id.minecraft("iron_pickaxe"))
         .key("challenge_seaborne_mining_2500")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("diamond_pickaxe"))
             .key("challenge_seaborne_mining_25k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_seaborne_mining_2500", "seaborne.turtles-mining.blocks-underwater", 2500, 300);
@@ -175,7 +175,7 @@ public class SeaborneTurtlesMiningSpeed extends SimpleAdaptation<SeaborneTurtles
     }
   }
 
-  @Handle(priority = EventPriority.MONITOR, ignoreCancelled = false)
+  @Handle(priority = EventPriority.MONITOR)
   public void on(PlayerQuitEvent e) {
     UUID id = e.player().uuid();
     submerged.remove(id);
@@ -239,6 +239,11 @@ public class SeaborneTurtlesMiningSpeed extends SimpleAdaptation<SeaborneTurtles
 
   private void updateFatigueCounter(PlayerRef player, UUID id) {
     EffectInstance fatigue = player.effect(MINING_FATIGUE);
+    if (fatigue != null && masterworked(player)) {
+      clearFatigueCounter(player, id);
+      player.removeEffect(MINING_FATIGUE);
+      return;
+    }
     long durationTicks = fatigue == null ? 0L : counterDurationTicks(fatigue.durationTicks(), getConfig().fatigueCounterDurationTicks);
     double bonus = fatigue == null ? 0D : fatigueCounterBonus(getConfig().fatigueTrimChance, getConfig().fatigueTrimAmount,
         fatigue.amplifier());

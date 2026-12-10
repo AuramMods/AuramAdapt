@@ -41,6 +41,7 @@ import art.arcane.adapt.api.preference.CommonPreferences;
 import art.arcane.adapt.api.preference.PlayerPreference;
 import art.arcane.adapt.api.text.Format;
 import art.arcane.adapt.api.text.TextFormat;
+import art.arcane.adapt.content.adaptation.crafting.CraftingBackpacks;
 import art.arcane.adapt.content.skill.UnarmedDeclarations;
 import art.arcane.adapt.platform.advancement.AdvancementFrame;
 import art.arcane.adapt.platform.advancement.AdvancementVisibility;
@@ -76,12 +77,12 @@ public class UnarmedDisarm extends SimpleAdaptation<UnarmedDisarm.Config> {
         .icon(Id.minecraft("iron_ingot"))
         .key("challenge_unarmed_disarm_100")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("diamond"))
             .key("challenge_unarmed_disarm_1k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_unarmed_disarm_100", "unarmed.disarm.disarms", 100, 400);
@@ -131,7 +132,7 @@ public class UnarmedDisarm extends SimpleAdaptation<UnarmedDisarm.Config> {
       return;
     }
 
-    if (ThreadLocalRandom.current().nextDouble() > getChance(attack.level())) {
+    if (!fullCombo(p) && ThreadLocalRandom.current().nextDouble() > getChance(attack.level())) {
       return;
     }
 
@@ -140,36 +141,15 @@ public class UnarmedDisarm extends SimpleAdaptation<UnarmedDisarm.Config> {
     }
 
     ItemRef empty = AdaptApi.platform().host().items().empty();
-    EquipmentSlot heldSlot = heldSlot(victim);
-    ItemRef knocked = null;
-    if (heldSlot != null) {
-      knocked = victim.equipment(heldSlot).copy();
-      victim.setEquipment(heldSlot, empty);
-    }
+    ItemRef knocked = knockHeld(p, victim);
 
     ItemRef armor = null;
     if (!victimIsPlayer && preferenceEnabled(p, UnarmedPreferences.ARMOR) && ThreadLocalRandom.current().nextDouble() < getConfig().mobArmorDropChance) {
-      armor = takeRandomArmorPiece(victim, empty);
+      armor = takeRandomArmorPiece(p, victim, empty);
     }
 
     if (knocked == null && armor == null) {
       return;
-    }
-
-    if (knocked != null && dropsTaken(victim, heldSlot)) {
-      ItemEntityRef dropped = victim.world().dropItemNaturally(victim.location().add(0, 0.4, 0).position(), knocked);
-      dropped.setPickupDelay(getConfig().pickupDelayTicks);
-      if (!UnarmedFx.flyTo(knocked, victim.eyeLocation(), dropped.location())) {
-        spinTrail(dropped, p);
-      }
-    }
-
-    if (armor != null) {
-      ItemEntityRef droppedArmor = victim.world().dropItemNaturally(victim.location().add(0, 0.4, 0).position(), armor);
-      droppedArmor.setPickupDelay(getConfig().pickupDelayTicks);
-      if (!UnarmedFx.flyTo(armor, victim.location().add(0, 1.0D, 0), droppedArmor.location())) {
-        spinTrail(droppedArmor, p);
-      }
     }
 
     targetLockUntil.put(victim.uuid(), now + getConfig().targetCooldownMillis);
@@ -179,6 +159,47 @@ public class UnarmedDisarm extends SimpleAdaptation<UnarmedDisarm.Config> {
       xp(p, getConfig().xpPerDisarm, "disarm");
     }
     addStat(p, "unarmed.disarm.disarms", 1);
+  }
+
+  /** Wrestler: knocks the held item out of a mob {@code p} grabbed. */
+  void disarmGrabbed(PlayerRef p, LivingRef victim) {
+    if (Minions.isMinion(victim)) {
+      return;
+    }
+    ItemRef knocked = knockHeld(p, victim);
+    if (knocked != null) {
+      playDisarm(p, victim, knocked, null);
+    }
+  }
+
+  /**
+   * Takes the victim's held item, landing it as an item at the victim's own drop chance; null when it holds nothing a
+   * disarm may take.
+   */
+  private @Nullable ItemRef knockHeld(PlayerRef p, LivingRef victim) {
+    EquipmentSlot heldSlot = heldSlot(victim);
+    if (heldSlot == null || CraftingBackpacks.isOpen(victim.equipment(heldSlot))) {
+      return null;
+    }
+    ItemRef knocked = victim.equipment(heldSlot).copy();
+    victim.setEquipment(heldSlot, AdaptApi.platform().host().items().empty());
+    if (dropsTaken(victim, heldSlot)) {
+      ItemEntityRef dropped = victim.world().dropItemNaturally(victim.location().add(0, 0.4, 0).position(), knocked);
+      dropped.setPickupDelay(getConfig().pickupDelayTicks);
+      if (!UnarmedFx.flyTo(knocked, victim.eyeLocation(), dropped.location())) {
+        spinTrail(dropped, p);
+      }
+    }
+    return knocked;
+  }
+
+  /** A masterworked player whose Combo Chain sits at full stacks: the disarm skips its chance roll. */
+  private boolean fullCombo(PlayerRef p) {
+    if (!masterworked(p)) {
+      return false;
+    }
+    UnarmedComboChain chain = UnarmedComboChain.learned(p);
+    return chain != null && chain.full(p);
   }
 
   /**
@@ -242,7 +263,8 @@ public class UnarmedDisarm extends SimpleAdaptation<UnarmedDisarm.Config> {
     return Math.min(1, getConfig().chanceBase + (getLevelPercent(level) * getConfig().chanceFactor));
   }
 
-  private ItemRef takeRandomArmorPiece(LivingRef victim, ItemRef empty) {
+  /** Takes a random worn piece, landing it as an item at the mob's own drop chance as {@link #knockHeld} does. */
+  private ItemRef takeRandomArmorPiece(PlayerRef p, LivingRef victim, ItemRef empty) {
     int worn = 0;
     for (EquipmentSlot slot : ARMOR_SLOTS) {
       if (droppable(victim, slot)) {
@@ -263,6 +285,13 @@ public class UnarmedDisarm extends SimpleAdaptation<UnarmedDisarm.Config> {
       if (pick == 0) {
         ItemRef taken = victim.equipment(slot).copy();
         victim.setEquipment(slot, empty);
+        if (dropsTaken(victim, slot)) {
+          ItemEntityRef dropped = victim.world().dropItemNaturally(victim.location().add(0, 0.4, 0).position(), taken);
+          dropped.setPickupDelay(getConfig().pickupDelayTicks);
+          if (!UnarmedFx.flyTo(taken, victim.location().add(0, 1.0D, 0), dropped.location())) {
+            spinTrail(dropped, p);
+          }
+        }
         return taken;
       }
       pick--;

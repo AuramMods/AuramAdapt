@@ -8,8 +8,11 @@ import art.arcane.adapt.content.skill.SkillAgility;
 import art.arcane.adapt.platform.event.entity.DamageCause;
 import art.arcane.adapt.platform.event.entity.EntityDamageEvent;
 import art.arcane.adapt.platform.event.entity.FinalDamage;
+import art.arcane.adapt.platform.event.player.PlayerInteractEvent;
+import art.arcane.adapt.platform.world.BlockRef;
 import art.arcane.adapt.platform.value.Id;
 import art.arcane.adapt.testkit.FakeLiving;
+import art.arcane.adapt.platform.event.player.UseResult;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -67,6 +70,26 @@ class GroundHeaveTest {
   }
 
   @Test
+  void aimingAtADeniedBlockUnderfootStillThrowsYouUp() {
+    learn(1);
+    bench.player.teleport(bench.player.location().withRotation(0F, 85F), art.arcane.adapt.platform.entity.TeleportCause.PLUGIN);
+
+    Ground.sneakUseDeniedBlock(bench, UseResult.DEFAULT);
+
+    assertThat(bench.player.velocity().y()).isCloseTo(Math.sqrt(0.64D), within(1.0E-9D));
+  }
+
+  @Test
+  void aDeniedItemUseDoesNotThrowYou() {
+    learn(1);
+    bench.player.teleport(bench.player.location().withRotation(0F, 85F), art.arcane.adapt.platform.entity.TeleportCause.PLUGIN);
+
+    Ground.sneakUseDeniedBlock(bench, UseResult.DENY);
+
+    assertThat(bench.player.velocity().y()).isLessThan(0.5D);
+  }
+
+  @Test
   void theTopLevelThrowsHigher() {
     learn(3);
     bench.player.teleport(bench.player.location().withRotation(0F, 85F), art.arcane.adapt.platform.entity.TeleportCause.PLUGIN);
@@ -84,5 +107,32 @@ class GroundHeaveTest {
     Ground.sneakUseAir(bench);
 
     assertThat(bench.player.velocity().y()).isLessThan(0.5D);
+  }
+
+  @Test
+  void aHeaveAtYourFeetIsTheOnlyThingTheClickDoes() {
+    learn(1);
+    Ground.landshaper(bench);
+    BlockRef underfoot = bench.world.set(0, 60, 0, "dirt").blockAt(0, 60, 0);
+    bench.player.teleport(bench.player.location().withRotation(0F, 85F), art.arcane.adapt.platform.entity.TeleportCause.PLUGIN);
+
+    PlayerInteractEvent click = Ground.sneakUse(bench, underfoot);
+
+    assertThat(bench.player.velocity().y()).isCloseTo(Math.sqrt(0.64D), within(1.0E-9D));
+    assertThat(click.isCancelled()).isTrue();
+    assertThat(bench.profile.getData().getStat("excavation.landshaper.slams")).isZero();
+  }
+
+  @Test
+  void aClickAheadStillSlamsWithLandshaper() {
+    learn(1);
+    Ground.landshaper(bench);
+    BlockRef ahead = bench.world.set(0, 60, 1, "dirt").blockAt(0, 60, 1);
+    bench.player.teleport(bench.player.location().withRotation(0F, 30F), art.arcane.adapt.platform.entity.TeleportCause.PLUGIN);
+
+    Ground.sneakUse(bench, ahead);
+
+    assertThat(bench.player.velocity().y()).isLessThan(0.5D);
+    assertThat(bench.profile.getData().getStat("excavation.landshaper.slams")).isEqualTo(1D);
   }
 }

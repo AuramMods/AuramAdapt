@@ -26,12 +26,30 @@ public interface PackActions {
   /** Undoes the viewer's mutation {@code skillId}; the result text, or null when nothing was undone. */
   String unmutate(PlayerRef viewer, String skillId);
 
+  /** Undoes the viewer's masterwork of {@code skillId} in debug mode; the result text, or null when nothing was undone. */
+  String unmasterwork(PlayerRef viewer, String skillId);
+
+  /** Buys the Mastery {@code masteryId} of the viewer's {@code skillId}, or with a null id its capstone; whether it was bought. */
+  boolean buyMastery(PlayerRef viewer, String skillId, String masteryId);
+
+  /** Opens the own menu of the viewer's bought Mastery {@code masteryId} of {@code skillId}; whether it opened. */
+  boolean openMasteryMenu(PlayerRef viewer, String skillId, String masteryId);
+
+  /** Masterworks the viewer's {@code skillId}; null when the viewer may not masterwork it from a skill page. */
+  Masterwork masterwork(PlayerRef viewer, String skillId);
+
   /** Opens a screen with the checks of a player opening it themselves, as the native client's Open frame does. */
   void open(PlayerRef viewer, Route route);
 
   record Outcome(boolean changed, String message) {
     public Outcome {
       Objects.requireNonNull(message, "message");
+    }
+  }
+
+  record Masterwork(boolean masterworked, String text) {
+    public Masterwork {
+      Objects.requireNonNull(text, "text");
     }
   }
 

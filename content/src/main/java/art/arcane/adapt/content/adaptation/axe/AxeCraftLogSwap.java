@@ -79,7 +79,7 @@ public class AxeCraftLogSwap extends SimpleAdaptation<AxeCraftLogSwap.Config> {
         .icon(Id.minecraft("oak_sapling"))
         .key("challenge_axe_log_swap_500")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
     registerMilestone("challenge_axe_log_swap_500", "axe.log-swap.conversions", 500, 400);
   }
@@ -99,7 +99,7 @@ public class AxeCraftLogSwap extends SimpleAdaptation<AxeCraftLogSwap.Config> {
   public void addStats(int level, StatLines v) {
   }
 
-  @Handle(priority = EventPriority.MONITOR, ignoreCancelled = false)
+  @Handle(priority = EventPriority.MONITOR)
   public void on(CraftItemEvent e) {
     PlayerRef p = e.player();
     if (p == null || !hasActiveAdaptation(p)) {

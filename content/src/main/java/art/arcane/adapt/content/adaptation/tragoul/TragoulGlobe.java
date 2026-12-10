@@ -50,6 +50,7 @@ import art.arcane.adapt.platform.entity.EntityRef;
 import art.arcane.adapt.platform.entity.EntityTrait;
 import art.arcane.adapt.platform.entity.LivingRef;
 import art.arcane.adapt.platform.entity.PlayerRef;
+import art.arcane.adapt.platform.entity.ProjectileRef;
 import art.arcane.adapt.platform.entity.display.Billboard;
 import art.arcane.adapt.platform.entity.display.Brightness;
 import art.arcane.adapt.platform.entity.display.ItemDisplayRef;
@@ -113,14 +114,14 @@ public class TragoulGlobe extends SimpleAdaptation<TragoulGlobe.Config> {
         .icon(Id.minecraft("glass"))
         .key("challenge_tragoul_globe_1k")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
     registerMilestone("challenge_tragoul_globe_1k", "tragoul.globe.mobs-shared-with", 1000, 400);
     registerAdvancement(AdaptAdvancement.builder()
         .icon(Id.minecraft("glass"))
         .key("challenge_tragoul_globe_5")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
   }
 
@@ -138,9 +139,12 @@ public class TragoulGlobe extends SimpleAdaptation<TragoulGlobe.Config> {
 
   @Handle(priority = EventPriority.HIGHEST)
   public void on(EntityDamageByEntityEvent e) {
-    if (!(e.damager() instanceof PlayerRef p) || !(e.entity() instanceof LivingRef originalTarget) || AbilityDamage.fixed(e)
-        || AbilityDamage.dealing() || TragoulReactiveDamage.isActive()
-        || (e.cause() != DamageCause.ENTITY_ATTACK && e.cause() != DamageCause.ENTITY_SWEEP_ATTACK)) {
+    if (!(e.entity() instanceof LivingRef originalTarget) || AbilityDamage.fixed(e)
+        || AbilityDamage.dealing() || TragoulReactiveDamage.isActive()) {
+      return;
+    }
+    PlayerRef p = sharingPlayer(e);
+    if (p == null) {
       return;
     }
 
@@ -191,6 +195,15 @@ public class TragoulGlobe extends SimpleAdaptation<TragoulGlobe.Config> {
               .sound(Sounds.BLOCK_SCULK_CATALYST_BLOOM, 0.6F, 1.2F));
       grantOnce(p, "challenge_tragoul_globe_5");
     }
+  }
+
+  /** The player whose melee swing, or once masterworked whose arrow or trident, made the hit; null otherwise. */
+  private @Nullable PlayerRef sharingPlayer(EntityDamageByEntityEvent e) {
+    if (e.damager() instanceof PlayerRef p) {
+      return e.cause() == DamageCause.ENTITY_ATTACK || e.cause() == DamageCause.ENTITY_SWEEP_ATTACK ? p : null;
+    }
+    return e.cause() == DamageCause.PROJECTILE && e.damager() instanceof ProjectileRef projectile
+        && projectile.shooter() instanceof PlayerRef shooter && masterworked(shooter) ? shooter : null;
   }
 
   private static Collection<LivingRef> nearbyLiving(Loc center, double range) {
@@ -255,15 +268,19 @@ public class TragoulGlobe extends SimpleAdaptation<TragoulGlobe.Config> {
   record Shared(UUID id, Loc location, double dealt) {
   }
 
-  /** The blood wave links the struck mob to every mob sharing the hit, in order of the share each one took. */
+  /**
+   * The blood wave links the struck mob to the mobs sharing the hit, in order of the share each one took, as many as fit
+   * in one cue's arguments.
+   */
   static FxArgs waveArgs(UUID struck, List<Shared> linked, double range) {
     List<Shared> ordered = new ArrayList<>(linked);
     ordered.sort((Shared a, Shared b) -> Double.compare(b.dealt(), a.dealt()));
+    int count = Math.min(ordered.size(), (FxArgs.MAX_ENTRIES - 3) / 2);
     FxArgs.Builder args = FxArgs.builder()
         .entity("struck", struck)
         .number("range", range)
-        .integer("count", ordered.size());
-    for (int index = 0; index < ordered.size(); index++) {
+        .integer("count", count);
+    for (int index = 0; index < count; index++) {
       args.entity("t" + index, ordered.get(index).id()).number("d" + index, ordered.get(index).dealt());
     }
     return args.build();

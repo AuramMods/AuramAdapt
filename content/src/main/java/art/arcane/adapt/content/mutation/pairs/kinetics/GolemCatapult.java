@@ -45,6 +45,7 @@ public final class GolemCatapult extends PairAbility<GolemCatapult.Config> {
   private static final Id CUE_LAND = Id.adapt("kinetics/golem_land");
   public GolemCatapult(MutationSlot slot) {
     super(slot, Config.class, Id.minecraft("jack_o_lantern"));
+    requires(KineticsWindburst.ID);
   }
 
   @Override
@@ -53,7 +54,7 @@ public final class GolemCatapult extends PairAbility<GolemCatapult.Config> {
     statLore(v, Format.pc(byLevel(getConfig().shareByLevel, level), 0), 2);
   }
 
-  @Handle(priority = EventPriority.HIGHEST, ignoreCancelled = false)
+  @Handle(priority = EventPriority.HIGHEST)
   public void on(EntityAttemptSmashAttackEvent e) {
     PlayerRef p = KineticsKit.smasher(e);
     if (p != null && getActiveLevel(p) > 0 && KineticsKit.learned(KineticsWindburst.ID, p) > 0

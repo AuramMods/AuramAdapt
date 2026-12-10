@@ -63,12 +63,12 @@ public class SwordsBladeFlow extends SimpleAdaptation<SwordsBladeFlow.Config> {
         .icon(Id.minecraft("iron_sword"))
         .key("challenge_swords_flow_1k")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("diamond_sword"))
             .key("challenge_swords_flow_10k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_swords_flow_1k", "swords.blade-flow.stacks-built", 1000, 400);
@@ -77,7 +77,7 @@ public class SwordsBladeFlow extends SimpleAdaptation<SwordsBladeFlow.Config> {
         .icon(Id.minecraft("netherite_sword"))
         .key("challenge_swords_flow_max")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
   }
 
@@ -101,8 +101,19 @@ public class SwordsBladeFlow extends SimpleAdaptation<SwordsBladeFlow.Config> {
       return;
     }
 
-    PlayerRef p = combat.attacker();
-    int cap = getStackCap(combat.level());
+    build(combat.attacker(), combat.level());
+  }
+
+  /** Bladedance: one more stack for the hit. */
+  void surge(PlayerRef p) {
+    int level = getActiveLevel(p);
+    if (level > 0) {
+      build(p, level);
+    }
+  }
+
+  private void build(PlayerRef p, int level) {
+    int cap = getStackCap(level);
     SwordFlow.Step step = flow.build(p, cap, (long) getConfig().windowMillis, System.currentTimeMillis());
     int current = step.previous();
     int next = step.stacks();
@@ -136,8 +147,17 @@ public class SwordsBladeFlow extends SimpleAdaptation<SwordsBladeFlow.Config> {
       return;
     }
 
-    boolean expired = flow.expired(id, System.currentTimeMillis());
-    flow.clear(p);
+    long now = System.currentTimeMillis();
+    boolean expired = flow.expired(id, now);
+    if (!expired && masterworked(p)) {
+      int kept = flow.keep(p, getStackCap(getActiveLevel(p)), now, Bladedance.kept(this, p, flow.stacks(id, now)));
+      if (kept > 0) {
+        showTrail(p, kept, flow.remaining(id, now));
+        return;
+      }
+    } else {
+      flow.clear(p);
+    }
     if (expired) {
       return;
     }

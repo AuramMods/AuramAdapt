@@ -9,6 +9,7 @@ import art.arcane.adapt.api.content.Cooldowns;
 import art.arcane.adapt.api.hud.HudGlyph;
 import art.arcane.adapt.api.hud.HudStatus;
 import art.arcane.adapt.api.integration.Integrations;
+import art.arcane.adapt.api.text.Text;
 import art.arcane.adapt.api.viewer.ViewerGlowPort;
 import art.arcane.adapt.content.adaptation.GlowLayers;
 import art.arcane.adapt.platform.entity.AnimalOps;
@@ -24,10 +25,13 @@ import art.arcane.adapt.platform.event.player.InteractAction;
 import art.arcane.adapt.platform.item.ItemRef;
 import art.arcane.adapt.platform.value.Id;
 import art.arcane.adapt.platform.value.Loc;
+import art.arcane.adapt.platform.value.Vec3;
 import art.arcane.adapt.platform.viewer.GlowColor;
 import art.arcane.adapt.platform.world.RayHit;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -45,6 +49,7 @@ import java.util.function.IntFunction;
 public final class TamePackCommand {
   public static final Id BONE = Id.minecraft("bone");
   private static final int HARD_MAX_PETS = 24;
+  private static final double LEAP_LIFT = 0.45D;
   private static final int FOCUS_REFRESH_TICKS = 10;
   private static final Set<Id> COMBAT_PETS = Set.of(Id.minecraft("wolf"), Id.minecraft("cat"), Id.minecraft("llama"),
       Id.minecraft("trader_llama"));
@@ -64,33 +69,58 @@ public final class TamePackCommand {
     this.onCommand = onCommand;
   }
 
-  /** {@code spendsBone}: the command needs and spends a bone from the main hand. */
-  public record Tuning(double range, int focusTicks, int amplifier, long cooldownMillis, int petLimit, boolean spendsBone) {
+  /**
+   * {@code spendsBone}: the command needs and spends a bone from the main hand. {@code leap}: speed in blocks per tick
+   * each pet jumps at the target with, 0 for none.
+   */
+  public record Tuning(double range, int focusTicks, int amplifier, long cooldownMillis, int petLimit, boolean spendsBone,
+                       double leap) {
   }
 
-  /** Sends the pets at {@code target}; returns false when nothing was commanded and the gesture should pass through. */
-  public boolean command(PlayerRef p, LivingRef target, IntFunction<Tuning> tuningForLevel) {
+  /** How a command ended; anything but {@link #COMMANDED} lets the gesture pass through. */
+  public enum Result {
+    COMMANDED(null),
+    PASSED(null),
+    NO_BONES("adapt.taming.alphas_command.bones"),
+    NO_PET("adapt.taming.alphas_command.no_pet");
+
+    private final @Nullable String reason;
+
+    Result(@Nullable String reason) {
+      this.reason = reason;
+    }
+
+    /** Tells the player on the action bar what stopped the command, when it is something they can change. */
+    public void explain(PlayerRef p) {
+      if (reason != null) {
+        HudStatus.show(p, Text.key(reason).resolve(p));
+      }
+    }
+  }
+
+  /** Sends the pets at {@code target}. */
+  public Result command(PlayerRef p, LivingRef target, IntFunction<Tuning> tuningForLevel) {
     if (closed.get() || !isEligibleTarget(p, target) || !owner.preference(p, TamingPreferences.TARGETS).accepts(target)) {
-      return false;
+      return Result.PASSED;
     }
 
     int level = owner.getActiveLevel(p);
     if (level <= 0) {
-      return false;
+      return Result.PASSED;
     }
 
     Tuning tuning = tuningForLevel.apply(level);
     if (tuning.spendsBone() && !owner.preference(p, TamingPreferences.BONES).permits(p.inventory().mainHand().amount(), 1)) {
-      return false;
+      return Result.NO_BONES;
     }
     UUID playerId = p.uuid();
     if (!commandCd.isReady(playerId, tuning.cooldownMillis())) {
-      return false;
+      return Result.PASSED;
     }
 
     List<MobRef> pets = collectPets(p, tuning.range(), target, tuning.petLimit());
     if (pets.isEmpty()) {
-      return false;
+      return Result.NO_PET;
     }
 
     int focusTicks = tuning.focusTicks();
@@ -98,12 +128,12 @@ public final class TamePackCommand {
     long generation = commandSequence.incrementAndGet();
     int scheduled = 0;
     for (MobRef pet : pets) {
-      if (AdaptApi.scheduler().runEntity(pet, () -> focusPet(pet, p, playerId, target, focusTicks, amplifier, generation))) {
+      if (AdaptApi.scheduler().runEntity(pet, () -> focusPet(pet, p, playerId, target, focusTicks, amplifier, generation, tuning.leap()))) {
         scheduled++;
       }
     }
     if (scheduled <= 0) {
-      return false;
+      return Result.PASSED;
     }
 
     commandCd.mark(playerId, tuning.cooldownMillis());
@@ -116,7 +146,7 @@ public final class TamePackCommand {
     Loc origin = p.location().add(0, 1, 0);
     TamingAlphasCommand.commandFx(owner, p, origin);
     onCommand.accept(p);
-    return true;
+    return Result.COMMANDED;
   }
 
   /** The living entity the player is looking at within {@code range}, never the player's own pet. */
@@ -136,6 +166,17 @@ public final class TamePackCommand {
             && !isOwnPet(p, living)
     );
     return hit != null && hit.entity() instanceof LivingRef target ? target : null;
+  }
+
+  /** The owners whose commanded pets still focus {@code targetId}: whose mark it is. */
+  public Set<PlayerRef> commanders(UUID targetId) {
+    Map<UUID, PlayerRef> commanders = new LinkedHashMap<>();
+    for (FocusState focus : activeFocuses.values()) {
+      if (focus.target().uuid().equals(targetId)) {
+        commanders.putIfAbsent(focus.ownerId(), focus.owner());
+      }
+    }
+    return Set.copyOf(commanders.values());
   }
 
   /** Drops the player's target glow and releases every pet focusing for them. */
@@ -198,7 +239,7 @@ public final class TamePackCommand {
   }
 
   private void focusPet(MobRef pet, PlayerRef player, UUID ownerId, LivingRef target, int focusTicks, int amplifier,
-                        long generation) {
+                        long generation, double leap) {
     if (!pet.isValid() || pet.isDead() || !pet.has(EntityTrait.TAMEABLE) || !animals().isTamed(pet)
         || !isOwnedBy(pet, ownerId)) {
       return;
@@ -215,9 +256,21 @@ public final class TamePackCommand {
       animals().setSitting(pet, false);
     }
     pet.setTarget(target);
+    leap(pet, target, leap);
     applyFocusBuffs(pet, focusTicks, amplifier);
     TamingAlphasCommand.focusFx(owner, player, pet);
     scheduleFocusRefresh(focus, focusTicks);
+  }
+
+  /** Throws the pet at the target in one jump. */
+  private static void leap(MobRef pet, LivingRef target, double speed) {
+    Vec3 toward = target.location().position().subtract(pet.location().position()).withY(0D);
+    if (speed <= 0D || toward.lengthSquared() < 1D || !pet.location().sameWorld(target.location())) {
+      return;
+    }
+    Vec3 jump = toward.normalize().multiply(Math.min(speed, toward.length() * 0.2D));
+    pet.setVelocity(new Vec3(jump.x(), LEAP_LIFT, jump.z()));
+    pet.setFallDistance(0);
   }
 
   private void applyFocusBuffs(MobRef pet, int focusTicks, int amplifier) {
@@ -457,6 +510,11 @@ public final class TamePackCommand {
 
   private static AnimalOps animals() {
     return AdaptApi.platform().host().animals();
+  }
+
+  /** The most pets one command ever sends. */
+  public static int everyPet() {
+    return HARD_MAX_PETS;
   }
 
   public static int petLimit(int configured) {

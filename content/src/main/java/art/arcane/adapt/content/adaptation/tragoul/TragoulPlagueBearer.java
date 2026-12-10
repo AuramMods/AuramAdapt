@@ -94,6 +94,11 @@ public class TragoulPlagueBearer extends SimpleAdaptation<TragoulPlagueBearer.Co
     public int spreadDurationTicks(int level) {
       return getSpreadDurationTicks(level);
     }
+
+    @Override
+    public boolean frails(PlayerRef owner) {
+      return masterworked(owner);
+    }
   }, (PlayerRef owner, int spread) -> {
     addStat(owner, "tragoul.plague-bearer.mobs-infected", spread);
     xp(owner, spread * Math.max(0D, getConfig().xpPerInfection));
@@ -108,12 +113,12 @@ public class TragoulPlagueBearer extends SimpleAdaptation<TragoulPlagueBearer.Co
         .icon(Id.minecraft("poisonous_potato"))
         .key("challenge_tragoul_plague_100")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("spider_eye"))
             .key("challenge_tragoul_plague_1k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_tragoul_plague_100", "tragoul.plague-bearer.mobs-infected", 100, 400);

@@ -29,6 +29,7 @@ import art.arcane.adapt.api.mutation.FuelBlock;
 import art.arcane.adapt.api.mutation.Signature;
 import art.arcane.adapt.api.policy.AdaptPolicies;
 import art.arcane.adapt.engine.component.ComponentHost;
+import art.arcane.adapt.engine.masterwork.SkillMasterworks;
 import art.arcane.adapt.engine.mutation.engine.MutationEngine;
 import art.arcane.adapt.engine.mutation.upgrade.SkillUpgrades;
 import art.arcane.adapt.engine.preference.PlayerPreferences;
@@ -658,7 +659,7 @@ final class AdaptationRuntimeGuards {
       int cachedLevel = cached == null ? -1 : cached.readLevel(tick, learnedLevel);
       if (cachedLevel >= 0) {
         AbilityCheckTelemetry.recordCacheHit(nowMs);
-        return cachedLevel;
+        return SkillMasterworks.effectLevel(preferenceOwner.getData(), adaptation, cachedLevel);
       }
 
       long startNs = System.nanoTime();
@@ -679,7 +680,7 @@ final class AdaptationRuntimeGuards {
         cached.update(tick, learnedLevel, level);
       }
 
-      return level;
+      return SkillMasterworks.effectLevel(preferenceOwner.getData(), adaptation, level);
     } catch (Exception e) {
       if (e instanceof IndexOutOfBoundsException) {
         AdaptLog.verbose(() -> "Skipped adaptation level lookup for packet-spoofed player state: "
@@ -689,6 +690,13 @@ final class AdaptationRuntimeGuards {
       }
       return 0;
     }
+  }
+
+  /** The learned level raised as the active level is, for an effect with no live query. */
+  static int getEffectLevel(Adaptation<?> adaptation, PlayerRef p) {
+    int learned = getLevel(adaptation, p);
+    AdaptPlayer owner = learned > 0 ? runtimePlayer(p) : null;
+    return owner == null ? learned : SkillMasterworks.effectLevel(owner.getData(), adaptation, learned);
   }
 
   static boolean canEvaluateActiveLevel(PlayerRef p, boolean allowDead) {

@@ -19,6 +19,7 @@ import art.arcane.adapt.content.adaptation.hunter.HunterRegen;
 import art.arcane.adapt.content.adaptation.hunter.HunterResistance;
 import art.arcane.adapt.content.adaptation.hunter.HunterSpeed;
 import art.arcane.adapt.content.adaptation.rift.RiftFidelity;
+import art.arcane.adapt.content.adaptation.rift.RiftVoidSkin;
 import art.arcane.adapt.content.mutation.pairs.PairAbility;
 import art.arcane.adapt.platform.entity.EffectInstance;
 import art.arcane.adapt.platform.entity.PlayerRef;
@@ -47,6 +48,7 @@ public final class CorneredVoid extends PairAbility<CorneredVoid.Config> {
 
   public CorneredVoid(MutationSlot slot) {
     super(slot, Config.class, Id.minecraft("rabbit_foot"));
+    requires(RiftVoidSkin.ID);
   }
 
   @Override
@@ -90,7 +92,7 @@ public final class CorneredVoid extends PairAbility<CorneredVoid.Config> {
   private record Reaction(Id adaptation, Id effect) {
     int level(PlayerRef player) {
       Adaptation<?> original = PairAbility.owned(adaptation, Adaptation.class);
-      return original == null ? 0 : Mutations.level(original, (Adaptation<?> held) -> held.getLevel(player));
+      return original == null ? 0 : Mutations.level(original, (Adaptation<?> held) -> held.ownerEffectLevel(player.uuid()));
     }
   }
 

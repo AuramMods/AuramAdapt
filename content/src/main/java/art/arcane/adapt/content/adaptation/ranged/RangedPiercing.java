@@ -69,13 +69,13 @@ public class RangedPiercing extends SimpleAdaptation<RangedPiercing.Config> {
         .icon(Id.minecraft("spectral_arrow"))
         .key("challenge_ranged_piercing_500")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
     registerAdvancement(AdaptAdvancement.builder()
         .icon(Id.minecraft("spectral_arrow"))
         .key("challenge_ranged_piercing_4")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
     registerMilestone("challenge_ranged_piercing_500", "ranged.piercing.extra-hits", 500, 400);
   }
@@ -96,7 +96,7 @@ public class RangedPiercing extends SimpleAdaptation<RangedPiercing.Config> {
     return level > 0 && preference(player, RangedPreferences.SHOTS).accepts(weapon) ? level : 0;
   }
 
-  @Handle(priority = EventPriority.NORMAL, ignoreCancelled = false)
+  @Handle(priority = EventPriority.NORMAL)
   public void on(ProjectileLaunchEvent e) {
     ProjectileRef arrow = e.projectile();
     if (RangedHeartseeker.isSeekingProjectile(arrow)
@@ -111,7 +111,6 @@ public class RangedPiercing extends SimpleAdaptation<RangedPiercing.Config> {
     }
     RangedShots.pierce(arrow, level);
     PIERCE_INITIALIZED.set(arrow, true);
-    xp(player, 5);
   }
 
   @Handle(priority = EventPriority.HIGHEST)
@@ -129,7 +128,11 @@ public class RangedPiercing extends SimpleAdaptation<RangedPiercing.Config> {
 
     int hits = readHits(arrow) + 1;
     PIERCE_HITS.set(arrow, hits);
+    if (hits > 1 && masterworked(player)) {
+      e.setDamage(e.damage() * (1D + getConfig().masterworkDamagePerPierce * (hits - 1)));
+    }
 
+    Trickshot.hit(player, arrow, target, mastery(player, Trickshot.ID));
     if (hits > 1) {
       AdaptApi.scheduler().runEntity(player, () -> rewardPiercingHitOwned(player, hits));
       emitPierceSpark(player, target, arrow, hits);
@@ -160,9 +163,13 @@ public class RangedPiercing extends SimpleAdaptation<RangedPiercing.Config> {
     }
   }
 
+  /** An arrow that passed through one creature into another: the second hit pays, later ones only count. */
   private void rewardPiercingHitOwned(PlayerRef player, int hits) {
     if (!player.isOnline()) {
       return;
+    }
+    if (hits == 2) {
+      xp(player, 5);
     }
     addStat(player, "ranged.piercing.extra-hits", 1);
     if (hits >= 4 && grantOnce(player, "challenge_ranged_piercing_4")) {
@@ -202,6 +209,9 @@ public class RangedPiercing extends SimpleAdaptation<RangedPiercing.Config> {
   protected static class Config extends AdaptationConfig {
     @ConfigDoc(value = ShotFilter.PROJECTILES_DOC, impact = ShotFilter.PROJECTILES_IMPACT)
     List<String> projectiles = new ArrayList<>(ShotFilter.ARROWS_AND_TRIDENTS);
+    @ConfigDoc(value = "Damage fraction an arrow gains for each creature it has already pierced while the skill is masterworked.", impact = "Higher values make each later hit of a piercing shot stronger.")
+    double masterworkDamagePerPierce = 0.15;
+
     public Config() {
       baseCost = 3;
       costFactor = 0.6;

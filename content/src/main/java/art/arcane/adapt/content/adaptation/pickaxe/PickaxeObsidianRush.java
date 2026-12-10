@@ -40,6 +40,7 @@ import art.arcane.adapt.api.text.Text;
 import art.arcane.adapt.api.text.TextFormat;
 import art.arcane.adapt.content.adaptation.axe.AxeFidelity;
 import art.arcane.adapt.content.fx.Looks;
+import art.arcane.adapt.content.mutation.pairs.pickaxe.EndStoneRush;
 import art.arcane.adapt.content.skill.PickaxesDeclarations;
 import art.arcane.adapt.platform.advancement.AdvancementFrame;
 import art.arcane.adapt.platform.advancement.AdvancementVisibility;
@@ -73,7 +74,7 @@ public class PickaxeObsidianRush extends SimpleAdaptation<PickaxeObsidianRush.Co
         .icon(OBSIDIAN)
         .key("challenge_pickaxe_obsidianrush_1k")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
     registerMilestone("challenge_pickaxe_obsidianrush_1k", "pickaxe.obsidian-rush.obsidian-mined", 1000, 500);
   }
@@ -113,10 +114,11 @@ public class PickaxeObsidianRush extends SimpleAdaptation<PickaxeObsidianRush.Co
     return PickaxeTiers.reaches(is, RUSH_PICKAXES, OBSIDIAN);
   }
 
-  @Handle(priority = EventPriority.HIGHEST, ignoreCancelled = false)
+  @Handle(priority = EventPriority.HIGHEST)
   public void on(BlockDamageEvent e) {
     PlayerRef p = e.player();
-    if (!isRushTarget(e.block().type())) {
+    if (!isRushTarget(e.block().type())
+        && (!EndStoneRush.END_BLOCKS.contains(e.block().type()) || !masterworked(p))) {
       rush.end(p);
       return;
     }
@@ -135,7 +137,7 @@ public class PickaxeObsidianRush extends SimpleAdaptation<PickaxeObsidianRush.Co
       return;
     }
 
-    if (rush.surge(p, rushSpeedBonus(getAmplifier(context.level())), durationTicks)) {
+    if (rush.surge(p, rushSpeedBonus(getAmplifier(context.level())), Borer.duration(this, p, durationTicks))) {
       Rgb surge = CRYING_OBSIDIAN.equals(e.block().type()) ? Rgb.of(0x8A2BE2) : Rgb.of(0x3B2E5A);
       BlockRef struck = e.block();
       AxeFidelity.cue(this, struck.center(), PickaxesDeclarations.CUE_FRACTURE, FxArgs.builder().color("color", surge)

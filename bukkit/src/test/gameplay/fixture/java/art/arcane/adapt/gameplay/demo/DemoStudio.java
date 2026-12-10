@@ -2,9 +2,13 @@ package art.arcane.adapt.gameplay.demo;
 
 import art.arcane.adapt.gameplay.FixtureVersion;
 import art.arcane.adapt.gameplay.GolemancyDemoFixtures;
+import art.arcane.adapt.gameplay.PaperFallback;
+import art.arcane.adapt.gameplay.demo.sets.StructureDiscoverySets.StructureApproach;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.OptionalInt;
 import java.util.Set;
@@ -23,6 +27,11 @@ import org.bukkit.entity.EntityType;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Zombie;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.potion.PotionEffect;
@@ -30,13 +39,14 @@ import org.bukkit.scoreboard.Scoreboard;
 import org.bukkit.scoreboard.Team;
 import org.bukkit.util.BoundingBox;
 
-public final class DemoStudio {
+public final class DemoStudio implements Listener {
     static final int PLATE_HALF_WIDTH = 15;
     static final int PLATE_NORTH = 60;
     static final int PLATE_SOUTH = 10;
     static final int PLATE_DEPTH = 3;
     static final int CLEAR_HEIGHT = 32;
     private static final int RANDOM_TICK_SPEED = 3;
+    private static final boolean BURN_TOGGLE = PaperFallback.hasMethod(Zombie.class, "setShouldBurnInDay", boolean.class);
     private static final List<Integer> SAMPLE_X_OFFSETS = List.of(-10, 0, 10);
     private static final List<Integer> SAMPLE_Z_OFFSETS = List.of(-45, -20, 5);
     private static final String TEAM = "adaptdemo";
@@ -44,6 +54,7 @@ public final class DemoStudio {
 
     private final Plugin plugin;
     private final Set<UUID> sparringIds = new HashSet<>();
+    private final Map<UUID, Set<PlateSearch.Candidate>> rejectedSites = new HashMap<>();
     private World world;
     private boolean plated;
     private int originX;
@@ -84,7 +95,7 @@ public final class DemoStudio {
         requireWorld();
         if (search == null || !search.matches(world, radius, step)) {
             cancelSearch();
-            search = PlateSearch.start(world, radius, step, survey());
+            search = PlateSearch.start(world, radius, step, survey(), rejectedSites.getOrDefault(world.getUID(), Set.of()));
         }
         String reply = search.poll();
         if (!reply.startsWith(PlateSearch.PENDING)) {
@@ -93,8 +104,19 @@ public final class DemoStudio {
         return reply;
     }
 
+    /** Plates the site at x z; a site whose plate fails is never offered by a later locate in this world. */
     public String plate(int x, int z) {
         requireWorld();
+        try {
+            return plateAt(x, z);
+        } catch (RuntimeException failure) {
+            rejectedSites.computeIfAbsent(world.getUID(), ignored -> new HashSet<>()).add(new PlateSearch.Candidate(x, z));
+            cancelSearch();
+            throw failure;
+        }
+    }
+
+    private String plateAt(int x, int z) {
         ground = ground(world);
         originX = x;
         originZ = z;
@@ -189,6 +211,35 @@ public final class DemoStudio {
         return "ADAPT_QA DEMO SYNC " + playerName;
     }
 
+    public String bearingDash(String playerName, String operation) {
+        if (!(current instanceof StructureApproach approach)) {
+            throw new IllegalStateException("Bearing Dash requires the discovery structure approach set");
+        }
+        Player player = onlinePlayer(playerName);
+        BearingDashProof proof = approach.bearingDash();
+        return switch (operation) {
+            case "stage" -> proof.stage(player, absolute(approach.actorStart()));
+            case "sample" -> proof.sample(player);
+            case "result" -> proof.result();
+            case "clear" -> {
+                player.teleport(absolute(approach.actorStart()));
+                proof.clear();
+                yield "ADAPT_QA DEMO BEARING_DASH cleared";
+            }
+            default -> throw new IllegalArgumentException("Unknown Bearing Dash probe operation " + operation);
+        };
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void bearingDashClick(PlayerInteractEvent event) {
+        if (event.getAction() == Action.LEFT_CLICK_AIR && current instanceof StructureApproach approach) {
+            BearingDashProof proof = approach.bearingDash();
+            if (proof != null) {
+                proof.trigger(event.getPlayer());
+            }
+        }
+    }
+
     public String reset() {
         requirePlate();
         removeSparring();
@@ -210,7 +261,7 @@ public final class DemoStudio {
 
     private PlateSurvey survey() {
         if (ground(world) == Ground.NETHERRACK) {
-            return new NetherSurvey(world, Bukkit.getScheduler().getMainThreadExecutor(plugin));
+            return new NetherSurvey(world, PaperFallback.mainThreadExecutor(plugin));
         }
         return IrisSurvey.create(world);
     }
@@ -228,7 +279,7 @@ public final class DemoStudio {
 
     private static World loadedWorld(String name) {
         NamespacedKey key = name.contains(":") ? NamespacedKey.fromString(name) : null;
-        return key == null ? Bukkit.getWorld(name) : Bukkit.getWorld(key);
+        return key == null ? Bukkit.getWorld(name) : PaperFallback.world(key);
     }
 
     private int medianSurface(int x, int z) {
@@ -258,11 +309,18 @@ public final class DemoStudio {
         }
         living.setRemoveWhenFarAway(false);
         if (living instanceof Zombie zombie) {
-            zombie.setShouldBurnInDay(false);
+            if (BURN_TOGGLE) {
+                zombie.setShouldBurnInDay(false);
+            }
             Objects.requireNonNull(zombie.getEquipment()).setHelmet(new ItemStack(Material.LEATHER_HELMET));
         }
         if (living instanceof AbstractSkeleton skeleton) {
-            skeleton.setShouldBurnInDay(false);
+            if (BURN_TOGGLE) {
+                skeleton.setShouldBurnInDay(false);
+            } else {
+                // Spigot cannot stop the burn; a helmet keeps the skeleton out of the noon sun.
+                Objects.requireNonNull(skeleton.getEquipment()).setHelmet(new ItemStack(Material.LEATHER_HELMET));
+            }
             Objects.requireNonNull(skeleton.getEquipment()).setItemInMainHand(new ItemStack(Material.BOW));
         }
     }

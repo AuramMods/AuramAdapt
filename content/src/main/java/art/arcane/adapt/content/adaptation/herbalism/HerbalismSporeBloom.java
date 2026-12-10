@@ -105,7 +105,7 @@ public class HerbalismSporeBloom extends SimpleAdaptation<HerbalismSporeBloom.Co
         .icon(Id.minecraft("brown_mushroom"))
         .key("challenge_herbalism_spore_500")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
     registerMilestone("challenge_herbalism_spore_500", "herbalism.spore-bloom.blocks-spread", 500, 300);
   }
@@ -121,6 +121,7 @@ public class HerbalismSporeBloom extends SimpleAdaptation<HerbalismSporeBloom.Co
     statLore(v, Format.f(getBloomRadius(level), 1), 2);
     statLore(v, TextFormat.YELLOW, "* ", Format.duration(getCooldownMillis(level), 1), 3);
     statLore(v, TextFormat.YELLOW, "* ", getSporeCost(level), 4);
+    statLore(v, TextFormat.YELLOW, "* ", getFoodCost(level), 5);
   }
 
   @Handle(priority = EventPriority.MONITOR)
@@ -161,6 +162,8 @@ public class HerbalismSporeBloom extends SimpleAdaptation<HerbalismSporeBloom.Co
   private void startBloom(PlayerRef player, BlockRef center, Id catalyst, Id spreadSurface,
                           int level, List<BlockRef> path, double ownershipRadius, BloomCharge charge) {
     int intervalTicks = Math.max(1, getSpreadIntervalTicks(level));
+    int batch = Math.max(1, (int) Math.round(getBlocksPerPulse(level)
+        * (masterworked(player) ? getConfig().masterworkSpreadSpeedMultiplier : 1D)));
     int[] cursor = {0};
     int[] totalChanged = {0};
     Runnable[] bloomTask = new Runnable[1];
@@ -178,7 +181,6 @@ public class HerbalismSporeBloom extends SimpleAdaptation<HerbalismSporeBloom.Co
 
       int pulseChanged = 0;
       int[] pulseUnpaid = {0};
-      int batch = getBlocksPerPulse(level);
       BlockRef frontier = null;
       BooleanSupplier ensureCharged = () -> ensureBloomCharged(player, charge);
       for (int i = 0; i < batch && cursor[0] < path.size(); i++) {
@@ -420,7 +422,8 @@ public class HerbalismSporeBloom extends SimpleAdaptation<HerbalismSporeBloom.Co
       return;
     }
 
-    if (player.foodLevel() < getFoodCost(level)) {
+    int foodCost = getFoodCost(level);
+    if (player.foodLevel() < foodCost) {
       bloomFail(player, failAt, 0.9F, (FxEmitter fx) -> fx
           .particle(Particles.CRIMSON_SPORE, 3, 0, 0.2D, 0, 0.2D, 0.01D)
           .sound(Sounds.BLOCK_NOTE_BLOCK_BASS, 0.5F, 0.9F));
@@ -449,7 +452,7 @@ public class HerbalismSporeBloom extends SimpleAdaptation<HerbalismSporeBloom.Co
     BloomCharge charge = new BloomCharge(
         catalyst,
         getSporeCost(level),
-        getFoodCost(level),
+        foodCost,
         failAt,
         activation,
         cooldownMillis,
@@ -613,7 +616,7 @@ public class HerbalismSporeBloom extends SimpleAdaptation<HerbalismSporeBloom.Co
   }
 
   private int getFoodCost(int level) {
-    return Math.max(1, (int) Math.round(getConfig().foodCostBase - (getLevelPercent(level) * getConfig().foodCostFactor)));
+    return Math.max(1, (int) Math.round(getConfig().foodCostBase - (costLevelPercent(level) * getConfig().foodCostFactor)));
   }
 
   private long getCooldownMillis(int level) {
@@ -673,6 +676,8 @@ public class HerbalismSporeBloom extends SimpleAdaptation<HerbalismSporeBloom.Co
     double cooldownMillisFactor = 1100;
     @ConfigDoc(value = "Controls Xp Per Mushroom Placed for the Herbalism Spore Bloom adaptation.", impact = "Higher values usually increase intensity, limits, or frequency; lower values reduce it.")
     double xpPerMushroomPlaced = 1.4;
+    @ConfigDoc(value = "Masterwork: multiplier on the blocks a masterworked bloom converts each pulse; the bloom covers the same ground, only faster.", impact = "Higher values make masterworked blooms finish sooner.")
+    double masterworkSpreadSpeedMultiplier = 2;
 
     public Config() {
       baseCost = 1;

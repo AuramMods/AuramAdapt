@@ -32,6 +32,7 @@ import art.arcane.adapt.api.fx.FxCue;
 import art.arcane.adapt.api.fx.FxEmitter;
 import art.arcane.adapt.api.fx.FxKind;
 import art.arcane.adapt.api.fx.FxPriority;
+import art.arcane.adapt.api.hud.HudStatus;
 import art.arcane.adapt.api.fx.Particles;
 import art.arcane.adapt.api.fx.Sounds;
 import art.arcane.adapt.api.input.Subscription;
@@ -91,12 +92,12 @@ public class DiscoveryVillagerAtt extends SimpleAdaptation<DiscoveryVillagerAtt.
         .icon(Id.minecraft("emerald"))
         .key("challenge_discovery_villager_100")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("emerald_block"))
             .key("challenge_discovery_villager_2500")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_discovery_villager_100", "discovery.villager-att.improved-trades", 100, 300);
@@ -121,8 +122,8 @@ public class DiscoveryVillagerAtt extends SimpleAdaptation<DiscoveryVillagerAtt.
     return effectiveness(getConfig().maxEffectiveness, getConfig().effectivenessBase, multiplier);
   }
 
-  private int getXpTaken(double level) {
-    return xpCost(getConfig().levelCostAdd, getConfig().amplifier, getConfig().levelDrain, level);
+  private int getXpTaken(int level) {
+    return xpCost(getConfig().levelCostAdd, getConfig().amplifier, getConfig().levelDrain, costLevel(level));
   }
 
   static double effectiveness(double configuredMaximum, double base, double multiplier) {
@@ -149,13 +150,20 @@ public class DiscoveryVillagerAtt extends SimpleAdaptation<DiscoveryVillagerAtt.
       restoreHeroEffect(p, stale.level(), stale.previousEffect(), stale.startedAt());
     }
     int level = getActiveLevel(p);
-    if (!isVillager(villager) || level <= 0 || !AdaptApi.platform().host().animals().isAdult(villager)
-        || ThreadLocalRandom.current().nextDouble() > getEffectiveness(getLevelPercent(level))) {
+    if (!isVillager(villager) || level <= 0 || !AdaptApi.platform().host().animals().isAdult(villager)) {
+      return;
+    }
+    if (ThreadLocalRandom.current().nextDouble() > getEffectiveness(getLevelPercent(level))) {
+      if (masterworked(p)) {
+        HudStatus.show(p, TextFormat.GRAY + Text.key("adapt.discovery.villager.no_deal").resolve());
+      }
       return;
     }
 
     int cost = getXpTaken(level);
-    if (p.level() - cost < preference(p, XP_RESERVE).amount()) {
+    if (cost > 0 && p.level() - cost < preference(p, XP_RESERVE).amount()) {
+      HudStatus.show(p, TextFormat.RED + Text.key("adapt.discovery.villager.needs")
+          .withMarkup("levels", String.valueOf(cost + preference(p, XP_RESERVE).amount())).resolve());
       AdaptApi.platform().host().animals().shakeHead(villager);
       cue(villager.location().add(0, 1.6, 0), new FxCue(DiscoveryDeclarations.CUE_MAP_FIZZLE, FxArgs.builder().id("sound", Sounds.ENTITY_VILLAGER_NO)
               .number("pitch", 1D).build()), FxPriority.TRANSITION, FxKind.FUNCTIONAL, p, (FxEmitter fallback) -> fallback
@@ -188,14 +196,17 @@ public class DiscoveryVillagerAtt extends SimpleAdaptation<DiscoveryVillagerAtt.
     PendingTrade candidate = pending.remove(playerId);
     EntityRef villager = event.kind() == InventoryKind.MERCHANT ? event.holderEntity() : null;
     if (candidate == null || event.isCancelled() || !isVillager(villager)
-        || !candidate.villagerId().equals(villager.uuid()) || p.level() - candidate.cost() < preference(p, XP_RESERVE).amount() || !hasActiveAdaptation(p)) {
+        || !candidate.villagerId().equals(villager.uuid())
+        || (candidate.cost() > 0 && p.level() - candidate.cost() < preference(p, XP_RESERVE).amount()) || !hasActiveAdaptation(p)) {
       if (candidate != null) {
         restoreHeroEffect(p, candidate.level(), candidate.previousEffect(), candidate.startedAt());
       }
       return;
     }
 
-    p.giveExpLevels(-candidate.cost());
+    if (candidate.cost() > 0) {
+      p.giveExpLevels(-candidate.cost());
+    }
     TradeSession session = new TradeSession(candidate.villagerId(), candidate.level(), candidate.sequence(),
         candidate.previousEffect(), candidate.startedAt());
     active.put(playerId, session);

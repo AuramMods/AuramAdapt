@@ -15,6 +15,7 @@ import art.arcane.adapt.api.attribute.AdaptAttributeService;
 import art.arcane.adapt.api.attribute.Attributes;
 import art.arcane.adapt.api.content.Adaptation;
 import art.arcane.adapt.api.content.ContentComponent;
+import art.arcane.adapt.api.mutation.Mutations;
 import art.arcane.adapt.api.player.PlayerProfile;
 import art.arcane.adapt.content.adaptation.agility.AgilityArmorUp;
 import art.arcane.adapt.content.adaptation.agility.AgilityFeatherfoot;
@@ -58,14 +59,23 @@ final class AgilityMoves {
   private static final double FULL_SPEED_SHARE = 0.98D;
   private static final Id LISTENER = Id.adapt("agility/moves");
   private static final Map<Id, List<Spotter>> SPOTTERS = new ConcurrentHashMap<>();
+  private static final Map<UUID, Vec3> ACTED = new ConcurrentHashMap<>();
 
   static {
     for (Id kernel : new Id[] {AgilityMotionIds.KERNEL_SKYRUNNER, AgilityMotionIds.KERNEL_SLIDE,
         AgilityMotionIds.KERNEL_KIP_UP, AgilityMotionIds.KERNEL_AIR_DASH, AgilityMotionIds.KERNEL_WALL_JUMP}) {
       MotionGrant.of(kernel).onAct(LISTENER, (PlayerRef player, MotionResult result) -> {
         List<Spotter> spotters = result.cue() == null ? null : SPOTTERS.get(result.cue().id());
-        if (spotters != null) {
+        if (spotters == null) {
+          return;
+        }
+        if (result.velocity() != null) {
+          ACTED.put(player.uuid(), result.velocity());
+        }
+        try {
           spotters.removeIf((Spotter spotter) -> !spotter.heard(player));
+        } finally {
+          ACTED.remove(player.uuid());
         }
       });
     }
@@ -102,9 +112,9 @@ final class AgilityMoves {
     return PairAbility.owned(AgilityFeatherfoot.ID, AgilityFeatherfoot.class);
   }
 
-  /** The level {@code parent} acts at for {@code player} now; 0 when it is missing or disabled. */
+  /** {@link Mutations#workingLevel} of {@code parent}. */
   static int level(@Nullable Adaptation<?> parent, PlayerRef player) {
-    return parent == null || !parent.isEnabled() ? 0 : parent.getActiveLevel(player);
+    return Mutations.workingLevel(parent, player);
   }
 
   /** A named cue of an Agility pair ability; the ability id lets pair palettes apply. */
@@ -118,6 +128,15 @@ final class AgilityMoves {
   }
 
   /** The server tick, the clock every timer here runs on. */
+  /**
+   * The velocity the move being spotted threw the player at. Where kernels run the client throws it and the server
+   * velocity never holds it, so this is the kernel act's velocity; elsewhere the move set the server velocity itself.
+   */
+  static Vec3 thrown(PlayerRef player) {
+    Vec3 acted = ACTED.get(player.uuid());
+    return acted == null ? player.velocity() : acted;
+  }
+
   static long now() {
     return AdaptApi.clock().tick();
   }

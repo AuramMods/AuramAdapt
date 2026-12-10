@@ -19,6 +19,8 @@
 package art.arcane.adapt.content.skill;
 
 import art.arcane.adapt.api.AdaptApi;
+import art.arcane.adapt.api.ability.AbilityDamage;
+import art.arcane.adapt.api.content.Adaptation;
 import art.arcane.adapt.api.advancement.AdaptAdvancement;
 import art.arcane.adapt.api.config.ConfigDoc;
 import art.arcane.adapt.api.content.Cooldowns;
@@ -33,6 +35,7 @@ import art.arcane.adapt.api.fx.FxKind;
 import art.arcane.adapt.api.fx.FxPresets;
 import art.arcane.adapt.api.fx.FxPriority;
 import art.arcane.adapt.api.fx.Particles;
+import art.arcane.adapt.api.content.Mastery;
 import art.arcane.adapt.api.fx.Sounds;
 import art.arcane.adapt.api.mutation.MutationKit;
 import art.arcane.adapt.api.mutation.SoundPalette;
@@ -41,7 +44,13 @@ import art.arcane.adapt.api.player.DiscoverySubject;
 import art.arcane.adapt.api.player.PlayerProfile;
 import art.arcane.adapt.api.text.Format;
 import art.arcane.adapt.api.text.Text;
+import art.arcane.adapt.api.viewer.GlowLayer;
+import art.arcane.adapt.api.viewer.ViewerGlowPort;
 import art.arcane.adapt.content.adaptation.discovery.DiscoveryArchaeologist;
+import art.arcane.adapt.content.adaptation.discovery.FieldGuide;
+import art.arcane.adapt.content.adaptation.discovery.LongRoad;
+import art.arcane.adapt.content.adaptation.discovery.Scholar;
+import art.arcane.adapt.content.adaptation.discovery.Survivor;
 import art.arcane.adapt.content.adaptation.discovery.DiscoveryArmor;
 import art.arcane.adapt.content.adaptation.discovery.DiscoveryBetterMending;
 import art.arcane.adapt.content.adaptation.discovery.DiscoveryCartographerPulse;
@@ -49,6 +58,7 @@ import art.arcane.adapt.content.adaptation.discovery.DiscoveryFieldNotes;
 import art.arcane.adapt.content.adaptation.discovery.DiscoveryFindEvent;
 import art.arcane.adapt.content.adaptation.discovery.DiscoveryInsight;
 import art.arcane.adapt.content.adaptation.discovery.DiscoveryKeenEye;
+import art.arcane.adapt.content.adaptation.discovery.MarkViews;
 import art.arcane.adapt.content.adaptation.discovery.DiscoveryNames;
 import art.arcane.adapt.content.adaptation.discovery.DiscoveryPolymath;
 import art.arcane.adapt.content.adaptation.discovery.DiscoveryRelicAppraiser;
@@ -61,14 +71,18 @@ import art.arcane.adapt.content.adaptation.discovery.blocks.DiscoveryFuel;
 import art.arcane.adapt.content.adaptation.discovery.upgraded.ExplorersLuck;
 import art.arcane.adapt.content.adaptation.discovery.upgraded.Omniscience;
 import art.arcane.adapt.content.adaptation.discovery.upgraded.UnityPrime;
+import art.arcane.adapt.content.motion.RideTracker;
 import art.arcane.adapt.platform.advancement.AdvancementFrame;
 import art.arcane.adapt.platform.advancement.AdvancementVisibility;
 import art.arcane.adapt.platform.entity.EffectInstance;
 import art.arcane.adapt.platform.entity.EntityRef;
 import art.arcane.adapt.platform.entity.LivingRef;
 import art.arcane.adapt.platform.entity.PlayerRef;
+import art.arcane.adapt.platform.entity.ProjectileRef;
 import art.arcane.adapt.platform.event.EventPriority;
 import art.arcane.adapt.platform.event.Handle;
+import art.arcane.adapt.platform.event.entity.EntityDamageByEntityEvent;
+import art.arcane.adapt.platform.event.entity.EntityMountEvent;
 import art.arcane.adapt.platform.event.entity.EntityPickupItemEvent;
 import art.arcane.adapt.platform.event.inventory.CraftItemEvent;
 import art.arcane.adapt.platform.event.inventory.InventoryCloseEvent;
@@ -86,17 +100,23 @@ import art.arcane.adapt.platform.value.Id;
 import art.arcane.adapt.platform.value.Loc;
 import art.arcane.adapt.platform.value.Rgb;
 import art.arcane.adapt.platform.value.Vec3;
+import art.arcane.adapt.platform.viewer.GlowColor;
 import art.arcane.adapt.platform.world.BlockRef;
 import art.arcane.adapt.platform.world.BlockStateRef;
 import art.arcane.adapt.platform.world.Environment;
 import art.arcane.adapt.platform.world.RayHit;
 import art.arcane.adapt.platform.world.WorldRef;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class SkillDiscovery extends SimpleSkill<SkillDiscovery.Config> {
   public static final Id ID = Id.adapt("discovery");
@@ -110,11 +130,20 @@ public class SkillDiscovery extends SimpleSkill<SkillDiscovery.Config> {
   private static final double DISCOVERY_RARE_VALUE = 24.0D;
   private static final Id BIOME_FIND = Id.minecraft("compass");
   private static final long TARGET_CHECK_INTERVAL_MILLIS = 500L;
+  private static final long STUDIED_CHECK_INTERVAL_MILLIS = 500L;
+  private static final String STUDIED_CHANNEL = ID + "/studied";
+  private static final Rgb STUDIED = new Rgb(85, 255, 255);
+  private static final GlowLayer STUDIED_LAYER = new GlowLayer(Id.adapt("glow/discovery_studied"), 440);
 
   private final Cooldowns targetCheckThrottle = cooldowns();
   private final Map<UUID, TargetObservation> lastTargetObservations = playerState();
   private final Map<UUID, ItemScans> itemScans = playerState();
   private final Map<UUID, OrbBurst> orbBursts = playerState();
+  private final Map<UUID, Map<UUID, Integer>> studiedGlows = playerState();
+  private final Map<UUID, Map<UUID, Long>> fightHits = playerState();
+  private final Map<UUID, Map<UUID, Long>> fightStrikes = playerState();
+  private final RideTracker rides = new RideTracker(playerState(), (EntityRef vehicle) -> true,
+      (PlayerRef rider, EntityRef vehicle, double distance) -> discoverChunk(rider, rider.location()));
   private int targetCursor;
 
 
@@ -139,6 +168,14 @@ public class SkillDiscovery extends SimpleSkill<SkillDiscovery.Config> {
     registerAdaptation(DiscoveryRelicAppraiser.ID, DiscoveryRelicAppraiser::new);
     registerAdaptation(DiscoverySixthSense.ID, DiscoverySixthSense::new);
     registerAdaptation(DiscoveryKeenEye.ID, DiscoveryKeenEye::new);
+    registerMastery(FieldGuide.ID, Text.key("adapt.skill.discovery.mastery.field_guide"), FieldGuide.MEMBERS,
+        new Mastery.Voice(Sounds.ITEM_BOOK_PAGE_TURN, 0.8F));
+    registerMastery(LongRoad.ID, Text.key("adapt.skill.discovery.mastery.long_road"), LongRoad.MEMBERS,
+        new Mastery.Voice(Sounds.ITEM_LODESTONE_COMPASS_LOCK, 0.9F));
+    registerMastery(Scholar.ID, Text.key("adapt.skill.discovery.mastery.scholar"), Scholar.MEMBERS,
+        new Mastery.Voice(Sounds.BLOCK_ENCHANTMENT_TABLE_USE, 1.1F));
+    registerMastery(Survivor.ID, Text.key("adapt.skill.discovery.mastery.survivor"), Survivor.MEMBERS,
+        new Mastery.Voice(Sounds.ITEM_ARMOR_EQUIP_IRON, 0.7F));
     registerMutationKit(MutationKit.builder()
         .words(Text.key("adapt.mutated.noun.discovery"), Text.key("adapt.mutated.adjective.discovery"))
         .fuel(DiscoveryFuel::new)
@@ -156,12 +193,12 @@ public class SkillDiscovery extends SimpleSkill<SkillDiscovery.Config> {
     registerAdvancement(AdaptAdvancement.builder()
         .icon(Id.minecraft("item_frame")).key("challenge_discover_items_50")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("chest"))
             .key("challenge_discover_items_250")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_discover_items_50", "discovery.items", 50, 500);
@@ -170,12 +207,12 @@ public class SkillDiscovery extends SimpleSkill<SkillDiscovery.Config> {
     registerAdvancement(AdaptAdvancement.builder()
         .icon(Id.minecraft("grass_block")).key("challenge_discover_blocks_50")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("stone_bricks"))
             .key("challenge_discover_blocks_250")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_discover_blocks_50", "discovery.blocks", 50, 500);
@@ -184,12 +221,12 @@ public class SkillDiscovery extends SimpleSkill<SkillDiscovery.Config> {
     registerAdvancement(AdaptAdvancement.builder()
         .icon(Id.minecraft("egg")).key("challenge_discover_mobs_25")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("spawner"))
             .key("challenge_discover_mobs_75")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_discover_mobs_25", "discovery.mobs", 25, 500);
@@ -198,12 +235,12 @@ public class SkillDiscovery extends SimpleSkill<SkillDiscovery.Config> {
     registerAdvancement(AdaptAdvancement.builder()
         .icon(Id.minecraft("map")).key("challenge_discover_biomes_10")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("filled_map"))
             .key("challenge_discover_biomes_40")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_discover_biomes_10", "discovery.biomes", 10, 500);
@@ -212,17 +249,18 @@ public class SkillDiscovery extends SimpleSkill<SkillDiscovery.Config> {
     registerAdvancement(AdaptAdvancement.builder()
         .icon(Id.minecraft("apple")).key("challenge_discover_foods_10")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("golden_apple"))
             .key("challenge_discover_foods_30")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_discover_foods_10", "discovery.foods", 10, 500);
     registerMilestone("challenge_discover_foods_30", "discovery.foods", 30, 1500);
     pulseLearners(this::getInterval, this::pulseItemScans);
+    pulseLearners(() -> STUDIED_CHECK_INTERVAL_MILLIS, this::markStudied);
     registerGroup(Text.key("adapt.skill.discovery.group.exploring"), List.of(Id.parseAdapt("adapt:discovery/insight"), Id.parseAdapt("adapt:discovery/keen_eye"), Id.parseAdapt("adapt:discovery/sixth_sense"), Id.parseAdapt("adapt:discovery/cartographer_pulse"), Id.parseAdapt("adapt:discovery/trailblazer"), Id.parseAdapt("adapt:discovery/archaeologist"), Id.parseAdapt("adapt:discovery/relic_appraiser"), Id.parseAdapt("adapt:discovery/world_armor")));
     registerGroup(Text.key("adapt.skill.discovery.group.experience"), List.of(Id.parseAdapt("adapt:discovery/field_notes"), Id.parseAdapt("adapt:discovery/villager_att"), Id.parseAdapt("adapt:discovery/better_mending"), Id.parseAdapt("adapt:discovery/xp_resist"), Id.parseAdapt("adapt:discovery/polymath"), Id.parseAdapt("adapt:discovery/unity")));
   }
@@ -277,6 +315,173 @@ public class SkillDiscovery extends SimpleSkill<SkillDiscovery.Config> {
     ItemScans scans = itemScans.get(e.player().uuid());
     if (scans != null) {
       scans.close();
+    }
+  }
+
+  @Override
+  public void onMasterworkChanged(PlayerRef player, boolean masterworked) {
+    if (!masterworked) {
+      fightHits.remove(player.uuid());
+      markStudied(player, 0L);
+    }
+    if (!capstone(player)) {
+      fightStrikes.remove(player.uuid());
+    }
+  }
+
+  @Override
+  public Map<String, String> masteryPerkValues(Id mastery) {
+    if (FieldGuide.ID.equals(mastery)) {
+      return adaptation(DiscoveryFieldNotes.class).map(DiscoveryFieldNotes::fieldGuideValues).orElse(Map.of());
+    }
+    if (Scholar.ID.equals(mastery)) {
+      return adaptation(DiscoveryUnity.class).map(DiscoveryUnity::scholarValues).orElse(Map.of());
+    }
+    if (Survivor.ID.equals(mastery)) {
+      return adaptation(DiscoveryArmor.class).map(DiscoveryArmor::survivorValues).orElse(Map.of());
+    }
+    return Map.of();
+  }
+
+  @Override
+  public Map<String, String> masterworkCapstoneValues() {
+    return Map.of("range", Format.f(getConfig().capstoneStudiedRange, 0));
+  }
+
+  @Override
+  public Optional<Text> masteryMenu(Id mastery) {
+    return Scholar.ID.equals(mastery) && adaptation(DiscoveryUnity.class).isPresent() ? Optional.of(Scholar.menuLabel())
+        : Optional.empty();
+  }
+
+  @Override
+  public boolean openMasteryMenu(PlayerRef player, Id mastery) {
+    return Scholar.ID.equals(mastery)
+        && adaptation(DiscoveryUnity.class).map((DiscoveryUnity unity) -> Scholar.open(unity, player)).orElse(false);
+  }
+
+  private <A extends Adaptation<?>> Optional<A> adaptation(Class<A> type) {
+    for (Adaptation<?> adaptation : getAdaptations()) {
+      if (type.isInstance(adaptation)) {
+        return Optional.of(type.cast(adaptation));
+      }
+    }
+    return Optional.empty();
+  }
+
+  @Override
+  public Map<String, String> masterworkPerkValues() {
+    return Map.of("range", Format.f(getConfig().masterworkStudiedRange, 0),
+        "fight", Format.duration((double) getConfig().masterworkFightGapMillis, 0));
+  }
+
+  /**
+   * The masterwork perk: a species whose Field Notes bonus has reached the player's cap is Studied. Never for players
+   * or for a player without the masterwork.
+   */
+  public boolean studied(PlayerRef p, Id species) {
+    if (species == null || !masterworked(p) || shouldReturnForPlayer(p)) {
+      return false;
+    }
+    DiscoveryFieldNotes notes = fieldNotes();
+    return notes != null && notes.capped(p, species);
+  }
+
+  private DiscoveryFieldNotes fieldNotes() {
+    return adaptation(DiscoveryFieldNotes.class).orElse(null);
+  }
+
+  /** The masterwork perk: Studied creatures near the player glow for them alone, through walls; farther with the Capstone. */
+  void markStudied(PlayerRef p, long elapsedMillis) {
+    Map<UUID, Integer> marked = studiedGlows.get(p.uuid());
+    DiscoveryFieldNotes notes = fieldNotes();
+    if (notes == null || !masterworked(p) || shouldReturnForPlayer(p)) {
+      if (marked != null) {
+        studiedGlows.remove(p.uuid());
+        marked.forEach((UUID mob, Integer entityId) -> unmarkStudied(p, mob, entityId));
+      }
+      return;
+    }
+    double reach = capstone(p) ? getConfig().capstoneStudiedRange : getConfig().masterworkStudiedRange;
+    Vec3 eye = p.location().position();
+    List<LivingRef> seen = new ArrayList<>();
+    for (EntityRef entity : p.nearbyEntities(reach, reach, reach)) {
+      if (entity instanceof LivingRef living && !(living instanceof PlayerRef) && living.isValid() && !living.isDead()
+          && eye.distanceSquared(living.location().position()) <= reach * reach && notes.capped(p, living.type())) {
+        seen.add(living);
+      }
+    }
+    seen.sort(Comparator.comparingDouble((LivingRef living) -> eye.distanceSquared(living.location().position())));
+    Map<UUID, Integer> current = new HashMap<>();
+    for (LivingRef living : seen.subList(0, Math.min(seen.size(), Math.max(0, getConfig().masterworkMaxStudiedGlows)))) {
+      current.put(living.uuid(), living.entityId());
+      if ((marked == null || !marked.containsKey(living.uuid()))
+          && !MarkViews.entity(STUDIED_CHANNEL, living.uuid().toString(), p, living, STUDIED, 0)) {
+        ViewerGlowPort.current().set(STUDIED_LAYER, living, p, GlowColor.AQUA);
+      }
+    }
+    if (marked != null) {
+      marked.forEach((UUID mob, Integer entityId) -> {
+        if (!current.containsKey(mob)) {
+          unmarkStudied(p, mob, entityId);
+        }
+      });
+    }
+    if (current.isEmpty()) {
+      studiedGlows.remove(p.uuid());
+    } else {
+      studiedGlows.put(p.uuid(), current);
+    }
+  }
+
+  private static void unmarkStudied(PlayerRef p, UUID mob, int entityId) {
+    MarkViews.clearViewerKey(STUDIED_CHANNEL, mob.toString(), p.uuid());
+    ViewerGlowPort.current().unset(STUDIED_LAYER, mob, entityId, p);
+  }
+
+  /**
+   * The masterwork perk: a Studied creature's first hit on the player in each fight deals nothing. A fight with that
+   * creature ends once it has gone the fight gap without hitting the player.
+   */
+  @Handle(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+  public void on(EntityDamageByEntityEvent e) {
+    if (!(e.entity() instanceof PlayerRef p) || AbilityDamage.fixed(e)) {
+      return;
+    }
+    EntityRef damager = e.damager() instanceof ProjectileRef projectile ? projectile.shooter() : e.damager();
+    if (!(damager instanceof LivingRef mob) || mob instanceof PlayerRef || !studied(p, mob.type())) {
+      return;
+    }
+    long now = System.currentTimeMillis();
+    long gap = Math.max(0L, getConfig().masterworkFightGapMillis);
+    Map<UUID, Long> fights = fightHits.computeIfAbsent(p.uuid(), (UUID ignored) -> new ConcurrentHashMap<>());
+    fights.values().removeIf((Long at) -> now - at > gap);
+    if (fights.put(mob.uuid(), now) == null) {
+      e.setDamage(0D);
+      fx(p.location().add(0D, 1D, 0D), FxPriority.GAMEPLAY, FxKind.FUNCTIONAL, p)
+          .sound(Sounds.ITEM_SHIELD_BLOCK, 0.6F, 1.4F);
+    }
+  }
+
+  /**
+   * The Capstone: the player's first hit on a Studied creature in each fight is a critical hit, the vanilla critical
+   * multiplier on a hit that was not one already. A fight ends once the player has gone the fight gap without hitting it.
+   */
+  @Handle(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+  public void onStrike(EntityDamageByEntityEvent e) {
+    EntityRef damager = e.damager() instanceof ProjectileRef projectile ? projectile.shooter() : e.damager();
+    if (!(damager instanceof PlayerRef p) || !(e.entity() instanceof LivingRef mob) || mob instanceof PlayerRef
+        || AbilityDamage.fixed(e) || !capstone(p) || !studied(p, mob.type())) {
+      return;
+    }
+    long now = System.currentTimeMillis();
+    long gap = Math.max(0L, getConfig().masterworkFightGapMillis);
+    Map<UUID, Long> fights = fightStrikes.computeIfAbsent(p.uuid(), (UUID ignored) -> new ConcurrentHashMap<>());
+    fights.values().removeIf((Long at) -> now - at > gap);
+    if (fights.put(mob.uuid(), now) == null && !e.isCritical()) {
+      e.setDamage(e.damage() * getConfig().capstoneCritMultiplier);
+      fx(mob.location().add(0D, 1D, 0D), FxPriority.GAMEPLAY, FxKind.FUNCTIONAL, p)
+          .sound(Sounds.ENTITY_PLAYER_ATTACK_CRIT, 0.8F, 1.0F);
     }
   }
 
@@ -339,13 +544,23 @@ public class SkillDiscovery extends SimpleSkill<SkillDiscovery.Config> {
       return;
     }
     PlayerRef p = e.player();
-    shouldReturnForPlayer(p, e, () -> {
-      PlayerProfile profile = getPlayer(p);
-      if (profile != null && profile.discoverChunk(to.world().uid(), to.chunkX(), to.chunkZ())) {
-        chunk.awardSilent(p, getConfig().discoverChunkXP);
-        found(p, to, true);
-      }
-    });
+    shouldReturnForPlayer(p, e, () -> discoverChunk(p, to));
+  }
+
+  /** Bukkit fires no move event for a passenger of a living mount they do not steer, so the tick samples rides. */
+  @Handle(priority = EventPriority.MONITOR)
+  public void on(EntityMountEvent e) {
+    if (e.entity() instanceof PlayerRef p) {
+      rides.mounted(p, e.mount());
+    }
+  }
+
+  private void discoverChunk(PlayerRef p, Loc at) {
+    PlayerProfile profile = getPlayer(p);
+    if (at.world() != null && profile != null && profile.discoverChunk(at.world().uid(), at.chunkX(), at.chunkZ())) {
+      chunk.awardSilent(p, getConfig().discoverChunkXP);
+      found(p, at, true);
+    }
   }
 
   @Handle(priority = EventPriority.MONITOR)
@@ -598,6 +813,7 @@ public class SkillDiscovery extends SimpleSkill<SkillDiscovery.Config> {
     if (!isEnabled()) {
       return;
     }
+    rides.tick(this::shouldReturnForPlayer);
 
     List<PlayerProfile> online = AdaptApi.players().online();
     int size = online.size();
@@ -745,6 +961,16 @@ public class SkillDiscovery extends SimpleSkill<SkillDiscovery.Config> {
     int orbXpWindowSeconds = 60;
     @ConfigDoc(value = "Most vanilla experience points that pay Discovery XP per player within one orbXpWindowSeconds window; points past it pay nothing. 0 removes the limit.", impact = "Higher values let larger bursts such as furnace and farm dumps pay; lower values clamp them sooner.")
     int orbXpPerWindow = 250;
+    @ConfigDoc(value = "Masterwork: how far from you a Studied creature glows for you through walls, in blocks.", impact = "Higher values show Studied creatures farther away but check more entities.")
+    double masterworkStudiedRange = 24;
+    @ConfigDoc(value = "Masterwork: most Studied creatures glowing at once per player, nearest first.", impact = "Lower values bound the glow work.")
+    int masterworkMaxStudiedGlows = 16;
+    @ConfigDoc(value = "Masterwork: milliseconds a Studied creature must go without hitting you before its next hit opens a new fight and deals nothing.", impact = "Lower values void hits more often.")
+    long masterworkFightGapMillis = 30000;
+    @ConfigDoc(value = "Capstone: how far from you a Studied creature glows for you through walls, in blocks.", impact = "Higher values show Studied creatures farther away but check more entities.")
+    double capstoneStudiedRange = 32;
+    @ConfigDoc(value = "Capstone: damage multiplier of your first hit on a Studied creature in each fight; 1.5 is the vanilla critical hit.", impact = "Higher values open fights harder.")
+    double capstoneCritMultiplier = 1.5D;
 
     public Config() {
     }

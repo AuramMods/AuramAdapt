@@ -20,7 +20,9 @@ package art.arcane.adapt.content.skill;
 
 import art.arcane.adapt.api.advancement.AdaptAdvancement;
 import art.arcane.adapt.api.config.ConfigDoc;
+import art.arcane.adapt.api.content.Adaptation;
 import art.arcane.adapt.api.content.Cooldowns;
+import art.arcane.adapt.api.content.Mastery;
 import art.arcane.adapt.api.content.SimpleSkill;
 import art.arcane.adapt.api.content.SkillConfig;
 import art.arcane.adapt.api.content.XpSource;
@@ -30,15 +32,18 @@ import art.arcane.adapt.api.fx.Particles;
 import art.arcane.adapt.api.fx.Sounds;
 import art.arcane.adapt.api.mutation.MutationKit;
 import art.arcane.adapt.api.mutation.SoundPalette;
+import art.arcane.adapt.api.text.Format;
 import art.arcane.adapt.api.text.Text;
 import art.arcane.adapt.api.xp.CombatXp;
 import art.arcane.adapt.api.xp.MobOrigin;
 import art.arcane.adapt.api.xp.XpProvenance;
+import art.arcane.adapt.content.adaptation.nether.Fireproof;
 import art.arcane.adapt.content.adaptation.nether.NetherAshwalker;
 import art.arcane.adapt.content.adaptation.nether.NetherBlazeLeech;
 import art.arcane.adapt.content.adaptation.nether.NetherCrimsonFeast;
 import art.arcane.adapt.content.adaptation.nether.NetherFireResist;
 import art.arcane.adapt.content.adaptation.nether.NetherGhastWard;
+import art.arcane.adapt.content.adaptation.nether.NetherLavaSwim;
 import art.arcane.adapt.content.adaptation.nether.NetherLavaWalker;
 import art.arcane.adapt.content.adaptation.nether.NetherMagmaSkin;
 import art.arcane.adapt.content.adaptation.nether.NetherNetherrackMason;
@@ -48,6 +53,7 @@ import art.arcane.adapt.content.adaptation.nether.NetherSoulStrider;
 import art.arcane.adapt.content.adaptation.nether.NetherStriderBond;
 import art.arcane.adapt.content.adaptation.nether.NetherWitherHarvest;
 import art.arcane.adapt.content.adaptation.nether.NetherWitherResist;
+import art.arcane.adapt.content.adaptation.nether.Witherbound;
 import art.arcane.adapt.content.adaptation.nether.blocks.NetherFuel;
 import art.arcane.adapt.content.adaptation.nether.upgraded.Brimstone;
 import art.arcane.adapt.content.adaptation.nether.upgraded.Hellwalker;
@@ -56,10 +62,14 @@ import art.arcane.adapt.content.fx.ElementLooks;
 import art.arcane.adapt.content.golem.GolemKillCredit;
 import art.arcane.adapt.platform.advancement.AdvancementFrame;
 import art.arcane.adapt.platform.advancement.AdvancementVisibility;
+import art.arcane.adapt.platform.entity.EntityRef;
 import art.arcane.adapt.platform.entity.LivingRef;
 import art.arcane.adapt.platform.entity.PlayerRef;
+import art.arcane.adapt.platform.entity.ProjectileRef;
 import art.arcane.adapt.platform.event.EventPriority;
 import art.arcane.adapt.platform.event.Handle;
+import art.arcane.adapt.platform.event.player.PlayerMoveEvent;
+import art.arcane.adapt.platform.value.Vec3;
 import art.arcane.adapt.platform.event.block.BlockBreakEvent;
 import art.arcane.adapt.platform.event.entity.DamageCause;
 import art.arcane.adapt.platform.event.entity.EntityDamageByBlockEvent;
@@ -71,7 +81,9 @@ import art.arcane.adapt.platform.value.Loc;
 import art.arcane.adapt.platform.value.Rgb;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 public class SkillNether extends SimpleSkill<SkillNether.Config> {
   public static final Id ID = Id.adapt("nether");
@@ -82,6 +94,12 @@ public class SkillNether extends SimpleSkill<SkillNether.Config> {
   private final Cooldowns witherRoseCooldowns = cooldowns();
   private final Cooldowns witherDamageCooldowns = cooldowns();
   private final Cooldowns witherAttackCooldowns = cooldowns();
+  /** Marked when a wither skeleton or a Wither skull hits the player; wither damage pays only while it runs. */
+  private final Cooldowns witheredByMob = cooldowns();
+  private static final int LAVA_WARD_TICKS = 60;
+  private static final long LAVA_SWIM_GAP_MILLIS = 100L;
+  private final Map<UUID, Lavaborn> lavaborn = playerState();
+  private final Cooldowns lavaSwimPushes = cooldowns();
 
 
   public SkillNether() {
@@ -120,17 +138,17 @@ public class SkillNether extends SimpleSkill<SkillNether.Config> {
         .icon(Id.minecraft("wither_skeleton_skull"))
         .key("challenge_nether_50")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("nether_star"))
             .key("challenge_nether_500")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .child(AdaptAdvancement.builder()
                 .icon(Id.minecraft("beacon"))
                 .key("challenge_nether_5k")
                 .frame(AdvancementFrame.CHALLENGE)
-                .visibility(AdvancementVisibility.VANILLA)
+                .visibility(AdvancementVisibility.PARENT_GRANTED)
                 .build())
             .build())
         .build());
@@ -141,12 +159,12 @@ public class SkillNether extends SimpleSkill<SkillNether.Config> {
         .icon(Id.minecraft("wither_rose"))
         .key("challenge_wither_dmg_500")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("soul_lantern"))
             .key("challenge_wither_dmg_5k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_wither_dmg_500", "nether.wither.damage", 500, () -> getConfig().getChallengeWitherDmgReward());
@@ -155,12 +173,12 @@ public class SkillNether extends SimpleSkill<SkillNether.Config> {
         .icon(Id.minecraft("bone"))
         .key("challenge_wither_skel_25")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("wither_skeleton_skull"))
             .key("challenge_wither_skel_250")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_wither_skel_25", "nether.skeleton.kills", 25, () -> getConfig().getChallengeWitherSkelReward());
@@ -169,12 +187,12 @@ public class SkillNether extends SimpleSkill<SkillNether.Config> {
         .icon(Id.minecraft("nether_star"))
         .key("challenge_wither_boss_1")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("beacon"))
             .key("challenge_wither_boss_10")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_wither_boss_1", "nether.boss.kills", 1, () -> getConfig().getChallengeWitherBossReward());
@@ -183,16 +201,21 @@ public class SkillNether extends SimpleSkill<SkillNether.Config> {
         .icon(Id.minecraft("wither_rose"))
         .key("challenge_roses_10")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("flower_pot"))
             .key("challenge_roses_100")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_roses_10", "nether.roses.broken", 10, () -> getConfig().getChallengeRosesReward());
     registerMilestone("challenge_roses_100", "nether.roses.broken", 100, () -> getConfig().getChallengeRosesReward() * 3);
+    pulseLearners(() -> getConfig().masterworkLavaSightPulseMillis, this::pulseLavaborn);
+    registerMastery(Fireproof.ID, Text.key("adapt.skill.nether.mastery.fireproof"), Fireproof.MEMBERS,
+        new Mastery.Voice(Sounds.BLOCK_FIRE_EXTINGUISH, 0.7F));
+    registerMastery(Witherbound.ID, Text.key("adapt.skill.nether.mastery.witherbound"), Witherbound.MEMBERS,
+        new Mastery.Voice(Sounds.ENTITY_WITHER_SHOOT, 0.9F));
     registerGroup(Text.key("adapt.skill.nether.group.fire"), List.of(Id.parseAdapt("adapt:nether/fire_resist"), Id.parseAdapt("adapt:nether/ashwalker"), Id.parseAdapt("adapt:nether/magma_skin"), Id.parseAdapt("adapt:nether/blaze_leech"), Id.parseAdapt("adapt:nether/lava_walker"), Id.parseAdapt("adapt:nether/crimson_feast")));
     registerGroup(Text.key("adapt.skill.nether.group.wither"), List.of(Id.parseAdapt("adapt:nether/wither_resist"), Id.parseAdapt("adapt:nether/ghast_ward"), Id.parseAdapt("adapt:nether/wither_harvest"), Id.parseAdapt("adapt:nether/skull_toss")));
     registerGroup(Text.key("adapt.skill.nether.group.exploring"), List.of(Id.parseAdapt("adapt:nether/strider_bond"), Id.parseAdapt("adapt:nether/soul_strider"), Id.parseAdapt("adapt:nether/netherrack_mason"), Id.parseAdapt("adapt:nether/piglin_broker")));
@@ -202,6 +225,9 @@ public class SkillNether extends SimpleSkill<SkillNether.Config> {
   private static final Id WITHER_ROSE = Id.minecraft("wither_rose");
   private static final Id WITHER_SKELETON = Id.minecraft("wither_skeleton");
   private static final Id WITHER = Id.minecraft("wither");
+  private static final Id WITHER_SKULL = Id.minecraft("wither_skull");
+  /** The longest Wither effect a mob applies: a Wither skull on Hard, 40 seconds. */
+  private static final long WITHER_EFFECT_MILLIS = 40_000L;
   private static final Set<Id> NETHER_MOBS = Set.of(Id.minecraft("blaze"), Id.minecraft("ghast"), Id.minecraft("piglin"),
       Id.minecraft("piglin_brute"), Id.minecraft("hoglin"), Id.minecraft("zoglin"), Id.minecraft("magma_cube"),
       Id.minecraft("zombified_piglin"));
@@ -213,13 +239,14 @@ public class SkillNether extends SimpleSkill<SkillNether.Config> {
     return cause == DamageCause.WITHER;
   }
 
-  @Handle(priority = EventPriority.MONITOR, ignoreCancelled = false)
+  @Handle(priority = EventPriority.MONITOR)
   public void on(EntityDamageEvent e) {
     if (!this.isEnabled() || !(e.entity() instanceof PlayerRef p) || !isWitherDamageCause(e.cause()) || e instanceof EntityDamageByBlockEvent) {
       return;
     }
     shouldReturnForPlayer(p, e, () -> {
-      if (!witherDamageCooldowns.isReady(p.uuid(), getConfig().getWitherDamageXpCooldown())) {
+      if (witheredByMob.isReady(p.uuid(), WITHER_EFFECT_MILLIS)
+          || !witherDamageCooldowns.isReady(p.uuid(), getConfig().getWitherDamageXpCooldown())) {
         return;
       }
       witherDamageCooldowns.mark(p.uuid());
@@ -228,7 +255,7 @@ public class SkillNether extends SimpleSkill<SkillNether.Config> {
     });
   }
 
-  @Handle(priority = EventPriority.MONITOR, ignoreCancelled = false)
+  @Handle(priority = EventPriority.MONITOR)
   public void on(BlockBreakEvent e) {
     double oreXp = oreXp(e.block().type());
     if (oreXp > 0D) {
@@ -279,7 +306,7 @@ public class SkillNether extends SimpleSkill<SkillNether.Config> {
     return Double.isFinite(maxHealth) && maxHealth > 0D ? Math.max(0D, perMaxHealth) * maxHealth : 0D;
   }
 
-  @Handle(priority = EventPriority.MONITOR, ignoreCancelled = false)
+  @Handle(priority = EventPriority.MONITOR)
   public void on(EntityDeathEvent e) {
     if (e.platformCancelled()) {
       return;
@@ -314,7 +341,21 @@ Particles.END_ROD, 8, 2.4D)
     });
   }
 
-  @Handle(priority = EventPriority.MONITOR, ignoreCancelled = false)
+  /**
+   * A wither skeleton's hit or a Wither's skull withers the player, so the wither damage that follows can pay. A skull
+   * a player threw, such as Skull Toss, does not count.
+   */
+  @Handle(priority = EventPriority.MONITOR)
+  public void onWitheredBy(EntityDamageByEntityEvent e) {
+    EntityRef damager = e.damager();
+    boolean mobSkull = damager instanceof ProjectileRef skull && damager.type().equals(WITHER_SKULL)
+        && !(skull.shooter() instanceof PlayerRef);
+    if (e.entity() instanceof PlayerRef p && (damager.type().equals(WITHER_SKELETON) || mobSkull)) {
+      witheredByMob.mark(p.uuid());
+    }
+  }
+
+  @Handle(priority = EventPriority.MONITOR)
   public void on(EntityDamageByEntityEvent e) {
     if (!(e.damager() instanceof PlayerRef p)
         || !e.entity().type().equals(WITHER)
@@ -331,6 +372,108 @@ Particles.END_ROD, 8, 2.4D)
       witherAttackCooldowns.mark(p.uuid());
       wither.award(p, getConfig().getWitherAttackXp());
     });
+  }
+
+  /**
+   * The perk: lava neither burns nor blinds. Fire Resistance holds while any of the player is in lava and is taken
+   * back once they leave, the client mod clears the fog while their eyes are under, and being under costs more hunger
+   * unless the capstone is bought.
+   */
+  private void pulseLavaborn(PlayerRef p, long elapsedMillis) {
+    if (!masterworked(p) || shouldReturnForPlayer(p) || !NetherLavaSwim.inLava(p)) {
+      leaveLava(p);
+      return;
+    }
+    boolean under = NetherLavaSwim.eyesInLava(p);
+    Lavaborn before = lavaborn.get(p.uuid());
+    boolean warded = NetherLavaSwim.lavaWard(p, lavaWardTicks()) || (before != null && before.warded());
+    boolean sighted = (under && NetherLavaSwim.clientSight(p) && NetherLavaSwim.sight(p)) || (before != null && before.sighted());
+    float exhaustion = p.exhaustion();
+    if (under && before != null && before.under() && exhaustion > before.exhaustion() && !capstone(p)) {
+      exhaustion += (float) ((exhaustion - before.exhaustion()) * (Math.max(1D, getConfig().masterworkLavaHungerMultiplier) - 1D));
+      p.setExhaustion(exhaustion);
+    }
+    lavaborn.put(p.uuid(), new Lavaborn(warded, sighted, under, exhaustion));
+  }
+
+  /** The perk: lava and the fire it sets never hurt a masterworked player who is in it. */
+  @Handle(priority = EventPriority.HIGH)
+  public void onLavaBurn(EntityDamageEvent e) {
+    if ((e.cause() == DamageCause.LAVA || e.cause() == DamageCause.FIRE_TICK || e.cause() == DamageCause.FIRE)
+        && e.entity() instanceof PlayerRef p && masterworked(p) && NetherLavaSwim.inLava(p)) {
+      e.setCancelled(true);
+      p.setFireTicks(0);
+    }
+  }
+
+  /** The perk: a masterworked player under lava swims the way they move, as they would in water. */
+  @Handle(priority = EventPriority.MONITOR)
+  public void onLavaSwim(PlayerMoveEvent e) {
+    PlayerRef p = e.player();
+    Lavaborn state = lavaborn.get(p.uuid());
+    if (state == null || !state.under() || !e.changedPosition() || p.isFlying() || p.vehicle() != null
+        || !lavaSwimPushes.isReady(p.uuid(), LAVA_SWIM_GAP_MILLIS)) {
+      return;
+    }
+    Vec3 push = NetherLavaSwim.swimVelocity(e.from(), e.to(), p.velocity(), getConfig().masterworkLavaSwimSpeed);
+    if (push != null) {
+      lavaSwimPushes.mark(p.uuid());
+      p.setVelocity(push);
+      p.setFallDistance(0);
+    }
+  }
+
+  private int lavaWardTicks() {
+    return (int) Math.max(LAVA_WARD_TICKS, getConfig().masterworkLavaSightPulseMillis / 25L);
+  }
+
+  private void leaveLava(PlayerRef p) {
+    Lavaborn state = lavaborn.remove(p.uuid());
+    if (state == null) {
+      return;
+    }
+    // The ward kept the lava's fire from ticking down as damage, so it would start burning the moment the ward goes.
+    p.setFireTicks(0);
+    if (state.warded()) {
+      NetherLavaSwim.clearLavaWard(p, lavaWardTicks());
+    }
+    if (state.sighted()) {
+      NetherLavaSwim.clearRegisteredSight(p);
+    }
+  }
+
+  /** What Lavaborn gave a player in lava, whether their eyes are under, and their exhaustion at the last pulse. */
+  private record Lavaborn(boolean warded, boolean sighted, boolean under, float exhaustion) {
+  }
+
+  @Override
+  public Map<String, String> masterworkPerkValues() {
+    return Map.of("hunger", Format.f(getConfig().masterworkLavaHungerMultiplier, 1));
+  }
+
+  @Override
+  public Map<String, String> masterworkCapstoneValues() {
+    return masterworkPerkValues();
+  }
+
+  @Override
+  public Map<String, String> masteryPerkValues(Id mastery) {
+    for (Adaptation<?> adaptation : getAdaptations()) {
+      if (Fireproof.ID.equals(mastery) && adaptation instanceof NetherGhastWard ward) {
+        return Map.of("knockback", Format.pc(ward.fireproofKnockbackFactor(), 0));
+      }
+      if (Witherbound.ID.equals(mastery) && adaptation instanceof NetherSkullYeet skull) {
+        return Map.of("radius", Format.f(skull.getConfig().getWitherboundRadius(), 0));
+      }
+    }
+    return Map.of();
+  }
+
+  @Override
+  public void onMasterworkChanged(PlayerRef player, boolean masterworked) {
+    if (!masterworked) {
+      leaveLava(player);
+    }
   }
 
   @Override
@@ -373,6 +516,12 @@ Particles.END_ROD, 8, 2.4D)
     private double netherGoldOreXp = 52.5;
     @ConfigDoc(value = "XP for mining ancient debris.", impact = "Higher values usually increase intensity, limits, or frequency; lower values reduce it.")
     private double ancientDebrisXp = 105;
+    @ConfigDoc(value = "How often a masterworked player is checked for lava to give or take back Lavaborn, in milliseconds.", impact = "Lower values clear the lava fog sooner after you go under.")
+    private long masterworkLavaSightPulseMillis = 500;
+    @ConfigDoc(value = "Masterwork: speed in blocks per tick a masterworked player swims under lava.", impact = "Higher values swim faster; 0.2 matches swimming in water.")
+    private double masterworkLavaSwimSpeed = 0.2D;
+    @ConfigDoc(value = "Masterwork: how many times faster hunger drains while a masterworked player's eyes are under lava.", impact = "Higher values make lava swimming cost more food.")
+    private double masterworkLavaHungerMultiplier = 2D;
 
     public Config() {
     }

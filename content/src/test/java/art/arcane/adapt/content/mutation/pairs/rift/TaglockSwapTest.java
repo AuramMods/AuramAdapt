@@ -14,6 +14,7 @@ import art.arcane.adapt.platform.event.entity.EntityDamageByEntityEvent;
 import art.arcane.adapt.platform.event.entity.FinalDamage;
 import art.arcane.adapt.platform.event.player.InteractAction;
 import art.arcane.adapt.platform.event.player.PlayerInteractEvent;
+import art.arcane.adapt.platform.event.player.UseResult;
 import art.arcane.adapt.platform.value.Id;
 import art.arcane.adapt.platform.value.Loc;
 import art.arcane.adapt.testkit.FakeItem;
@@ -73,7 +74,7 @@ class TaglockSwapTest {
 
     PlayerInteractEvent toss = toss();
 
-    assertThat(toss.isCancelled()).isTrue();
+    assertThat(toss.useItem()).isEqualTo(UseResult.DENY);
     assertThat(bench.player.location().z()).isCloseTo(12.5D, within(1.0E-9D));
     assertThat(golem.location().z()).isCloseTo(0.5D, within(1.0E-9D));
     assertThat(bench.count(PEARL)).isZero();
@@ -126,6 +127,33 @@ class TaglockSwapTest {
   }
 
   @Test
+  void aTaggedPearlTurnsBackIntoAPlainPearlOnceTheAbilityIsGone() {
+    bench.ability("rift", "golemancy", AbilitySlot.SECOND, 1);
+    tag(golem(bench.player.uuid(), 3.5D));
+    bench.kit.learn("rift", "golemancy", AbilitySlot.SECOND, 0);
+
+    toss();
+
+    assertThat(RiftTaglockMarks.isPlainPearl(bench.player.inventory().mainHand())).isTrue();
+    assertThat(bench.count(PEARL)).isEqualTo(1);
+  }
+
+  @Test
+  void aPearlWhoseGolemIsNotLoadedTurnsBackIntoAPlainPearl() {
+    bench.ability("rift", "golemancy", AbilitySlot.SECOND, 3);
+    FakeLiving golem = bench.world.add(new FakeLiving(Id.minecraft("iron_golem"), new Loc(bench.world, 0.5D, SignatureBench.Y, 3.5D)));
+    GolemHandle handle = mock(GolemHandle.class);
+    when(handle.owner()).thenReturn(bench.player.uuid());
+    runtime.when(() -> GolemancyRuntime.handle(golem)).thenReturn(Optional.of(handle));
+    tag(golem);
+
+    toss();
+
+    assertThat(RiftTaglockMarks.isPlainPearl(bench.player.inventory().mainHand())).isTrue();
+    assertThat(bench.player.heardSounds()).isNotEmpty();
+  }
+
+  @Test
   void aMarkedPearlCanBeMarkedForAnotherGolem() {
     bench.ability("rift", "golemancy", AbilitySlot.SECOND, 3);
     tag(golem(bench.player.uuid(), 3.5D));
@@ -165,6 +193,6 @@ class TaglockSwapTest {
   private PlayerInteractEvent toss() {
     bench.player.setSneaking(false);
     return bench.adapt.post(new PlayerInteractEvent(bench.player, InteractAction.RIGHT_CLICK_AIR, Hand.MAIN_HAND,
-        bench.player.inventory().mainHand(), null, null, null, null, null));
+        bench.player.inventory().mainHand(), null, null, null, UseResult.DENY, UseResult.DEFAULT));
   }
 }

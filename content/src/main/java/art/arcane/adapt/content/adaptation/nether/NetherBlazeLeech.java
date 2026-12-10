@@ -65,12 +65,12 @@ public class NetherBlazeLeech extends SimpleAdaptation<NetherBlazeLeech.Config> 
         .icon(Id.minecraft("blaze_rod"))
         .key("challenge_nether_blaze_200")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("blaze_powder"))
             .key("challenge_nether_blaze_2500")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_nether_blaze_200", "nether.blaze-leech.health-from-fire", 200, 300);
@@ -106,7 +106,7 @@ public class NetherBlazeLeech extends SimpleAdaptation<NetherBlazeLeech.Config> 
     });
   }
 
-  @Handle(priority = EventPriority.HIGHEST, ignoreCancelled = false)
+  @Handle(priority = EventPriority.HIGHEST)
   public void on(EntityDamageByEntityEvent e) {
     if (!(e.damager() instanceof PlayerRef p) || !(e.entity() instanceof LivingRef target)) {
       return;
@@ -118,6 +118,9 @@ public class NetherBlazeLeech extends SimpleAdaptation<NetherBlazeLeech.Config> 
       }
 
       int level = getActiveLevel(p);
+      if (target.fireTicks() > 0 && masterworked(p)) {
+        topUpBurn(p, target);
+      }
       if (target.fireTicks() <= 0 || !isReady(p)) {
         return;
       }
@@ -129,6 +132,19 @@ public class NetherBlazeLeech extends SimpleAdaptation<NetherBlazeLeech.Config> 
       markCooldown(p, level);
       applyLeech(p, level, false);
     });
+  }
+
+  /** Keeps a burning target alight for at least the length the player's Magma Skin sets attackers burning. */
+  private void topUpBurn(PlayerRef p, LivingRef target) {
+    for (Adaptation<?> sibling : getSkill().getAdaptations()) {
+      if (sibling instanceof NetherMagmaSkin magma) {
+        int magmaLevel = magma.getActiveLevel(p);
+        if (magmaLevel > 0) {
+          NetherMagmaRetort.burn(target, magma.getReflectFireTicks(magmaLevel));
+        }
+        return;
+      }
+    }
   }
 
   public static boolean isFireDamage(EntityDamageEvent event) {

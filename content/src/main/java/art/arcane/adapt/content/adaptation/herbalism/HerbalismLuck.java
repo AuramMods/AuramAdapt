@@ -99,16 +99,21 @@ public class HerbalismLuck extends SimpleAdaptation<HerbalismLuck.Config> {
         .icon(Id.minecraft("rabbit_foot"))
         .key("challenge_herbalism_luck_100")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("emerald"))
             .key("challenge_herbalism_luck_2500")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_herbalism_luck_100", "herbalism.luck.lucky-drops", 100, 300);
     registerMilestone("challenge_herbalism_luck_2500", "herbalism.luck.lucky-drops", 2500, 1000);
+  }
+
+  @Override
+  public boolean scalesPastMaxLevel() {
+    return false;
   }
 
   @Override
@@ -131,11 +136,11 @@ public class HerbalismLuck extends SimpleAdaptation<HerbalismLuck.Config> {
 
     Id brokenType = e.brokenState().type();
     if (GRASSES.contains(brokenType)) {
-      drops.roll(p, e.block(), getEffectiveness(getLevel(p)), LUCK_SEEDS);
+      drops.roll(p, e.block(), getEffectiveness(getActiveLevel(p)), LUCK_SEEDS);
     }
 
     if (FLOWERS.contains(brokenType)) {
-      drops.roll(p, e.block(), getEffectiveness(getLevel(p)), LUCK_FOOD);
+      drops.roll(p, e.block(), getEffectiveness(getActiveLevel(p)), LUCK_FOOD);
     }
   }
 

@@ -98,14 +98,14 @@ public class UnarmedBatteringCharge extends SimpleAdaptation<UnarmedBatteringCha
         .icon(Id.minecraft("iron_ingot"))
         .key("challenge_unarmed_charge_300")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
     registerMilestone("challenge_unarmed_charge_300", "unarmed.battering-charge.charges", 300, 400);
     registerAdvancement(AdaptAdvancement.builder()
         .icon(Id.minecraft("diamond"))
         .key("challenge_unarmed_charge_kills_100")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
     registerMilestone("challenge_unarmed_charge_kills_100", "unarmed.battering-charge.charge-kills", 100, 1000);
   }
@@ -236,7 +236,20 @@ public class UnarmedBatteringCharge extends SimpleAdaptation<UnarmedBatteringCha
         && p.uuid().equals(mark.attacker())
         && hasActiveAdaptation(p)) {
       addStat(p, "unarmed.battering-charge.charge-kills", 1);
+      if (masterworked(p)) {
+        AdaptApi.scheduler().runEntity(p, () -> resetCharge(p));
+      }
     }
+  }
+
+  /** The masterwork reset after a charge kill: the next charge is ready at once. */
+  private void resetCharge(PlayerRef p) {
+    fistsCooldown.clear(p.uuid());
+    ItemRef cooldownItem = getCooldownItem(p);
+    if (cooldownItem != null) {
+      p.setCooldown(cooldownItem.type(), 0);
+    }
+    HudStatus.clear(p.uuid(), this, HudGlyph.COOLDOWN);
   }
 
   @Handle(priority = EventPriority.MONITOR)
@@ -244,7 +257,7 @@ public class UnarmedBatteringCharge extends SimpleAdaptation<UnarmedBatteringCha
     Loc from = e.from();
     Loc to = e.to();
     PlayerRef p = e.player();
-    if (to != null && from.sameWorld(to)) {
+    if (to != null && from.sameWorld(to) && p.vehicle() == null) {
       double dx = to.x() - from.x();
       double dz = to.z() - from.z();
       recentMovement.put(p.uuid(), new MovementSample((dx * dx) + (dz * dz), System.currentTimeMillis()));

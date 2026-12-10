@@ -11,11 +11,14 @@ import art.arcane.adapt.client.protocol.ClientProtocol;
 import art.arcane.adapt.client.protocol.Route;
 import art.arcane.adapt.client.protocol.ServerFrame;
 import art.arcane.adapt.engine.gui.GuideGui;
+import art.arcane.adapt.engine.gui.MasterworkBonuses;
 import art.arcane.adapt.engine.gui.MutationGui;
 import art.arcane.adapt.engine.gui.SkillsGui;
+import art.arcane.adapt.engine.mutation.MutatedSkill;
 import art.arcane.adapt.pack.link.PackDelivery;
 import art.arcane.adapt.pack.screen.PackScreens;
 import art.arcane.adapt.platform.entity.PlayerRef;
+import art.arcane.adapt.platform.menu.StorageView;
 
 /**
  * Entry points for the skill screens a player asks for. A player whose client negotiated
@@ -102,11 +105,38 @@ public final class AdaptScreens {
           openMutation(player, lead);
         }
       }
+      case Route.MutateLeads ignored -> MutationGui.openLeads(player);
       case Route.Guide guide -> {
         Skill<?> target = registry == null ? null : registry.getSkill(guide.skillId());
         openGuide(player, target, guide.pageId());
       }
+      case Route.Masterwork masterwork -> {
+        Skill<?> target = registry == null ? null : registry.getSkill(masterwork.skillId());
+        openMasterwork(player, target);
+      }
     }
+  }
+
+  /**
+   * Opens what masterworking {@code skill} gives: the client's own page when it speaks
+   * {@link ClientProtocol#MASTERWORK_PAGE_VERSION}, the pack page for pack viewers, otherwise the chest menu. False
+   * when the skill is disabled, mutated or one the player may not use.
+   */
+  public static boolean openMasterwork(PlayerRef player, Skill<?> skill) {
+    if (player == null || skill == null || skill instanceof MutatedSkill || !skill.isEnabled() || !skill.hasUsePermission(player)) {
+      return false;
+    }
+    ClientUiService service = ClientUiService.current();
+    boolean speaks = service != null && service.speaks(player.uuid(), ClientProtocol.MASTERWORK_PAGE_VERSION);
+    if (speaks && route(player, new Route.Masterwork(SkillHost.lineKey(skill)))) {
+      return true;
+    }
+    PackScreens pack = pack(player);
+    if (pack != null && pack.openMasterwork(player, SkillHost.lineKey(skill))) {
+      return true;
+    }
+    MasterworkBonuses.open(player, skill);
+    return true;
   }
 
   /**
@@ -143,8 +173,14 @@ public final class AdaptScreens {
     }
   }
 
-  /** Opens the pack's Mutate lead picker for pack viewers; false for everyone else, who get the chest lead menu. */
+  /**
+   * Opens the Mutate lead pick: the client's own page when it negotiated {@link ClientProtocol#MUTATE_LEADS}, the pack
+   * picker for pack viewers; false for everyone else, who get the chest lead menu.
+   */
   public static boolean openMutationLeads(PlayerRef player) {
+    if (ClientUiService.negotiated(player, ClientProtocol.MUTATE_LEADS) && route(player, new Route.MutateLeads())) {
+      return true;
+    }
     PackScreens pack = pack(player);
     return pack != null && pack.openMutateLeads(player);
   }
@@ -159,10 +195,21 @@ public final class AdaptScreens {
     return screens != null && screens.book(player) ? screens : null;
   }
 
+  /**
+   * Sends {@code route} to a client with native screens. A native screen draws over the client without closing the
+   * server's window, so an open storage window is closed first; left open, it would keep its store's items out of
+   * their backing. Closing it after the frame would close the native screen too.
+   */
   private static boolean route(PlayerRef player, Route route) {
     ClientUiService service = ClientUiService.current();
-    return service != null && service.has(player.uuid(), ClientProtocol.SCREENS)
-        && service.send(player.uuid(), new ServerFrame.OpenRoute(route));
+    if (service == null || !service.has(player.uuid(), ClientProtocol.SCREENS)) {
+      return false;
+    }
+    StorageView storage = AdaptCore.platform().menus().currentStorage(player);
+    if (storage != null) {
+      storage.close();
+    }
+    return service.send(player.uuid(), new ServerFrame.OpenRoute(route));
   }
 
   private static SkillRegistry registry() {

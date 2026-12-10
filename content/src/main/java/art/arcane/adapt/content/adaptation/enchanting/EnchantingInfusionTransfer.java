@@ -71,12 +71,12 @@ public class EnchantingInfusionTransfer extends SimpleAdaptation<EnchantingInfus
         .icon(Id.minecraft("anvil"))
         .key("challenge_enchanting_infusion_25")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("enchanted_book"))
             .key("challenge_enchanting_infusion_250")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_enchanting_infusion_25", "enchanting.infusion-transfer.transfers", 25, 400);
@@ -87,6 +87,11 @@ public class EnchantingInfusionTransfer extends SimpleAdaptation<EnchantingInfus
   @Override
   public List<PlayerPreference<?>> getPlayerPreferences() {
     return List.of(CommonPreferences.ENABLED, CONFIRM);
+  }
+
+  @Override
+  public boolean scalesPastMaxLevel() {
+    return false;
   }
 
   @Override
@@ -127,7 +132,8 @@ public class EnchantingInfusionTransfer extends SimpleAdaptation<EnchantingInfus
     }
     ItemRef base = top.item(0);
     ItemRef source = top.item(1);
-    if (!EnchantingBooks.isTransferBase(base) || !ItemKinds.isItem(source)) {
+    if (!EnchantingBooks.isTransferBase(base) || !ItemKinds.isItem(source)
+        || EnchantingBooks.readEnchants(source).isEmpty()) {
       return;
     }
 
@@ -141,13 +147,16 @@ public class EnchantingInfusionTransfer extends SimpleAdaptation<EnchantingInfus
       return;
     }
     Id transfer = EnchantingBooks.pickTransferEnchant(base, source);
+    e.setCancelled(true);
     if (transfer == null) {
+      HudStatus.show(p, TextFormat.RED + Text.key("adapt.enchanting.infusion_transfer.nothing_fits").resolve());
+      FxPresets.failFizzle(this, p);
       return;
     }
 
-    e.setCancelled(true);
     int cost = getXpCost(level);
     if (p.level() < cost) {
+      HudStatus.show(p, TextFormat.RED + Text.key("adapt.enchanting.infusion_transfer.needs").withMarkup("levels", String.valueOf(cost)).resolve());
       FxPresets.failFizzle(this, p);
       return;
     }
@@ -155,15 +164,26 @@ public class EnchantingInfusionTransfer extends SimpleAdaptation<EnchantingInfus
     int enchantLevel = EnchantingBooks.transferLevel(source, transfer);
     ItemRef newBase = base.copy();
     newBase.setEnchantment(transfer, enchantLevel);
+    ItemRef reduced = EnchantingBooks.reduceSource(source, transfer);
+    p.setLevel(Math.max(0, p.level() - cost));
+    int moved = 1;
+    if (masterworked(p)) {
+      for (Id next = EnchantingBooks.pickTransferEnchant(newBase, reduced); next != null && p.level() >= cost;
+           next = EnchantingBooks.pickTransferEnchant(newBase, reduced)) {
+        newBase.setEnchantment(next, EnchantingBooks.transferLevel(reduced, next));
+        reduced = EnchantingBooks.reduceSource(reduced, next);
+        p.setLevel(Math.max(0, p.level() - cost));
+        moved++;
+      }
+    }
     top.setItem(0, newBase);
 
     boolean survives = ThreadLocalRandom.current().nextDouble() < getSourceSurvival(level);
-    top.setItem(1, survives ? EnchantingBooks.reduceSource(source, transfer) : null);
+    top.setItem(1, survives ? reduced : null);
 
-    p.setLevel(Math.max(0, p.level() - cost));
-    addStat(p, "enchanting.infusion-transfer.transfers", 1);
-    xp(p, getConfig().skillXpOnTransfer);
-    HudStatus.show(p, TextFormat.LIGHT_PURPLE + Text.key("adapt.enchanting.infusion_transfer.message").withMarkup("enchantment", transfer.path().replace('_', ' ')).withMarkup("level", String.valueOf(enchantLevel)).resolve());
+    addStat(p, "enchanting.infusion-transfer.transfers", moved);
+    xp(p, getConfig().skillXpOnTransfer * moved);
+    HudStatus.show(p, TextFormat.LIGHT_PURPLE + Text.key("adapt.enchanting.infusion_transfer.message").withMarkup("enchantment", EnchantingBooks.name(transfer)).withMarkup("level", String.valueOf(enchantLevel)).resolve());
     EnchantingCues.play(this, EnchantingCues.menuTop(p), EnchantingDeclarations.CUE_INFUSION,
         FxArgs.builder().id("p", AdaptParticles.GLYPH.type()).integer("kept", survives ? 4 : 0).build(), FxPriority.TRANSITION, p,
         (FxEmitter ignored) -> {

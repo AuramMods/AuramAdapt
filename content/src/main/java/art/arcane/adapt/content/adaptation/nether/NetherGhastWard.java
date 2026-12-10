@@ -45,15 +45,22 @@ import art.arcane.adapt.platform.event.EventPriority;
 import art.arcane.adapt.platform.event.Handle;
 import art.arcane.adapt.platform.event.entity.EntityDamageByEntityEvent;
 import art.arcane.adapt.platform.event.entity.EntityDamageEvent;
+import art.arcane.adapt.platform.event.entity.EntityKnockbackEvent;
 import art.arcane.adapt.platform.value.Id;
 import art.arcane.adapt.platform.value.Rgb;
 import art.arcane.adapt.platform.value.Vec3;
+
+import java.util.Map;
+import java.util.UUID;
 
 public class NetherGhastWard extends SimpleAdaptation<NetherGhastWard.Config> {
   public static final Id ID = Id.adapt("nether/ghast_ward");
   private static final Id WITHER_SKELETON = Id.minecraft("wither_skeleton");
   private static final Rgb SOUL_LIGHT = new Rgb(70, 210, 220);
 
+
+  /** Fireproof: until when the blast of the fireball each player's ward last took still counts. */
+  private final Map<UUID, Long> fireballs = playerState();
 
   public NetherGhastWard() {
     super(ID);
@@ -64,7 +71,7 @@ public class NetherGhastWard extends SimpleAdaptation<NetherGhastWard.Config> {
         .icon(Id.minecraft("ghast_tear"))
         .key("challenge_nether_ghast_500")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
     registerMilestone("challenge_nether_ghast_500", "nether.ghast-ward.damage-reduced", 500, 400);
   }
@@ -76,7 +83,7 @@ public class NetherGhastWard extends SimpleAdaptation<NetherGhastWard.Config> {
     statLore(v, Format.pc(getWitherSkeletonReduction(level), 0), 3);
   }
 
-  @Handle(priority = EventPriority.HIGHEST, ignoreCancelled = false)
+  @Handle(priority = EventPriority.HIGHEST)
   public void on(EntityDamageByEntityEvent e) {
     if (!(e.entity() instanceof PlayerRef p)) {
       return;
@@ -85,8 +92,12 @@ public class NetherGhastWard extends SimpleAdaptation<NetherGhastWard.Config> {
     withAdaptedPlayer(p, e, () -> {
       int level = getActiveLevel(p);
       EntityRef damager = e.damager();
-      if (NetherBlastWard.isGhastFireball(damager)) {
-        double removed = NetherBlastWard.absorbFireball(this, p, e, getGhastProjectileReduction(level), getMaxFireTicks(level));
+      if (NetherBlastWard.isGhastFireball(damager) || (NetherBlastWard.isBlazeFireball(damager) && masterworked(p))) {
+        double removed = NetherBlastWard.absorbFireball(this, p, e, getGhastProjectileReduction(level),
+            Fireproof.fireTicks(this, p, getMaxFireTicks(level)));
+        if (mastery(p, Fireproof.ID)) {
+          fireballs.put(p.uuid(), System.currentTimeMillis() + Math.max(0L, getConfig().fireproofKnockbackWindowMillis));
+        }
         xp(p, removed * getConfig().xpPerMitigatedDamage);
         int reduced = (int) Math.round(removed);
         if (reduced > 0) {
@@ -114,7 +125,7 @@ public class NetherGhastWard extends SimpleAdaptation<NetherGhastWard.Config> {
     });
   }
 
-  @Handle(priority = EventPriority.HIGH, ignoreCancelled = false)
+  @Handle(priority = EventPriority.HIGH)
   public void on(EntityDamageEvent e) {
     if (!(e.entity() instanceof PlayerRef p)) {
       return;
@@ -129,13 +140,30 @@ public class NetherGhastWard extends SimpleAdaptation<NetherGhastWard.Config> {
         return;
       }
 
-      double removed = NetherBlastWard.absorbBlast(this, p, e, getExplosionReduction(getLevel(p)));
+      double removed = NetherBlastWard.absorbBlast(this, p, e, getExplosionReduction(getActiveLevel(p)));
       xp(p, removed * getConfig().xpPerMitigatedDamage);
       int reduced = (int) Math.round(removed);
       if (reduced > 0) {
         addStat(p, "nether.ghast-ward.damage-reduced", reduced);
       }
     });
+  }
+
+  /** Fireproof: the blast of a fireball the ward just took throws the player less far. */
+  @Handle(priority = EventPriority.HIGH)
+  public void on(EntityKnockbackEvent e) {
+    if (!(e.entity() instanceof PlayerRef p) || e.cause() != EntityKnockbackEvent.Cause.EXPLOSION) {
+      return;
+    }
+    Long until = fireballs.get(p.uuid());
+    if (until != null && until >= System.currentTimeMillis() && mastery(p, Fireproof.ID)) {
+      e.setKnockback(e.knockback().multiply(fireproofKnockbackFactor()));
+    }
+  }
+
+  /** Fireproof: the share of a warded fireball's knockback that is left. */
+  public double fireproofKnockbackFactor() {
+    return Math.max(0D, Math.min(1D, getConfig().fireproofKnockbackFactor));
   }
 
   public double getGhastProjectileReduction(int level) {
@@ -181,7 +209,7 @@ public class NetherGhastWard extends SimpleAdaptation<NetherGhastWard.Config> {
 
   }
 
-  @ConfigDescription("Harden against ghast blasts and wither-skeleton pressure.")
+  @ConfigDescription("Cuts damage from ghast fireballs, explosions and the arrows of bow-carrying wither skeletons.")
   protected static class Config extends AdaptationConfig {
     @ConfigDoc(value = "Controls Ghast Projectile Reduction Base for the Nether Ghast Ward adaptation.", impact = "Higher values usually increase intensity, limits, or frequency; lower values reduce it.")
     double ghastProjectileReductionBase = 0.14;
@@ -195,6 +223,10 @@ public class NetherGhastWard extends SimpleAdaptation<NetherGhastWard.Config> {
     double explosionReductionFactor = 0.42;
     @ConfigDoc(value = "Controls Max Explosion Reduction for the Nether Ghast Ward adaptation.", impact = "Higher values usually increase intensity, limits, or frequency; lower values reduce it.")
     double maxExplosionReduction = 0.65;
+    @ConfigDoc(value = "Fireproof Mastery: share of a warded fireball's knockback that is left; 0.5 is half.", impact = "Lower values throw you less far when a fireball lands.")
+    double fireproofKnockbackFactor = 0.5;
+    @ConfigDoc(value = "Fireproof Mastery: milliseconds after a warded fireball hit during which its blast knockback is cut.", impact = "Higher values still catch a blast that arrives late.")
+    long fireproofKnockbackWindowMillis = 500;
     @ConfigDoc(value = "Controls Wither Skeleton Reduction Base for the Nether Ghast Ward adaptation.", impact = "Higher values usually increase intensity, limits, or frequency; lower values reduce it.")
     double witherSkeletonReductionBase = 0.1;
     @ConfigDoc(value = "Controls Wither Skeleton Reduction Factor for the Nether Ghast Ward adaptation.", impact = "Higher values usually increase intensity, limits, or frequency; lower values reduce it.")

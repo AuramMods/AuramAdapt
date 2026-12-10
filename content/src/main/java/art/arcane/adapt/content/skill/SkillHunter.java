@@ -21,6 +21,7 @@ package art.arcane.adapt.content.skill;
 import art.arcane.adapt.api.advancement.AdaptAdvancement;
 import art.arcane.adapt.api.config.ConfigDoc;
 import art.arcane.adapt.api.content.Cooldowns;
+import art.arcane.adapt.api.content.Mastery;
 import art.arcane.adapt.api.content.SimpleSkill;
 import art.arcane.adapt.api.content.SkillConfig;
 import art.arcane.adapt.api.content.XpSource;
@@ -29,9 +30,11 @@ import art.arcane.adapt.api.fx.FxPriority;
 import art.arcane.adapt.api.fx.Sounds;
 import art.arcane.adapt.api.mutation.MutationKit;
 import art.arcane.adapt.api.mutation.SoundPalette;
+import art.arcane.adapt.api.text.Format;
 import art.arcane.adapt.api.text.Text;
 import art.arcane.adapt.api.xp.CombatXp;
 import art.arcane.adapt.api.xp.MobOrigin;
+import art.arcane.adapt.content.adaptation.hunter.Cornered;
 import art.arcane.adapt.content.adaptation.hunter.HunterAdrenaline;
 import art.arcane.adapt.content.adaptation.hunter.HunterBigGameHunter;
 import art.arcane.adapt.content.adaptation.hunter.HunterBloodTrail;
@@ -46,6 +49,8 @@ import art.arcane.adapt.content.adaptation.hunter.HunterSnareLine;
 import art.arcane.adapt.content.adaptation.hunter.HunterSpeed;
 import art.arcane.adapt.content.adaptation.hunter.HunterStrength;
 import art.arcane.adapt.content.adaptation.hunter.HunterTrophySkinner;
+import art.arcane.adapt.content.adaptation.hunter.Stalker;
+import art.arcane.adapt.content.adaptation.hunter.TrophyHunter;
 import art.arcane.adapt.content.adaptation.hunter.blocks.HunterFuel;
 import art.arcane.adapt.content.adaptation.hunter.upgraded.ApexPredator;
 import art.arcane.adapt.content.adaptation.hunter.upgraded.BloodFrenzy;
@@ -61,14 +66,20 @@ import art.arcane.adapt.platform.entity.LivingRef;
 import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.adapt.platform.event.EventPriority;
 import art.arcane.adapt.platform.event.Handle;
+import art.arcane.adapt.platform.event.entity.EntityDamageByEntityEvent;
+import art.arcane.adapt.platform.event.entity.EntityDamageEvent;
 import art.arcane.adapt.platform.event.entity.EntityDeathEvent;
+import art.arcane.adapt.platform.event.entity.EntityKnockbackEvent;
+import art.arcane.adapt.platform.event.entity.EntityPushedByEntityAttackEvent;
 import art.arcane.adapt.platform.value.Id;
 import art.arcane.adapt.platform.value.Loc;
 import art.arcane.adapt.platform.value.Rgb;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 public class SkillHunter extends SimpleSkill<SkillHunter.Config> {
   public static final Id ID = Id.adapt("hunter");
@@ -76,8 +87,9 @@ public class SkillHunter extends SimpleSkill<SkillHunter.Config> {
   private static final Id CREEPER = Id.minecraft("creeper");
   private static final Set<Id> BOSSES = Set.of(Id.minecraft("ender_dragon"), Id.minecraft("wither"),
       Id.minecraft("elder_guardian"), Id.minecraft("warden"));
-
   private final Cooldowns cooldowns = cooldowns();
+  /** Bloodrush of each masterworked player: the stacks and when they run out. */
+  private final Map<UUID, Rush> rushes = playerState();
 
 
   public SkillHunter() {
@@ -116,17 +128,17 @@ public class SkillHunter extends SimpleSkill<SkillHunter.Config> {
         .icon(Id.minecraft("bone"))
         .key("challenge_novice_hunter")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("iron_sword"))
             .key("challenge_intermediate_hunter")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .child(AdaptAdvancement.builder()
                 .icon(Id.minecraft("diamond_sword"))
                 .key("challenge_advanced_hunter")
                 .frame(AdvancementFrame.CHALLENGE)
-                .visibility(AdvancementVisibility.VANILLA)
+                .visibility(AdvancementVisibility.PARENT_GRANTED)
                 .build())
             .build())
         .build());
@@ -134,12 +146,12 @@ public class SkillHunter extends SimpleSkill<SkillHunter.Config> {
         .icon(Id.minecraft("creeper_head"))
         .key("challenge_creeper_conqueror")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("tnt"))
             .key("challenge_creeper_annihilator")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
 
@@ -147,24 +159,24 @@ public class SkillHunter extends SimpleSkill<SkillHunter.Config> {
         .icon(Id.minecraft("bone"))
         .key("challenge_kills_500")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("wither_skeleton_skull"))
             .key("challenge_kills_5k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerAdvancement(AdaptAdvancement.builder()
         .icon(Id.minecraft("dragon_head"))
         .key("challenge_boss_1")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("nether_star"))
             .key("challenge_boss_10")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
 
@@ -177,6 +189,12 @@ public class SkillHunter extends SimpleSkill<SkillHunter.Config> {
     registerMilestone("challenge_kills_5k", "killed.kills", 5000, () -> getConfig().killsChallengeReward * 3);
     registerMilestone("challenge_boss_1", "hunter.boss.kills", 1, () -> getConfig().bossKillReward);
     registerMilestone("challenge_boss_10", "hunter.boss.kills", 10, () -> getConfig().bossKillReward * 5);
+    registerMastery(Cornered.ID, Text.key("adapt.skill.hunter.mastery.cornered"), Cornered.MEMBERS,
+        new Mastery.Voice(Sounds.ENTITY_WOLF_GROWL, 0.7F));
+    registerMastery(Stalker.ID, Text.key("adapt.skill.hunter.mastery.stalker"), Stalker.MEMBERS,
+        new Mastery.Voice(Sounds.BLOCK_TRIPWIRE_CLICK_ON, 0.84F));
+    registerMastery(TrophyHunter.ID, Text.key("adapt.skill.hunter.mastery.trophy_hunter"), TrophyHunter.MEMBERS,
+        new Mastery.Voice(Sounds.ENTITY_RAVAGER_STUNNED, 0.94F));
     registerGroup(Text.key("adapt.skill.hunter.group.struck"), List.of(Id.parseAdapt("adapt:hunter/adrenaline"), Id.parseAdapt("adapt:hunter/regen"), Id.parseAdapt("adapt:hunter/resistance"), Id.parseAdapt("adapt:hunter/strength"), Id.parseAdapt("adapt:hunter/speed"), Id.parseAdapt("adapt:hunter/luck"), Id.parseAdapt("adapt:hunter/jumpboost"), Id.parseAdapt("adapt:hunter/invis")));
     registerGroup(Text.key("adapt.skill.hunter.group.hunt"), List.of(Id.parseAdapt("adapt:hunter/blood_trail"), Id.parseAdapt("adapt:hunter/predator_focus"), Id.parseAdapt("adapt:hunter/big_game"), Id.parseAdapt("adapt:hunter/snare_line"), Id.parseAdapt("adapt:hunter/trophy_skinner"), Id.parseAdapt("adapt:hunter/drop_to_inventory")));
   }
@@ -207,6 +225,81 @@ public class SkillHunter extends SimpleSkill<SkillHunter.Config> {
           }
         })
         .start();
+  }
+
+  /** Masterwork perk: a hit taken adds a Bloodrush stack, before the Struck boons of that hit fire. */
+  @Handle(priority = EventPriority.LOWEST)
+  public void onStruck(EntityDamageEvent e) {
+    if (e.entity() instanceof PlayerRef p && masterworked(p) && isAdaptableDamageCause(e)) {
+      long now = System.currentTimeMillis();
+      rushes.put(p.uuid(), new Rush(Math.min(getConfig().masterworkRushStacks, bloodrush(p) + 1), now + getConfig().masterworkRushMillis));
+    }
+  }
+
+  /** Masterwork perk: hitting back keeps the Bloodrush stacks alive. */
+  @Handle(priority = EventPriority.MONITOR)
+  public void onStrikeBack(EntityDamageByEntityEvent e) {
+    if (e.damager() instanceof PlayerRef p && bloodrush(p) > 0) {
+      rushes.put(p.uuid(), new Rush(bloodrush(p), System.currentTimeMillis() + getConfig().masterworkRushMillis));
+    }
+  }
+
+  /** Capstone: from enough Bloodrush stacks, the player's hits knock creatures back farther. */
+  @Handle(priority = EventPriority.HIGH)
+  public void onShove(EntityKnockbackEvent e) {
+    if (e instanceof EntityPushedByEntityAttackEvent pushed && pushed.pushedBy() instanceof PlayerRef p
+        && !e.entity().uuid().equals(p.uuid()) && bloodrush(p) >= getConfig().capstoneKnockbackStacks && capstone(p)) {
+      e.setKnockback(e.knockback().multiply(Math.max(1D, getConfig().capstoneKnockbackFactor)));
+    }
+  }
+
+  /** The levels Bloodrush adds to the player's Struck boons right now. */
+  public int bloodrush(PlayerRef player) {
+    Rush rush = rushes.get(player.uuid());
+    return rush == null || rush.until() < System.currentTimeMillis() ? 0 : rush.stacks();
+  }
+
+  /** Cornered: the share of max health below which the player's own hits fire the Struck boons. */
+  public double corneredHealth() {
+    return getConfig().masteryCorneredHealth;
+  }
+
+  /** Trophy Hunter: the max health from which a mob takes Big Game Hunter's bonus damage. */
+  public double trophyHunterMaxHealth() {
+    return getConfig().masteryTrophyHunterMaxHealth;
+  }
+
+  @Override
+  public Map<String, String> masterworkPerkValues() {
+    return Map.of("stacks", String.valueOf(getConfig().masterworkRushStacks),
+        "time", Format.duration(getConfig().masterworkRushMillis, 0));
+  }
+
+  @Override
+  public Map<String, String> masteryPerkValues(Id mastery) {
+    if (Cornered.ID.equals(mastery)) {
+      return Map.of("health", Format.pc(getConfig().masteryCorneredHealth, 0));
+    }
+    if (TrophyHunter.ID.equals(mastery)) {
+      return Map.of("health", Format.f(getConfig().masteryTrophyHunterMaxHealth, 0));
+    }
+    return Map.of();
+  }
+
+  @Override
+  public Map<String, String> masterworkCapstoneValues() {
+    return Map.of("stacks", String.valueOf(getConfig().capstoneKnockbackStacks),
+        "factor", Format.f(Math.max(1D, getConfig().capstoneKnockbackFactor), 1));
+  }
+
+  @Override
+  public void onMasterworkChanged(PlayerRef player, boolean masterworked) {
+    if (!masterworked) {
+      rushes.remove(player.uuid());
+    }
+  }
+
+  private record Rush(int stacks, long until) {
   }
 
   @Handle(priority = EventPriority.MONITOR)
@@ -258,6 +351,18 @@ public class SkillHunter extends SimpleSkill<SkillHunter.Config> {
 
 
   protected static class Config extends SkillConfig {
+    @ConfigDoc(value = "Masterwork: most levels Bloodrush adds to Struck boons.", impact = "Higher values let hits taken raise the boons further.")
+    int masterworkRushStacks = 2;
+    @ConfigDoc(value = "Masterwork: how long Bloodrush lasts after a hit taken or dealt, in milliseconds.", impact = "Higher values keep the raised boons longer.")
+    long masterworkRushMillis = 8000L;
+    @ConfigDoc(value = "Capstone: Bloodrush stacks from which your hits knock creatures back farther.", impact = "Lower values bring the stronger knockback sooner.")
+    int capstoneKnockbackStacks = 2;
+    @ConfigDoc(value = "Capstone: what the knockback of your hits is multiplied by at those stacks.", impact = "Higher values throw the creatures you hit farther.")
+    double capstoneKnockbackFactor = 2D;
+    @ConfigDoc(value = "Mastery Cornered: share of max health below which your own hits fire your Struck boons.", impact = "Higher values let your hits fire the boons at higher health.")
+    double masteryCorneredHealth = 0.6;
+    @ConfigDoc(value = "Mastery Trophy Hunter: max health from which any mob takes Big Game Hunter's bonus damage.", impact = "Lower values let the bonus reach smaller mobs.")
+    double masteryTrophyHunterMaxHealth = 50;
     @ConfigDoc(value = "Controls Get Xp For Attacking With Tools for the Hunter skill.", impact = "True enables this behavior and false disables it.")
     boolean getXpForAttackingWithTools = true;
     @ConfigDoc(value = "Controls Creeper Kill Multiplier for the Hunter skill.", impact = "Higher values usually increase intensity, limits, or frequency; lower values reduce it.")

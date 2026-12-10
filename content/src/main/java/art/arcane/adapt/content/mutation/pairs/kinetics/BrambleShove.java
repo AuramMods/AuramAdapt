@@ -1,5 +1,6 @@
 package art.arcane.adapt.content.mutation.pairs.kinetics;
 
+import art.arcane.adapt.api.world.TemporaryBlocks;
 import art.arcane.adapt.api.field.AnchorPort;
 import art.arcane.adapt.api.field.AnchorSpec;
 import art.arcane.adapt.api.fx.FxEmitter;
@@ -42,6 +43,7 @@ public final class BrambleShove extends PairAbility<BrambleShove.Config> {
 
   public BrambleShove(MutationSlot slot) {
     super(slot, Config.class, Id.minecraft("sweet_berries"));
+    requires(KineticsDeadZone.ID);
   }
 
   @Override
@@ -91,6 +93,7 @@ public final class BrambleShove extends PairAbility<BrambleShove.Config> {
       if (block.isAir() && below.type().isMinecraft() && SOIL.contains(below.type().path())
           && canBlockPlace(p, block.location())) {
         block.setType(BUSH, false);
+        TemporaryBlocks.hold(block);
         placed.add(block);
       }
     }
@@ -107,6 +110,7 @@ public final class BrambleShove extends PairAbility<BrambleShove.Config> {
     }
     AdaptApi.scheduler().runAt(feet.location(), () -> {
       for (BlockRef block : placed) {
+        TemporaryBlocks.release(block);
         if (BUSH.equals(block.type())) {
           block.setType(AIR, false);
           cue(block.center(), KineticsKit.cue(CUE_WITHER, this), FxPriority.TRAIL, FxKind.AESTHETIC, p, (FxEmitter fx) -> { });

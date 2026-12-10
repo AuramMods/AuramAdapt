@@ -1,5 +1,6 @@
 package art.arcane.adapt.content.mutation.pairs.crafting;
 
+import art.arcane.adapt.api.content.ReceiveCancelledEvents;
 import art.arcane.adapt.api.fx.FxArgs;
 import art.arcane.adapt.api.attribute.AdaptAttributeService;
 import art.arcane.adapt.api.attribute.Attributes;
@@ -16,6 +17,7 @@ import art.arcane.adapt.api.mutation.Outcome;
 import art.arcane.adapt.api.text.Format;
 import art.arcane.adapt.content.adaptation.agility.AgilityArmorUp;
 import art.arcane.adapt.content.adaptation.crafting.CraftingPairCues;
+import art.arcane.adapt.content.adaptation.crafting.CraftingStations;
 import art.arcane.adapt.content.mutation.pairs.PairAbility;
 import art.arcane.adapt.platform.entity.AttributeOperation;
 import art.arcane.adapt.platform.entity.PlayerRef;
@@ -43,6 +45,7 @@ public final class RunningBench extends PairAbility<RunningBench.Config> {
 
   public RunningBench(MutationSlot slot) {
     super(slot, Config.class, Id.minecraft("sugar"));
+    requires(CraftingStations.ID, AgilityArmorUp.ID);
   }
 
   @Override
@@ -57,9 +60,10 @@ public final class RunningBench extends PairAbility<RunningBench.Config> {
     super.unregister();
   }
 
-  @Handle(priority = EventPriority.MONITOR, ignoreCancelled = false)
+  @ReceiveCancelledEvents
+  @Handle(priority = EventPriority.MONITOR)
   public void on(PlayerInteractEvent e) {
-    if (PortableUse.clicks(e)) {
+    if (CraftingStations.opensStation(e)) {
       opened(e.player());
     }
   }
@@ -70,17 +74,17 @@ public final class RunningBench extends PairAbility<RunningBench.Config> {
     }
   }
 
-  @Handle(priority = EventPriority.MONITOR, ignoreCancelled = false)
+  @Handle(priority = EventPriority.MONITOR)
   public void on(InventoryCloseEvent e) {
     crafting.remove(e.player().uuid());
   }
 
-  @Handle(priority = EventPriority.MONITOR, ignoreCancelled = false)
+  @Handle(priority = EventPriority.MONITOR)
   public void on(PlayerQuitEvent e) {
     crafting.remove(e.player().uuid());
   }
 
-  @Handle(priority = EventPriority.MONITOR, ignoreCancelled = false)
+  @Handle(priority = EventPriority.MONITOR)
   public void on(PlayerDeathEvent e) {
     crafting.remove(e.player().uuid());
   }

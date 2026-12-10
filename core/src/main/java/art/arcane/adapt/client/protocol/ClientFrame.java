@@ -103,6 +103,48 @@ public sealed interface ClientFrame {
     }
   }
 
+  /**
+   * Asks the server to masterwork {@code skillId}; the server checks the permission and every rule as the chest menu
+   * does. Only from version {@link ClientProtocol#MASTERWORK_VERSION}.
+   */
+  record Masterwork(String skillId) implements ClientFrame {
+    public Masterwork {
+      Objects.requireNonNull(skillId, "skillId");
+    }
+  }
+
+  /**
+   * Asks the server to undo the masterwork of {@code skillId}; the server accepts it only from a player in debug mode.
+   * Only from version {@link ClientProtocol#MASTERWORK_PAGE_VERSION}.
+   */
+  record Unmasterwork(String skillId) implements ClientFrame {
+    public Unmasterwork {
+      Objects.requireNonNull(skillId, "skillId");
+    }
+  }
+
+  /**
+   * Asks the server to buy the Mastery {@code masteryId} of {@code skillId}, or its capstone when {@code masteryId} is
+   * empty; the server checks every rule. Only from version {@link ClientProtocol#MASTERIES_VERSION}.
+   */
+  record BuyMastery(String skillId, String masteryId) implements ClientFrame {
+    public BuyMastery {
+      Objects.requireNonNull(skillId, "skillId");
+      Objects.requireNonNull(masteryId, "masteryId");
+    }
+  }
+
+  /**
+   * Opens the own menu of a Mastery the player bought, see {@link art.arcane.adapt.client.view.MasteryView#menu()}. Only
+   * from version {@link ClientProtocol#MASTERY_MENU_VERSION}.
+   */
+  record OpenMastery(String skillId, String masteryId) implements ClientFrame {
+    public OpenMastery {
+      Objects.requireNonNull(skillId, "skillId");
+      Objects.requireNonNull(masteryId, "masteryId");
+    }
+  }
+
   /** The jump key went down or up, for servers before 1.21.2 that receive no player input packet. */
   record JumpKey(boolean down) implements ClientFrame {
   }

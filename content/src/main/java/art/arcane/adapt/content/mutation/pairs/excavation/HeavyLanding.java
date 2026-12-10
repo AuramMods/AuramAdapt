@@ -3,6 +3,7 @@ package art.arcane.adapt.content.mutation.pairs.excavation;
 import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
+import art.arcane.adapt.api.content.ReceiveCancelledEvents;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.FxKind;
 import art.arcane.adapt.api.fx.FxPriority;
@@ -11,6 +12,7 @@ import art.arcane.adapt.api.mutation.BlockUse;
 import art.arcane.adapt.api.mutation.MutationSlot;
 import art.arcane.adapt.api.mutation.Outcome;
 import art.arcane.adapt.api.text.Format;
+import art.arcane.adapt.content.adaptation.excavation.ExcavationEarthMover;
 import art.arcane.adapt.content.adaptation.excavation.ExcavationFidelity;
 import art.arcane.adapt.content.fx.TradeLooks;
 import art.arcane.adapt.content.mutation.pairs.PairAbility;
@@ -45,6 +47,7 @@ public final class HeavyLanding extends PairAbility<HeavyLanding.Config> {
 
   public HeavyLanding(MutationSlot slot) {
     super(slot, Config.class, Id.minecraft("anvil"));
+    requires(ExcavationEarthMover.ID);
   }
 
   @Override
@@ -53,7 +56,8 @@ public final class HeavyLanding extends PairAbility<HeavyLanding.Config> {
     statLore(v, level >= getConfig().burstLevel ? Format.f(getConfig().burstRadius, 1) : "0", 2);
   }
 
-  @Handle(priority = EventPriority.HIGH, ignoreCancelled = false)
+  @ReceiveCancelledEvents
+  @Handle(priority = EventPriority.HIGH)
   public void on(PlayerInteractEvent e) {
     if (getActiveLevel(e.player()) > 0) {
       launches.watch(e);

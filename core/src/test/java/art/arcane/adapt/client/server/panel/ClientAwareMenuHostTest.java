@@ -1,5 +1,11 @@
 package art.arcane.adapt.client.server.panel;
 
+import art.arcane.adapt.AdaptCore;
+import art.arcane.adapt.AdaptPorts;
+import art.arcane.adapt.api.fx.FxArgs;
+import art.arcane.adapt.api.viewer.HudWidgets;
+import art.arcane.adapt.api.viewer.ScreenPort;
+import art.arcane.adapt.client.protocol.ClientProtocol;
 import art.arcane.adapt.api.internal.HostMenus;
 import art.arcane.adapt.client.protocol.ClientFrame;
 import art.arcane.adapt.client.protocol.FrameCodec;
@@ -14,6 +20,8 @@ import art.arcane.adapt.client.protocol.SkinView;
 import art.arcane.adapt.client.protocol.TileHint;
 import art.arcane.adapt.client.protocol.TileRole;
 import art.arcane.adapt.client.view.IconRef;
+import art.arcane.adapt.client.skin.SkinPlan;
+import art.arcane.adapt.platform.entity.CraftingStation;
 import art.arcane.adapt.platform.entity.InventoryRef;
 import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.adapt.platform.menu.ChestMenu;
@@ -28,11 +36,14 @@ import art.arcane.adapt.platform.menu.MenuRole;
 import art.arcane.adapt.platform.menu.MenuSession;
 import art.arcane.adapt.platform.menu.MenuSkin;
 import art.arcane.adapt.platform.menu.StorageView;
+import art.arcane.adapt.platform.menu.WindowLook;
 import art.arcane.adapt.platform.value.Id;
 import art.arcane.adapt.platform.value.Loc;
 import art.arcane.adapt.testkit.FakePlayer;
 import art.arcane.adapt.platform.world.BlockRef;
 import art.arcane.adapt.testkit.FakeWorld;
+import art.arcane.adapt.testkit.MockedEngine;
+import art.arcane.adapt.testkit.ThrowingPresentation;
 import art.arcane.adapt.util.common.inventorygui.GuiElement;
 import org.junit.jupiter.api.Test;
 
@@ -45,7 +56,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
-import java.util.function.IntFunction;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -319,6 +329,18 @@ class ClientAwareMenuHostTest {
   }
 
   @Test
+  void aPanelOpenedOverAStorageWindowClosesTheWindowFirst() {
+    link.capable.add(player.uuid());
+    List<StorageView> closed = new ArrayList<>();
+    StorageView storage = host.openStorage(player, "Bag", 27, closed::add);
+
+    host.open(player, menu("Menu", (MenuClick click) -> { }));
+
+    assertThat(closed).containsExactly(storage);
+    assertThat(host.currentStorage(player)).isNull();
+  }
+
+  @Test
   void menusThatTakeItemsFromTheCursorOpenAsAChestAndCloseAnOpenPanel() {
     link.capable.add(player.uuid());
     List<MenuSession> closed = new ArrayList<>();
@@ -457,13 +479,13 @@ class ClientAwareMenuHostTest {
     }
 
     PanelView view = PanelViews.view(1, 0, builder.build());
-    byte[] encoded = FrameCodec.encodeServer(new ServerFrame.PanelOpen(view));
+    byte[] encoded = FrameCodec.encodeServer(new ServerFrame.PanelOpen(view), ClientProtocol.VERSION);
 
     assertThat(encoded.length).isLessThanOrEqualTo(FrameLimits.MAX_S2C_BYTES);
     assertThat(view.title()).hasSizeLessThanOrEqualTo(FrameLimits.MAX_TEXT_BYTES).startsWith("§a");
     assertThat(view.tiles()).hasSize(54);
     assertThat(view.tiles().get(0).lore()).hasSizeLessThanOrEqualTo(FrameLimits.MAX_LINES);
-    assertThat(FrameCodec.decodeServer(encoded)).isEqualTo(new ServerFrame.PanelOpen(view));
+    assertThat(FrameCodec.decodeServer(encoded, ClientProtocol.VERSION)).isEqualTo(new ServerFrame.PanelOpen(view));
   }
 
   @Test
@@ -483,7 +505,8 @@ class ClientAwareMenuHostTest {
 
     StorageView storage = host.openStorage(player, "Backpack", 27, skin, null);
 
-    assertThat(storage).isSameAs(delegate.storage);
+    assertThat(storage.size()).isEqualTo(delegate.storage.size());
+    assertThat(host.currentStorage(player)).isSameAs(storage);
     assertThat(order).containsExactly("open after 1 frames");
     SkinView view = ((ServerFrame.SkinOpen) link.frames.get(0)).skin();
     assertThat(view.rows()).isEqualTo(3);
@@ -501,13 +524,46 @@ class ClientAwareMenuHostTest {
 
     StorageView storage = host.openStorage(player, "Backpack", 9, skin, null);
 
-    assertThat(storage).isSameAs(delegate.storage);
+    assertThat(host.currentStorage(player)).isSameAs(storage);
     assertThat(order).containsExactly("open after 1 frames");
     SkinView view = ((ServerFrame.SkinOpen) link.frames.get(0)).skin();
     assertThat(view.rows()).isEqualTo(3);
     assertThat(view.skin()).isEqualTo(skin);
     assertThat(delegate.passedSkins).containsExactly((Object) null);
     assertThat(delegate.storageSizes).containsExactly(9);
+  }
+
+  @Test
+  void aSkinnedStorageReskinsInPlaceUnderItsOwnSkinIdAndClosesAsItself() {
+    link.skins.add(player.uuid());
+    List<StorageView> closed = new ArrayList<>();
+    StorageView storage = host.openStorage(player, "Backpack", 27, MenuSkin.storage("test:bag", "crafting", 3), closed::add);
+    MenuSkin counted = MenuSkin.builder("test:bag", "crafting").note("1/27").build();
+
+    storage.reskin(counted);
+    storage.reskin(counted);
+    delegate.storageClose.accept(delegate.storage);
+
+    assertThat(host.drawsSkins(player)).isTrue();
+    assertThat(link.frames).hasSize(2);
+    SkinView opened = ((ServerFrame.SkinOpen) link.frames.get(0)).skin();
+    SkinView updated = ((ServerFrame.SkinUpdate) link.frames.get(1)).skin();
+    assertThat(updated.skinId()).isEqualTo(opened.skinId());
+    assertThat(updated.rows()).isEqualTo(3);
+    assertThat(updated.skin()).isEqualTo(counted);
+    assertThat(closed).containsExactly(storage);
+    assertThat(host.currentStorage(player)).isSameAs(delegate.storage);
+  }
+
+  @Test
+  void aPlainStorageNeitherReskinsNorDrawsSkins() {
+    StorageView storage = host.openStorage(player, "Backpack", 27, MenuSkin.storage("test:bag", "crafting", 3), null);
+
+    storage.reskin(MenuSkin.builder("test:bag", "crafting").note("1/27").build());
+
+    assertThat(host.drawsSkins(player)).isFalse();
+    assertThat(link.frames).isEmpty();
+    assertThat(storage).isSameAs(delegate.storage);
   }
 
   @Test
@@ -528,34 +584,141 @@ class ClientAwareMenuHostTest {
     assertThat(delegate.storageSizes).containsExactly(27, 9, 9, 27, 20);
   }
 
+  private static final WindowLook LOOK = new WindowLook("test:remote", "rift", Id.minecraft("chest"));
+
   @Test
-  void aRemoteChestGetsTheSkinForItsRowCountBeforeItOpens() {
+  void aRemoteChestGetsTheKitSkinForItsRowCountBeforeItOpensUndressed() {
     link.skins.add(player.uuid());
-    delegate.chestWindow = new HostMenus.ChestWindow(6, "Large Chest");
+    delegate.containerWindow = HostMenus.ContainerWindow.chest(6);
     List<String> order = new ArrayList<>();
     delegate.onOpen = () -> order.add("open after " + link.frames.size() + " frames");
 
-    host.openContainer(player, mock(BlockRef.class), (int rows) -> MenuSkin.storage("test:remote", "rift", rows));
+    host.openContainer(player, mock(BlockRef.class), "Rift Access", LOOK);
 
     assertThat(order).containsExactly("open after 1 frames");
     SkinView view = ((ServerFrame.SkinOpen) link.frames.get(0)).skin();
     assertThat(view.rows()).isEqualTo(6);
     assertThat(view.skin()).isEqualTo(MenuSkin.storage("test:remote", "rift", 6));
     assertThat(delegate.passedSkins).containsExactly((Object) null);
+    assertThat(delegate.titles).containsExactly("Rift Access");
   }
 
   @Test
-  void containersThatAreNotPlainChestsOrClientsWithoutSkinsGetNoFrame() {
-    IntFunction<MenuSkin> skin = (int rows) -> MenuSkin.storage("test:remote", "rift", rows);
+  void hopperDispenserAndEnderChestWindowsGetTheSkinOfTheirOwnGrid() {
     link.skins.add(player.uuid());
-    host.openContainer(player, mock(BlockRef.class), skin);
+    delegate.containerWindow = HostMenus.ContainerWindow.HOPPER;
+    host.openContainer(player, mock(BlockRef.class), "Rift Access", LOOK);
+    delegate.containerWindow = HostMenus.ContainerWindow.DISPENSER;
+    host.openContainer(player, mock(BlockRef.class), "Rift Access", LOOK);
+    host.openEnderChest(player, "Rift Ender Chest", LOOK);
 
-    link.skins.clear();
-    delegate.chestWindow = new HostMenus.ChestWindow(3, "Chest");
-    host.openContainer(player, mock(BlockRef.class), skin);
+    assertThat(link.frames).extracting((ServerFrame frame) -> ((ServerFrame.SkinOpen) frame).skin().skin())
+        .containsExactly(SkinPlan.Window.HOPPER.skin("test:remote", "rift"), MenuSkin.dispenserStorage("test:remote", "rift"),
+            MenuSkin.storage("test:remote", "rift", 3));
+    assertThat(link.frames).extracting((ServerFrame frame) -> ((ServerFrame.SkinOpen) frame).skin().rows())
+        .containsExactly(1, 3, 3);
+    assertThat(delegate.passedSkins).containsExactly(null, null, null);
+  }
+
+  @Test
+  void stationWindowsGetNoSkinFrameAndSkinClientsGetThemUndressed() {
+    link.skins.add(player.uuid());
+    delegate.containerWindow = HostMenus.ContainerWindow.STATION;
+
+    host.openContainer(player, mock(BlockRef.class), "Pocket Stand", LOOK);
+    assertThat(host.openStation(player, CraftingStation.LOOM, "Portable Loom", LOOK)).isTrue();
 
     assertThat(link.frames).isEmpty();
-    assertThat(delegate.passedSkins).containsExactly(skin, skin);
+    assertThat(delegate.passedSkins).containsExactly(null, null);
+    assertThat(delegate.stations).containsExactly(CraftingStation.LOOM);
+    assertThat(delegate.titles).containsExactly("Pocket Stand", "Portable Loom");
+  }
+
+  @Test
+  void clientsWithoutSkinsAndPlainLooksPassTheLookOnWithoutAFrame() {
+    delegate.containerWindow = HostMenus.ContainerWindow.chest(3);
+    host.openContainer(player, mock(BlockRef.class), "Rift Access", LOOK);
+    host.openStation(player, CraftingStation.ANVIL, "Portable Anvil", LOOK);
+    host.openEnderChest(player, "Rift Ender Chest", LOOK);
+    link.skins.add(player.uuid());
+    host.openContainer(player, mock(BlockRef.class), "Chest", null);
+
+    assertThat(link.frames).isEmpty();
+    assertThat(delegate.passedSkins).containsExactly(LOOK, LOOK, LOOK, null);
+  }
+
+  @Test
+  void everyDressedWindowThatOpensGetsTheKitHeaderWithItsDistance() {
+    List<FxArgs> headers = new ArrayList<>();
+    AdaptPorts.install(ScreenPort.class, new ScreenPort() {
+      @Override
+      public boolean hud(PlayerRef viewer, Id widget, FxArgs args) {
+        if (widget.equals(HudWidgets.MENU_HEADER)) {
+          headers.add(args);
+        }
+        return true;
+      }
+    });
+    try (MockedEngine engine = new MockedEngine(mock(AdaptCore.class))) {
+      FakeWorld world = (FakeWorld) player.location().world();
+      host.openContainer(player, world.blockAt(0, 64, 30), "Pocket Stand", LOOK);
+      host.openStation(player, CraftingStation.ANVIL, "Portable Anvil", LOOK);
+      host.openEnderChest(player, "Rift Ender Chest", LOOK);
+      host.openContainer(player, world.blockAt(0, 64, 30), "Chest", null);
+      delegate.containerInventory = null;
+      host.openContainer(player, world.blockAt(0, 64, 30), "Pocket Stand", LOOK);
+    } finally {
+      AdaptPorts.uninstall(ScreenPort.class);
+    }
+
+    assertThat(headers).hasSize(3);
+    assertThat(headers).allMatch((FxArgs args) -> args.text(HudWidgets.KIT, "").equals("rift")
+        && Id.minecraft("chest").equals(args.id(HudWidgets.ICON_ID, null)));
+    assertThat(headers.get(0).number(HudWidgets.VALUE, 0D)).isBetween(29D, 31D);
+    assertThat(headers.get(1).number(HudWidgets.VALUE, -1D)).isZero();
+  }
+
+  @Test
+  void aRemoteAnvilUsesItsRealSourceAndPortableAndCrossWorldAnvilsHaveNoDistance() {
+    List<FxArgs> headers = new ArrayList<>();
+    AdaptPorts.install(ScreenPort.class, new ScreenPort() {
+      @Override
+      public boolean hud(PlayerRef viewer, Id widget, FxArgs args) {
+        headers.add(args);
+        return true;
+      }
+    });
+    WindowLook anvil = new WindowLook("kinetics:station", "kinetics", Id.minecraft("anvil"));
+    FakeWorld world = (FakeWorld) player.location().world();
+    BlockRef source = world.blockAt(1, 65, 7);
+    try (MockedEngine engine = new MockedEngine(mock(AdaptCore.class))) {
+      assertThat(host.openStation(player, CraftingStation.ANVIL, "Long Arm Study", anvil, source)).isTrue();
+      assertThat(host.openStation(player, CraftingStation.ANVIL, "Portable Anvil", anvil)).isTrue();
+      assertThat(host.openStation(player, CraftingStation.ANVIL, "Other World", anvil,
+          new FakeWorld("other").blockAt(1, 65, 7))).isTrue();
+    } finally {
+      AdaptPorts.uninstall(ScreenPort.class);
+    }
+
+    assertThat(delegate.stations).containsExactly(CraftingStation.ANVIL, CraftingStation.ANVIL, CraftingStation.ANVIL);
+    assertThat(headers).extracting(args -> args.id(HudWidgets.ICON_ID, null)).containsExactly(anvil.icon(), anvil.icon(), anvil.icon());
+    assertThat(headers).extracting(args -> args.number(HudWidgets.VALUE, -1D))
+        .containsExactly(player.location().distance(source.center()), 0D, 0D);
+  }
+
+  @Test
+  void aHeaderThatFailsStillOpensEveryWindow() {
+    ThrowingPresentation.install(ScreenPort.class);
+    try (MockedEngine engine = new MockedEngine(mock(AdaptCore.class))) {
+      FakeWorld world = (FakeWorld) player.location().world();
+      assertThat(host.openContainer(player, world.blockAt(0, 64, 30), "Pocket Stand", LOOK)).isNotNull();
+      assertThat(host.openStation(player, CraftingStation.ANVIL, "Portable Anvil", LOOK)).isTrue();
+      assertThat(host.openEnderChest(player, "Rift Ender Chest", LOOK)).isNotNull();
+    } finally {
+      AdaptPorts.uninstall(ScreenPort.class);
+    }
+
+    assertThat(delegate.titles).containsExactly("Pocket Stand", "Portable Anvil", "Rift Ender Chest");
   }
 
   @Test
@@ -713,9 +876,9 @@ class ClientAwareMenuHostTest {
         .field(0, 1, 5).build();
     SkinView view = new SkinView(9, 2, skin, List.of(new SkinView.SkinField(skin.fields().get(0), "ore")));
 
-    assertThat(FrameCodec.decodeServer(FrameCodec.encodeServer(new ServerFrame.SkinOpen(view))))
+    assertThat(FrameCodec.decodeServer(FrameCodec.encodeServer(new ServerFrame.SkinOpen(view), ClientProtocol.VERSION), ClientProtocol.VERSION))
         .isEqualTo(new ServerFrame.SkinOpen(view));
-    assertThat(FrameCodec.decodeServer(FrameCodec.encodeServer(new ServerFrame.SkinUpdate(view))))
+    assertThat(FrameCodec.decodeServer(FrameCodec.encodeServer(new ServerFrame.SkinUpdate(view), ClientProtocol.VERSION), ClientProtocol.VERSION))
         .isEqualTo(new ServerFrame.SkinUpdate(view));
     assertThat(FrameCodec.decodeClient(FrameCodec.encodeClient(new ClientFrame.SkinInput(9, 9, "logs"))))
         .isEqualTo(new ClientFrame.SkinInput(9, 9, "logs"));
@@ -798,14 +961,25 @@ class ClientAwareMenuHostTest {
 
       @Override
       public void close() {
+        if (storageOpen) {
+          storageOpen = false;
+          if (storageClose != null) {
+            storageClose.accept(this);
+          }
+        }
       }
     };
+    private boolean storageOpen;
     private Chest session;
     private boolean closedAll;
     private Runnable onOpen = () -> { };
     private final List<Object> passedSkins = new ArrayList<>();
     private final List<Integer> storageSizes = new ArrayList<>();
-    private ChestWindow chestWindow;
+    private ContainerWindow containerWindow;
+    private InventoryRef containerInventory = mock(InventoryRef.class);
+    private final List<String> titles = new ArrayList<>();
+    private final List<CraftingStation> stations = new ArrayList<>();
+    private Consumer<StorageView> storageClose;
 
     @Override
     public MenuSession open(PlayerRef viewer, ChestMenu menu) {
@@ -838,6 +1012,8 @@ class ClientAwareMenuHostTest {
     public StorageView openStorage(PlayerRef viewer, String title, int size, Consumer<StorageView> onClose) {
       onOpen.run();
       storageSizes.add(size);
+      storageClose = onClose;
+      storageOpen = true;
       return storage;
     }
 
@@ -848,20 +1024,36 @@ class ClientAwareMenuHostTest {
     }
 
     @Override
-    public InventoryRef openContainer(PlayerRef viewer, BlockRef block, IntFunction<MenuSkin> skin) {
+    public InventoryRef openContainer(PlayerRef viewer, BlockRef block, String title, WindowLook look) {
       onOpen.run();
-      passedSkins.add(skin);
-      return null;
+      passedSkins.add(look);
+      titles.add(title);
+      return containerInventory;
     }
 
     @Override
-    public ChestWindow chestWindow(BlockRef block) {
-      return chestWindow;
+    public boolean openStation(PlayerRef viewer, CraftingStation station, String title, WindowLook look) {
+      passedSkins.add(look);
+      stations.add(station);
+      titles.add(title);
+      return true;
+    }
+
+    @Override
+    public InventoryRef openEnderChest(PlayerRef viewer, String title, WindowLook look) {
+      passedSkins.add(look);
+      titles.add(title);
+      return containerInventory;
+    }
+
+    @Override
+    public ContainerWindow containerWindow(BlockRef block) {
+      return containerWindow;
     }
 
     @Override
     public StorageView currentStorage(PlayerRef viewer) {
-      return storage;
+      return storageOpen ? storage : null;
     }
 
     private final class Chest implements MenuSession {

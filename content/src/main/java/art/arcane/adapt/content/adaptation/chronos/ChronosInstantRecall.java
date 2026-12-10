@@ -45,6 +45,7 @@ import art.arcane.adapt.content.adaptation.rift.RiftBlink;
 import art.arcane.adapt.content.input.BindingRoute;
 import art.arcane.adapt.content.item.ChronoTimeBombItem;
 import art.arcane.adapt.content.motion.MotionLedger;
+import art.arcane.adapt.content.motion.RideTracker;
 import art.arcane.adapt.content.mutation.pairs.chronos.RecallKit;
 import art.arcane.adapt.content.skill.ChronosDeclarations;
 import art.arcane.adapt.platform.EngineFeature;
@@ -64,6 +65,7 @@ import art.arcane.adapt.platform.entity.TeleportCause;
 import art.arcane.adapt.platform.event.EventPriority;
 import art.arcane.adapt.platform.event.Handle;
 import art.arcane.adapt.platform.event.entity.EntityDamageEvent;
+import art.arcane.adapt.platform.event.entity.EntityMountEvent;
 import art.arcane.adapt.platform.event.entity.EntityTargetEvent;
 import art.arcane.adapt.platform.event.player.InteractAction;
 import art.arcane.adapt.platform.event.player.PlayerChangedWorldEvent;
@@ -117,8 +119,12 @@ public class ChronosInstantRecall extends SimpleAdaptation<ChronosInstantRecallC
   private static final Map<UUID, Long> TELEPORT_XP_SUPPRESS_UNTIL = new ConcurrentHashMap<>();
 
   private final ChronosRecallHistory history = new ChronosRecallHistory(playerState(), playerState());
+  private final RideTracker rides = new RideTracker(playerState(), (EntityRef vehicle) -> true,
+      (PlayerRef rider, EntityRef vehicle, double distance) -> captureSnapshot(rider));
   private Subscription bound = Subscription.NONE;
   private final Map<UUID, Long> cooldowns = new ConcurrentHashMap<>();
+  /** Masterworked: the slow left on the chasers at the spot a recall leaves. */
+  private final ChronosHourglass chaseSlow = new ChronosHourglass(this, playerState());
   private final Map<UUID, Boolean> cooldownReadyNotify = playerState();
   private final Map<UUID, Long> rewindProtection = playerState();
   private final Map<UUID, UUID> rewinding = playerState();
@@ -142,19 +148,19 @@ public class ChronosInstantRecall extends SimpleAdaptation<ChronosInstantRecallC
         .icon(Id.minecraft("clock"))
         .key("challenge_chronos_recall_50")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("recovery_compass"))
             .key("challenge_chronos_recall_1k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerAdvancement(AdaptAdvancement.builder()
         .icon(Id.minecraft("recovery_compass"))
         .key("challenge_chronos_recall_cheat_death")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
     registerMilestone("challenge_chronos_recall_50", "chronos.instant-recall.recalls", 50, 300);
     registerMilestone("challenge_chronos_recall_1k", "chronos.instant-recall.recalls", 1000, 1500);
@@ -219,8 +225,33 @@ public class ChronosInstantRecall extends SimpleAdaptation<ChronosInstantRecallC
 
   @Override
   public List<PlayerPreference<?>> getPlayerPreferences() {
-    return BindingRoute.preferences(List.of(CommonPreferences.ENABLED, CLOCK_CLICK, SPRINT_CLICK, SNEAK, DOUBLE_JUMP,
-            LEFT, RIGHT, AIR, BLOCK, CLOCK_SOUNDS, SNEAK_SPRINT, SNEAK_CLOCK, JUMP_SPRINT, JUMP_CLOCK),
+    ChronosInstantRecallConfig config = getConfig();
+    boolean clicks = config.enableClockClickTrigger || config.enableSprintClickTrigger;
+    List<PlayerPreference<?>> shown = new ArrayList<>(14);
+    shown.add(CommonPreferences.ENABLED);
+    if (config.enableClockClickTrigger) {
+      shown.add(CLOCK_CLICK);
+    }
+    if (config.enableSprintClickTrigger) {
+      shown.add(SPRINT_CLICK);
+    }
+    if (config.enableSingleSneakTrigger) {
+      shown.add(SNEAK);
+    }
+    if (config.enableDoubleJumpTrigger) {
+      shown.add(DOUBLE_JUMP);
+    }
+    if (clicks) {
+      shown.addAll(List.of(LEFT, RIGHT, AIR, BLOCK));
+    }
+    shown.add(CLOCK_SOUNDS);
+    if (config.enableSingleSneakTrigger) {
+      shown.addAll(List.of(SNEAK_SPRINT, SNEAK_CLOCK));
+    }
+    if (config.enableDoubleJumpTrigger) {
+      shown.addAll(List.of(JUMP_SPRINT, JUMP_CLOCK));
+    }
+    return BindingRoute.preferences(shown,
         CLOCK_CLICK, SPRINT_CLICK, SNEAK, DOUBLE_JUMP, LEFT, RIGHT, AIR, BLOCK, SNEAK_SPRINT, SNEAK_CLOCK, JUMP_SPRINT,
         JUMP_CLOCK);
   }
@@ -491,7 +522,9 @@ public class ChronosInstantRecall extends SimpleAdaptation<ChronosInstantRecallC
   }
 
   private void captureSnapshot(PlayerRef p) {
-    history.capture(p, getConfig().snapshotIntervalMillis, getMaximumHistoryMillis());
+    if (isRecallEligible(p) && !(KernelGrants.available() && rewinding.containsKey(p.uuid()))) {
+      history.capture(p, getConfig().snapshotIntervalMillis, getMaximumHistoryMillis());
+    }
   }
 
   private Snapshot findSnapshot(PlayerRef p, long rewindMillis) {
@@ -950,6 +983,11 @@ public class ChronosInstantRecall extends SimpleAdaptation<ChronosInstantRecallC
         ChronosSoundFX.playClockReject(this, p);
       }
       return false;
+    }
+
+    if (masterworked(p)) {
+      chaseSlow.slowNearbyEnemies(p, p.location(), getConfig().masterworkSlowRadius, getConfig().masterworkSlowTicks,
+          getConfig().masterworkSlowAmplifier);
     }
 
     Snapshot finalSnapshot = animationPath.get(animationPath.size() - 1);
@@ -1412,12 +1450,15 @@ public class ChronosInstantRecall extends SimpleAdaptation<ChronosInstantRecallC
 
   @Handle(priority = EventPriority.MONITOR)
   public void on(PlayerMoveEvent e) {
-    PlayerRef p = e.player();
-    if (!isRecallEligible(p) || KernelGrants.available() && rewinding.containsKey(p.uuid())) {
-      return;
-    }
+    captureSnapshot(e.player());
+  }
 
-    captureSnapshot(p);
+  /** Bukkit fires no move event for a passenger of a living mount they do not steer, so the tick samples rides. */
+  @Handle(priority = EventPriority.MONITOR)
+  public void on(EntityMountEvent e) {
+    if (e.entity() instanceof PlayerRef p && hasActiveAdaptation(p)) {
+      rides.mounted(p, e.mount());
+    }
   }
 
   @Handle(priority = EventPriority.HIGHEST)
@@ -1445,6 +1486,7 @@ public class ChronosInstantRecall extends SimpleAdaptation<ChronosInstantRecallC
 
   @Override
   public void onTick() {
+    rides.tick(this::withPlayerThread);
     long now = System.currentTimeMillis();
     for (UUID id : cooldownReadyNotify.keySet()) {
       PlayerRef p = AdaptApi.platform().host().player(id);

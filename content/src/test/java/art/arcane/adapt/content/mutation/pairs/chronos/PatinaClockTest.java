@@ -1,6 +1,7 @@
 package art.arcane.adapt.content.mutation.pairs.chronos;
 
 import art.arcane.adapt.api.mutation.AbilitySlot;
+import art.arcane.adapt.content.adaptation.chronos.ChronosTimeInABottle;
 import art.arcane.adapt.content.mutation.signature.SignatureBench;
 import art.arcane.adapt.content.skill.SkillArchitect;
 import art.arcane.adapt.content.skill.SkillChronos;
@@ -21,6 +22,23 @@ import static org.assertj.core.api.Assertions.assertThat;
 class PatinaClockTest {
   @TempDir
   Path data;
+
+  @Test
+  void theBlockUseThatFollowsABottleClickOnACalfAgesNoCopper() {
+    bench.ability("chronos", "architect", AbilitySlot.THIRD, 1);
+    WatchBench.learnTimeLord(bench);
+    BlockRef copper = copper("copper_block");
+    AuraBench.bottle(bench, 100D);
+
+    AuraBench.clickCalf(bench);
+    double afterCalf = AuraBench.stored(bench);
+    bench.advance(1);
+    AuraBench.use(bench, copper);
+
+    assertThat(afterCalf).isLessThan(100D);
+    assertThat(copper.type().path()).isEqualTo("copper_block");
+    assertThat(AuraBench.stored(bench)).isEqualTo(afterCalf);
+  }
 
   private SignatureBench bench;
 
@@ -45,6 +63,14 @@ class PatinaClockTest {
 
     assertThat(copper.type().path()).isEqualTo("exposed_copper");
     assertThat(AuraBench.stored(bench)).isEqualTo(80D);
+  }
+
+  @Test
+  void itNamesTimeInABottleAsItsRequirement() {
+    bench.ability("chronos", "architect", AbilitySlot.THIRD, 1);
+
+    assertThat(bench.handler("chronos", "architect", AbilitySlot.THIRD, PatinaClock.class).getRequired())
+        .containsExactly(ChronosTimeInABottle.ID);
   }
 
   @Test

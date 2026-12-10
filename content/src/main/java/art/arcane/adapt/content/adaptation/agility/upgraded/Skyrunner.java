@@ -24,6 +24,7 @@ import art.arcane.adapt.api.mutation.SkillUpgrade;
 import art.arcane.adapt.api.text.Format;
 import art.arcane.adapt.api.hud.HudGlyph;
 import art.arcane.adapt.api.hud.HudStatus;
+import art.arcane.adapt.content.adaptation.agility.AgilityAirDash;
 import art.arcane.adapt.content.adaptation.agility.AgilityDash;
 import art.arcane.adapt.content.adaptation.agility.AgilityHighJump;
 import art.arcane.adapt.content.adaptation.agility.AgilityStamina;
@@ -46,19 +47,23 @@ import art.arcane.adapt.platform.event.player.PlayerToggleSneakEvent;
 import art.arcane.adapt.platform.value.Id;
 import art.arcane.adapt.platform.value.Vec3;
 import art.arcane.adapt.platform.world.BlockRef;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
 
 /**
  * Wall Jump, Super Jump and Air Dash fused: leaving the ground fills the mid-air charges, spent by a wall jump, a
  * mid-air high jump, an air dash or a grapple of the {@link GrapplingLine}, and latching onto a wall gives one back a
  * few times before you land. Sneaking on the ground still charges a high jump. The wall latch needs the gravity
- * attribute and the high jump the jump strength attribute; each part is inert where its attribute is missing.
+ * attribute and the high jump the jump strength attribute, which Adapt emulates where the server lacks them.
  */
 public class Skyrunner extends SkillUpgrade<Skyrunner.Config> {
   public static final Id ID = Id.adapt("agility/upgrade/skyrunner");
+  private static final Map<Id, Predicate<PlayerRef>> LATCH_YIELDS = new ConcurrentHashMap<>();
 
   public final Map<UUID, Integer> charges = playerState();
   private final Map<UUID, Boolean> groundGrapples = playerState();
@@ -75,6 +80,7 @@ public class Skyrunner extends SkillUpgrade<Skyrunner.Config> {
     super(ID);
     registerConfiguration(Config.class);
     setIcon(Id.minecraft("feather"));
+    needs(PlatformNeed.attribute(Attributes.GRAVITY), PlatformNeed.attribute(Attributes.JUMP_STRENGTH));
     grapple = registerTool(new GrapplingLine(this, playerState()));
     kernel.onAct(ID, this::kernelActed);
     line.onAct(ID, this::lineActed);
@@ -186,9 +192,17 @@ public class Skyrunner extends SkillUpgrade<Skyrunner.Config> {
       return;
     }
     Vec3 anchor = result.state().memory();
-    if (!grapple.is(p.inventory().mainHand())
-        || !grapple.mayHook(p, anchor, p.world().blockAt(new Loc(p.world(), anchor.x(), anchor.y(), anchor.z())))
-        || !spendGrappleCharge(p)) {
+    if (!grapple.is(p.inventory().mainHand())) {
+      letGo(p);
+      return;
+    }
+    if (!grapple.mayHook(p, anchor, p.world().blockAt(new Loc(p.world(), anchor.x(), anchor.y(), anchor.z())))) {
+      grapple.refuse(p, GrapplingLine.PROTECTED);
+      letGo(p);
+      return;
+    }
+    if (!spendGrappleCharge(p)) {
+      grapple.refuse(p, GrapplingLine.NO_CHARGES);
       letGo(p);
       return;
     }
@@ -414,14 +428,19 @@ public class Skyrunner extends SkillUpgrade<Skyrunner.Config> {
 
   private void dash(PlayerRef p) {
     int level = getActiveLevel(p);
-    if (level <= 0 || !AgilityDash.eligible(p) || p.foodLevel() <= 0 || latch.latched(p.uuid())) {
+    if (level <= 0 || !AgilityDash.eligible(p) || latch.latched(p.uuid())) {
       return;
     }
 
     Vec3 direction = AgilityDash.direction(p);
-    if (direction == null || !spend(p)) {
+    if (direction == null || charges.getOrDefault(p.uuid(), 0) <= 0) {
       return;
     }
+    if (p.foodLevel() <= 0) {
+      AgilityAirDash.refuseHungry(this, p);
+      return;
+    }
+    spend(p);
 
     AgilityStamina.spend(p, getConfig().dashHungerCost);
     AgilityDash.launch(this, p, direction, getDashForce(level), getConfig().dashUpwardLift);
@@ -429,7 +448,29 @@ public class Skyrunner extends SkillUpgrade<Skyrunner.Config> {
     addStat(p, "agility.skyrunner.dashes", 1);
   }
 
+  /** Has the latch give way to {@code owner} while {@code when} holds for the player; a null {@code when} ends it. */
+  public static void yieldLatch(Id owner, @Nullable Predicate<PlayerRef> when) {
+    if (when == null) {
+      LATCH_YIELDS.remove(owner);
+    } else {
+      LATCH_YIELDS.put(owner, when);
+    }
+  }
+
+  private static boolean latchYielded(PlayerRef p) {
+    for (Predicate<PlayerRef> when : LATCH_YIELDS.values()) {
+      if (when.test(p)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   private boolean hold(PlayerRef p) {
+    if (latchYielded(p)) {
+      latch.release(p);
+      return true;
+    }
     BlockRef wall = latch.findWall(p);
     if (wall == null) {
       latch.release(p);

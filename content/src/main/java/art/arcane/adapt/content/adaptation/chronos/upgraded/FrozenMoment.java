@@ -16,14 +16,15 @@ import art.arcane.adapt.api.projectile.ThrownHit;
 import art.arcane.adapt.api.projectile.ThrownPort;
 import art.arcane.adapt.api.projectile.ThrownSpec;
 import art.arcane.adapt.api.text.Format;
+import art.arcane.adapt.api.text.Text;
 import art.arcane.adapt.api.text.TextFormat;
+import art.arcane.adapt.api.world.BlockClicks;
 import art.arcane.adapt.content.adaptation.chronos.ChronosAberrantTouch;
 import art.arcane.adapt.content.adaptation.chronos.ChronosArmedThrows;
 import art.arcane.adapt.content.adaptation.chronos.ChronosFieldDamage;
 import art.arcane.adapt.content.adaptation.chronos.ChronosRoot;
 import art.arcane.adapt.content.adaptation.chronos.ChronosSoundFX;
 import art.arcane.adapt.content.adaptation.chronos.ChronosStasis;
-import art.arcane.adapt.content.adaptation.chronos.ChronosStasisField;
 import art.arcane.adapt.content.adaptation.chronos.TemporalFreezeRegistry;
 import art.arcane.adapt.content.declare.AdaptIds;
 import art.arcane.adapt.content.input.BindingRoute;
@@ -86,6 +87,7 @@ public class FrozenMoment extends SkillUpgrade<FrozenMoment.Config> {
     statLore(v, Format.pc(getConfig().damageTakenBonus, 0), 6);
     statLore(v, Format.pc(getConfig().projectileDamageBonus, 0), 7);
     statLore(v, Format.duration(getConfig().lingerTicks * 50D, 1), 8);
+    v.addLore(TextFormat.RED + "* " + Text.key("adapt.chronos.stasis_field.lore_cost_shard").resolve());
   }
 
   @Override
@@ -152,7 +154,7 @@ public class FrozenMoment extends SkillUpgrade<FrozenMoment.Config> {
     PlayerRef p = e.player();
     Hand hand = e.hand();
     if ((action != InteractAction.RIGHT_CLICK_AIR && action != InteractAction.RIGHT_CLICK_BLOCK)
-        || hand == null || !BindingRoute.bound() && !p.isSneaking() || ChronosStasisField.opensBlock(e)) {
+        || hand == null || !BindingRoute.bound() && !p.isSneaking() || BlockClicks.opensBlock(e)) {
       return;
     }
     ItemRef held = p.inventory().hand(hand);

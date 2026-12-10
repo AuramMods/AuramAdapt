@@ -2,6 +2,7 @@ package art.arcane.adapt.content.adaptation.rift;
 
 import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.content.SimpleAdaptation;
+import art.arcane.adapt.api.projectile.Bolt;
 import art.arcane.adapt.api.projectile.BoltHit;
 import art.arcane.adapt.api.projectile.BoltPort;
 import art.arcane.adapt.api.projectile.BoltSpec;
@@ -21,6 +22,7 @@ import art.arcane.adapt.platform.value.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
@@ -42,12 +44,16 @@ public final class RiftPearlBounce {
   private static final double PEARL_DAMAGE = 5D;
   private static final Map<Id, PearlLanding> LANDINGS = new ConcurrentHashMap<>();
   private static final Map<Id, ToIntFunction<PlayerRef>> EXTRA_BOUNCES = new ConcurrentHashMap<>();
+  /** The pearl each Blinkstrider thrower has in the air: the thrown pearl, its rebound or the bolt it became. */
+  private static final Map<UUID, EntityRef> IN_FLIGHT = new ConcurrentHashMap<>();
 
   private final IntToDoubleFunction aimBias;
   private final DoubleSupplier speed;
   private final Consumer<PlayerRef> onRebound;
   private final DataKey<Byte> reboundedKey = DataKey.adapt("rift_pearl_rebounded", DataCodecs.BYTE);
   private final DataKey<Integer> reboundLevelKey = DataKey.adapt("rift_pearl_rebound_level", DataCodecs.INT);
+  private final DataKey<Integer> banksLeftKey = DataKey.adapt("rift_pearl_banks_left", DataCodecs.INT);
+  private final DataKey<Byte> bankedKey = DataKey.adapt("rift_pearl_banked", DataCodecs.BYTE);
 
   /**
    * {@code aimBias} maps the tagged level to the crosshair steering share; {@code onRebound} runs on the thrower's
@@ -65,19 +71,26 @@ public final class RiftPearlBounce {
     if (!pearl.type().equals(ENDER_PEARL) || !(pearl.shooter() instanceof PlayerRef p)) {
       return null;
     }
-    return RiftPearls.isUnclaimedPearl(pearl, reboundLevelKey.id(), reboundedKey.id()) ? p : null;
+    return RiftPearls.isUnclaimedPearl(pearl, reboundLevelKey.id(), reboundedKey.id(), banksLeftKey.id(), bankedKey.id()) ? p : null;
   }
 
   /**
-   * Marks the pearl to bounce at {@code level}. Where bolts are real the pearl becomes one bolt that banks off the
-   * first face in place, steered toward the crosshair, and teleports the thrower where it finally lands.
+   * Marks the pearl to bounce {@code banks} times at {@code level}. Where bolts are real the pearl becomes one bolt
+   * that banks off each face in place, steered toward the crosshair, and teleports the thrower where it finally lands.
+   * A pearl already tagged keeps its tag, so a rebound pearl spawned mid-flight does not start over.
    */
-  public void tag(SimpleAdaptation<?> owner, ProjectileRef pearl, PlayerRef p, int level) {
+  public void tag(SimpleAdaptation<?> owner, ProjectileRef pearl, PlayerRef p, int level, int banks) {
+    if (pearl.data().get(reboundLevelKey) != null) {
+      return;
+    }
     pearl.data().set(reboundLevelKey, level);
+    if (banks > 1) {
+      pearl.data().set(banksLeftKey, banks - 1);
+    }
     if (BoltPort.current().available()) {
       AdaptApi.scheduler().runEntity(pearl, () -> {
         if (pearl.isValid() && !pearl.isDead()) {
-          bolt(owner, pearl, p, level, 1, PEARL_DRAG);
+          bolt(owner, pearl, p, level, banks, PEARL_DRAG);
         }
       }, 1L);
     }
@@ -103,7 +116,34 @@ public final class RiftPearlBounce {
         .lifetimeTicks(400)
         .onHit((BoltHit hit) -> boltHit(owner, thrower, level, hit))
         .build();
-    return BoltPort.current().adopt(pearl, spec).isPresent();
+    Optional<Bolt> adopted = BoltPort.current().adopt(pearl, spec);
+    adopted.ifPresent((Bolt bolt) -> IN_FLIGHT.computeIfPresent(thrower,
+        (UUID id, EntityRef held) -> held.uuid().equals(pearl.uuid()) ? bolt.entity() : held));
+    return adopted.isPresent();
+  }
+
+  /** Remembers {@code pearl} as the pearl {@code thrower} has in the air. */
+  static void flying(UUID thrower, EntityRef pearl) {
+    IN_FLIGHT.values().removeIf((EntityRef held) -> !held.isValid() || held.isDead());
+    IN_FLIGHT.put(thrower, pearl);
+  }
+
+  /** Takes the pearl {@code thrower} has in the air; null once it landed or when none flies. */
+  static @Nullable EntityRef takeFlying(UUID thrower) {
+    EntityRef pearl = IN_FLIGHT.remove(thrower);
+    return pearl != null && pearl.isValid() && !pearl.isDead() ? pearl : null;
+  }
+
+  /** Teleports {@code p} to {@code arrival} as a landing pearl does, with the pearl's landing damage. */
+  static void arrive(PlayerRef p, Loc arrival) {
+    p.teleport(arrival, TeleportCause.ENDER_PEARL).thenAccept((Boolean moved) -> {
+      if (Boolean.TRUE.equals(moved)) {
+        AdaptApi.scheduler().runEntity(p, () -> {
+          p.setFallDistance(0F);
+          p.damage(PEARL_DAMAGE, ENDER_PEARL_DAMAGE);
+        });
+      }
+    });
   }
 
   private void boltHit(SimpleAdaptation<?> owner, UUID throwerId, int level, BoltHit hit) {
@@ -113,6 +153,7 @@ public final class RiftPearlBounce {
       return;
     }
     if (!hit.last()) {
+      boolean rewarded = hit.bounce() == 0 || !owner.masterworked(p);
       Vec3 reflected = hit.velocity().lengthSquared() <= 1.0E-6D ? new Vec3(0D, 1D, 0D) : hit.velocity().normalize();
       Vec3 aim = p.eyeLocation().direction();
       Vec3 steered = RiftPearlRebound.reboundDirection(reflected, aim.lengthSquared() <= 1.0E-6D ? reflected
@@ -120,7 +161,7 @@ public final class RiftPearlBounce {
       hit.bolt().steer(steered.multiply(Math.max(hit.velocity().length(), speed.getAsDouble())));
       RiftPearlRebound.bounceFx(owner, p, hit.at());
       AdaptApi.scheduler().runEntity(p, () -> {
-        if (owner.getActiveLevel(p) > 0) {
+        if (rewarded && owner.getActiveLevel(p) > 0) {
           onRebound.accept(p);
         }
       });
@@ -142,14 +183,7 @@ public final class RiftPearlBounce {
       if (!p.isOnline() || p.isDead() || !arrival.sameWorld(p.location())) {
         return;
       }
-      p.teleport(arrival, TeleportCause.ENDER_PEARL).thenAccept((Boolean moved) -> {
-        if (Boolean.TRUE.equals(moved)) {
-          AdaptApi.scheduler().runEntity(p, () -> {
-            p.setFallDistance(0F);
-            p.damage(PEARL_DAMAGE, ENDER_PEARL_DAMAGE);
-          });
-        }
-      });
+      arrive(p, arrival);
     });
   }
 
@@ -183,7 +217,7 @@ public final class RiftPearlBounce {
     if (!RiftPearlRebound.shouldRebound(
         level,
         pearl.data().hasAny(reboundedKey.id()),
-        RiftPearls.isUnclaimedPearl(pearl, reboundLevelKey.id(), reboundedKey.id())
+        RiftPearls.isUnclaimedPearl(pearl, reboundLevelKey.id(), reboundedKey.id(), banksLeftKey.id(), bankedKey.id())
     )) {
       return;
     }
@@ -201,17 +235,22 @@ public final class RiftPearlBounce {
     }
     reflected = reflected.normalize();
 
+    Integer banksLeft = pearl.data().get(banksLeftKey);
+    int nextBanksLeft = banksLeft == null ? 0 : Math.max(0, banksLeft);
+    boolean rewarded = !pearl.data().hasAny(bankedKey.id());
     Loc spawnAt = pearl.location().add(normal.multiply(0.35));
     Map<Id, DataValue> modifiers = ProjectileCooperativeKeys.snapshotCooperative(pearl.data());
     e.setCancelled(true);
     pearl.remove();
 
     Vec3 finalReflected = reflected;
-    AdaptApi.scheduler().runEntity(p, () -> finishRebound(owner, p, spawnAt, normal, finalReflected, level, modifiers));
+    AdaptApi.scheduler().runEntity(p, () -> finishRebound(owner, p, spawnAt, normal, finalReflected, level, nextBanksLeft,
+        rewarded, modifiers));
   }
 
+  /** A pearl with {@code banksLeft} above 0 stays tagged at {@code level} and banks again. */
   private boolean launchReboundPearl(SimpleAdaptation<?> owner, PlayerRef p, UUID playerId, Loc spawnAt, Vec3 velocity,
-                                     Map<Id, DataValue> modifiers) {
+                                     int level, int banksLeft, Map<Id, DataValue> modifiers) {
     EntityRef pearl = null;
     try {
       pearl = spawnAt.world().spawn(ENDER_PEARL, spawnAt, (EntityRef ignored) -> {
@@ -221,8 +260,20 @@ public final class RiftPearlBounce {
       }
       projectile.setShooter(p);
       ProjectileCooperativeKeys.restore(projectile.data(), modifiers);
-      projectile.data().set(reboundedKey, (byte) 1);
+      if (banksLeft > 0) {
+        projectile.data().set(reboundLevelKey, level);
+        projectile.data().set(bankedKey, (byte) 1);
+        if (banksLeft > 1) {
+          projectile.data().set(banksLeftKey, banksLeft - 1);
+        } else {
+          projectile.data().remove(banksLeftKey);
+        }
+      } else {
+        projectile.data().remove(banksLeftKey);
+        projectile.data().set(reboundedKey, (byte) 1);
+      }
       projectile.setVelocity(velocity);
+      IN_FLIGHT.computeIfPresent(playerId, (UUID id, EntityRef held) -> projectile);
       RiftPearlRebound.bounceFx(owner, p, spawnAt);
       return true;
     } catch (RuntimeException error) {
@@ -237,7 +288,7 @@ public final class RiftPearlBounce {
   }
 
   private void finishRebound(SimpleAdaptation<?> owner, PlayerRef p, Loc spawnAt, Vec3 normal, Vec3 reflected, int level,
-                             Map<Id, DataValue> modifiers) {
+                             int banksLeft, boolean rewarded, Map<Id, DataValue> modifiers) {
     if (!p.isOnline()) {
       return;
     }
@@ -251,18 +302,22 @@ public final class RiftPearlBounce {
 
     Vec3 velocity = RiftPearlRebound.reboundDirection(reflected, aim, normal, bias).multiply(speed.getAsDouble());
     UUID playerId = p.uuid();
-    if (!AdaptApi.scheduler().runAt(spawnAt, () -> completeReboundSpawn(owner, p, playerId, spawnAt, velocity, modifiers))) {
+    if (!AdaptApi.scheduler().runAt(spawnAt, () -> completeReboundSpawn(owner, p, playerId, spawnAt, velocity, level, banksLeft,
+        rewarded, modifiers))) {
       AdaptApi.log().error("Rift Pearl Rebound could not schedule pearl creation for " + playerId
           + " at " + spawnAt + ".", null);
     }
   }
 
   private void completeReboundSpawn(SimpleAdaptation<?> owner, PlayerRef p, UUID playerId, Loc spawnAt, Vec3 velocity,
-                                    Map<Id, DataValue> modifiers) {
+                                    int level, int banksLeft, boolean rewarded, Map<Id, DataValue> modifiers) {
     if (!owner.isRuntimeRegistered()) {
       return;
     }
-    if (!launchReboundPearl(owner, p, playerId, spawnAt, velocity, modifiers)) {
+    if (!launchReboundPearl(owner, p, playerId, spawnAt, velocity, level, banksLeft, modifiers)) {
+      return;
+    }
+    if (!rewarded) {
       return;
     }
     if (!AdaptApi.scheduler().runEntity(p, () -> rewardRebound(owner, p))) {

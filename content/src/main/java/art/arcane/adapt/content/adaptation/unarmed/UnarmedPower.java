@@ -66,6 +66,7 @@ public class UnarmedPower extends SimpleAdaptation<UnarmedPower.Config> {
   private static final Id FIST_AURA = LayerLook.declare(Id.adapt("unarmed/fist_aura"), LayerLook.aura(0xFF7A2A));
   public static final Id ID = Id.adapt("unarmed/power");
   static final String SLOT_POWER = "power";
+  private static final String SLOT_MASTERWORK_SPEED = "masterwork_speed";
   private static final long REFRESH_DURATION_TICKS = 180L;
 
   public UnarmedPower() {
@@ -77,12 +78,12 @@ public class UnarmedPower extends SimpleAdaptation<UnarmedPower.Config> {
         .icon(Id.minecraft("iron_ingot"))
         .key("challenge_unarmed_power_500")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("diamond"))
             .key("challenge_unarmed_power_5k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_unarmed_power_500", "unarmed.power.unarmed-kills", 500, 400);
@@ -123,7 +124,7 @@ public class UnarmedPower extends SimpleAdaptation<UnarmedPower.Config> {
     reconcileWith(e.player(), e.mainHand(), e.offHand());
   }
 
-  @Handle(priority = EventPriority.MONITOR, ignoreCancelled = false)
+  @Handle(priority = EventPriority.MONITOR)
   public void on(InventoryCloseEvent e) {
     reconcile(e.player());
   }
@@ -140,22 +141,22 @@ public class UnarmedPower extends SimpleAdaptation<UnarmedPower.Config> {
     }
   }
 
-  @Handle(priority = EventPriority.MONITOR, ignoreCancelled = false)
+  @Handle(priority = EventPriority.MONITOR)
   public void on(PlayerItemBreakEvent e) {
     reconcileNextTick(e.player());
   }
 
-  @Handle(priority = EventPriority.MONITOR, ignoreCancelled = false)
+  @Handle(priority = EventPriority.MONITOR)
   public void on(PlayerRespawnEvent e) {
     reconcileNextTick(e.player());
   }
 
-  @Handle(priority = EventPriority.MONITOR, ignoreCancelled = false)
+  @Handle(priority = EventPriority.MONITOR)
   public void on(PlayerChangedWorldEvent e) {
     reconcile(e.player());
   }
 
-  @Handle(priority = EventPriority.NORMAL, ignoreCancelled = false)
+  @Handle(priority = EventPriority.NORMAL)
   public void on(EntityDamageByEntityEvent e) {
     Adaptation.AttackContext attack = resolveAttackContext(e);
     if (attack == null) {
@@ -224,6 +225,17 @@ public class UnarmedPower extends SimpleAdaptation<UnarmedPower.Config> {
       AdaptAttributeService.get().remove(p, getId().toString(), SLOT_POWER, Attributes.ATTACK_DAMAGE);
       LayerPort.current().hide(p, FIST_AURA);
     }
+    if (shouldApplyPower(level, bareHanded, scalar) && masterworked(p)) {
+      AdaptAttributeService.get().applyTimed(p, getId().toString(), SLOT_MASTERWORK_SPEED, Attributes.ATTACK_SPEED,
+          getConfig().masterworkAttackSpeedBonus, AttributeOperation.ADD_MULTIPLIED_TOTAL, REFRESH_DURATION_TICKS);
+    } else {
+      AdaptAttributeService.get().remove(p, getId().toString(), SLOT_MASTERWORK_SPEED, Attributes.ATTACK_SPEED);
+    }
+  }
+
+  @Override
+  public void onMasterworkChanged(PlayerRef player, boolean masterworked) {
+    reconcile(player);
   }
 
   private void reconcileNextTick(PlayerRef p) {
@@ -247,6 +259,8 @@ public class UnarmedPower extends SimpleAdaptation<UnarmedPower.Config> {
   protected static class Config extends AdaptationConfig {
     @ConfigDoc(value = "Controls Damage Factor for the Unarmed Power adaptation.", impact = "Higher values usually increase intensity, limits, or frequency; lower values reduce it.")
     double damageFactor = 2.57;
+    @ConfigDoc(value = "Attack speed multiplier a masterworked player gains bare-handed; 0.25 recharges punches 25% faster.", impact = "Higher values let the stronger punch come out more often.")
+    double masterworkAttackSpeedBonus = 0.25;
 
     public Config() {
       baseCost = 3;

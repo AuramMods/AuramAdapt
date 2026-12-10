@@ -165,11 +165,12 @@ final class GuardianTargetPolicy implements GolemTargetPolicy {
     };
     List<NodeIndex.Entry> nodes = mode == GolemMode.WORK && home != null ? guard.nodesFor(golem, world, home, now) : List.of();
     boolean retaliate = online != null && GolemancyRules.unlocked(level, config.retaliateLevel);
-    LivingRef attacker = retaliate ? core.recentAttacker(online.uuid(), now) : null;
+    LivingRef marked = online == null ? null : core.bodyguardsMark(golem.id(), now);
+    LivingRef attacker = marked != null ? marked : retaliate ? core.recentAttacker(online.uuid(), now) : null;
     double sentry = golem.body() == GolemBody.FROST ? config.sentryRange : 0D;
     double leash = GolemancyRuntime.brainSettings().leashRadius();
     boolean retaliatePlayers = retaliate && core.retaliatesAgainstPlayers(online.uuid());
-    GuardianRules.Options options = new GuardianRules.Options(online != null, retaliate, retaliatePlayers, config.targetCreepers, config.ignoreNamedMobs);
+    GuardianRules.Options options = new GuardianRules.Options(online != null, retaliate || marked != null, retaliatePlayers, config.targetCreepers, config.ignoreNamedMobs);
     double perception = GuardianRules.perception(config.perceptionByLevel, level, GolemRunes.effects(golem).radiusBonus(), leash);
     return new Watch(body, here, golem.owner(), online, anchor, perception, sentry, home, leash, nodes, attacker, options, now);
   }
@@ -310,7 +311,7 @@ final class GuardianTargetPolicy implements GolemTargetPolicy {
   }
 
   private static Box nodeBox(NodeIndex.Entry node) {
-    NodeCuboid area = node.record().area();
+    NodeCuboid area = NodeArea.area(node.record());
     int[] center = NodeArea.center(node.key());
     return new Box(center[0] + area.minX(), center[1] + area.minY(), center[2] + area.minZ(),
         center[0] + area.maxX() + 1D, center[1] + area.maxY() + 1D, center[2] + area.maxZ() + 1D);

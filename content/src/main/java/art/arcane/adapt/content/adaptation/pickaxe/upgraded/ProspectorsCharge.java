@@ -78,6 +78,7 @@ public final class ProspectorsCharge extends MutationTool<ProspectorsCharge.Data
   @Override
   public void applyLore(Data data, List<String> lines) {
     lines.add(TextFormat.GRAY + (data.discardStone ? Text.key("adapt.tool.pickaxe.prospectors_charge.stone_discard") : Text.key("adapt.tool.pickaxe.prospectors_charge.stone_drop")).resolve());
+    lines.add(TextFormat.GRAY + Text.key("adapt.tool.pickaxe.prospectors_charge.usage").resolve());
   }
 
   @Override
@@ -167,7 +168,8 @@ public final class ProspectorsCharge extends MutationTool<ProspectorsCharge.Data
     ItemRef pickaxe = player.inventory().mainHand();
     if (level <= 0 || !ItemKinds.isPickaxe(pickaxe) || !player.isOnline()
         || !player.world().uid().equals(center.world().uid()) || !AdaptApi.scheduler().owns(center.location())) {
-      fizzle(player, blast, pickaxeSlot(player.inventory()) < 0 ? Text.key("adapt.tool.pickaxe.prospectors_charge.no_pickaxe") : null);
+      fizzle(player, blast, pickaxeSlot(player.inventory()) < 0 ? Text.key("adapt.tool.pickaxe.prospectors_charge.no_pickaxe")
+          : !ItemKinds.isPickaxe(pickaxe) ? Text.key("adapt.tool.pickaxe.prospectors_charge.hold_pickaxe") : null);
       return;
     }
 
@@ -181,6 +183,7 @@ public final class ProspectorsCharge extends MutationTool<ProspectorsCharge.Data
     }
 
     TaskHandle[] watch = new TaskHandle[1];
+    boolean[] putAway = new boolean[1];
     BuildBatch.Builder batch = BuildBatch.of(earthshaker, player)
         .pace(Math.max(1, earthshaker.getConfig().chargeBlocksPerTick))
         .onDone((BuildResult result) -> {
@@ -191,7 +194,8 @@ public final class ProspectorsCharge extends MutationTool<ProspectorsCharge.Data
           if (result.broken() == 0) {
             BuildPayment.give(player, List.of(blast.spent()));
           }
-          earthshaker.chargeDone(player, opened(targets), result);
+          earthshaker.chargeDone(player, opened(targets), result,
+              putAway[0] || !ItemKinds.isPickaxe(player.inventory().mainHand()));
         });
     int durability = Math.max(0, earthshaker.getConfig().durabilityPerBonusBlock);
     for (BlockRef target : targets) {
@@ -203,6 +207,7 @@ public final class ProspectorsCharge extends MutationTool<ProspectorsCharge.Data
     }
     watch[0] = AdaptApi.scheduler().repeatEntity(player, () -> {
       if (!ItemKinds.isPickaxe(player.inventory().mainHand())) {
+        putAway[0] = true;
         BuildBatches.cancel(player);
       }
     }, 1, 1, () -> {

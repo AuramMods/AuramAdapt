@@ -18,6 +18,7 @@
 
 package art.arcane.adapt.content.adaptation.stealth;
 
+import art.arcane.adapt.content.skill.SkillStealth;
 import art.arcane.adapt.api.advancement.AdaptAdvancement;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
@@ -77,12 +78,12 @@ public class StealthDecoySwap extends SimpleAdaptation<StealthDecoySwap.Config> 
         .icon(Id.minecraft("armor_stand"))
         .key("challenge_stealth_decoy_swap_100")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("ender_pearl"))
             .key("challenge_stealth_decoy_swap_1k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_stealth_decoy_swap_100", "stealth.decoy-swap.swaps", 100, 400);
@@ -140,9 +141,16 @@ public class StealthDecoySwap extends SimpleAdaptation<StealthDecoySwap.Config> 
 
   @Handle(priority = EventPriority.MONITOR)
   public void on(PlayerQuitEvent e) {
-    UUID id = e.player().uuid();
-    lastSneakPress.remove(id);
-    cooldowns.clear(id);
+    lastSneakPress.remove(e.player().uuid());
+  }
+
+  /** When the player's last sneak press still waits for a second press to swap, the time of that press; else null. */
+  Long unpairedPress(PlayerRef player) {
+    return lastSneakPress.get(player.uuid());
+  }
+
+  long doubleTapWindowMillis() {
+    return getConfig().doubleTapWindowMillis;
   }
 
   public boolean reservesDoubleSneak(PlayerRef player) {
@@ -166,8 +174,11 @@ public class StealthDecoySwap extends SimpleAdaptation<StealthDecoySwap.Config> 
   }
 
   private void attemptSwap(PlayerRef p, UUID id, int level) {
-    EntityRef anchor = shadowDecoy.get().activeDecoyAnchor(id);
-    if (anchor == null || !cooldowns.isReady(id, getCooldown(level))) {
+    if (!cooldowns.isReady(id, getCooldown(level))) {
+      return;
+    }
+    EntityRef anchor = shadowDecoy.get().swapAnchor(id);
+    if (anchor == null) {
       return;
     }
 
@@ -195,6 +206,12 @@ public class StealthDecoySwap extends SimpleAdaptation<StealthDecoySwap.Config> 
 
   private void commitSwap(PlayerRef p, Loc playerOrigin, Loc playerDestination) {
     cooldowns.mark(p.uuid(), getCooldown(getActiveLevel(p)));
+    if (masterworked(p)) {
+      shadowDecoy.get().extendDecoy(p.uuid(), getConfig().masterworkDecoyLifeTicks);
+    }
+    if (getSkill() instanceof SkillStealth stealth) {
+      stealth.swapSmoke(p, playerOrigin, playerDestination);
+    }
     xp(p, getConfig().xpOnSwap);
     addStat(p, "stealth.decoy-swap.swaps", 1);
     StealthFx.swapped(this, p, playerOrigin, playerDestination, (FxEmitter fx) -> fx
@@ -225,6 +242,8 @@ public class StealthDecoySwap extends SimpleAdaptation<StealthDecoySwap.Config> 
     long doubleTapWindowMillis = 400;
     @ConfigDoc(value = "Experience granted per successful swap.", impact = "Higher values level the adaptation faster.")
     double xpOnSwap = 12;
+    @ConfigDoc(value = "Masterworked: after a swap your decoy lasts at least this many more ticks.", impact = "Higher values keep the decoy up longer through a fight.")
+    int masterworkDecoyLifeTicks = 80;
 
     public Config() {
       baseCost = 3;

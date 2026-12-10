@@ -17,6 +17,7 @@ import art.arcane.adapt.api.mutation.MutationSlot;
 import art.arcane.adapt.api.mutation.Outcome;
 import art.arcane.adapt.api.text.Format;
 import art.arcane.adapt.api.viewer.ClientStatePort;
+import art.arcane.adapt.content.adaptation.chronos.ChronosTimeInABottle;
 import art.arcane.adapt.content.adaptation.sword.SwordsPairCues;
 import art.arcane.adapt.content.item.ChronoTimeBottle;
 import art.arcane.adapt.content.mutation.pairs.PairAbility;
@@ -40,11 +41,13 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class StolenSecond extends PairAbility<StolenSecond.Config> {
   private static final String SURGE_SLOT = "surge";
   private static final int STORAGE_SLOTS = 36;
+  private static final int OFF_HAND_SLOT = 40;
 
   private final Set<UUID> surging = ConcurrentHashMap.newKeySet();
 
   public StolenSecond(MutationSlot slot) {
     super(slot, Config.class, Id.minecraft("compass"));
+    requires(ChronosTimeInABottle.ID);
   }
 
   @Override
@@ -95,18 +98,21 @@ public final class StolenSecond extends PairAbility<StolenSecond.Config> {
     return Outcome.INSTANT;
   }
 
-  /** The inventory slot of a chrono bottle holding at least the time one use spends, or -1. */
+  /** The inventory or off-hand slot of a chrono bottle holding at least the time one use spends, or -1. */
   private int bottleSlot(PlayerRef player) {
     PlayerInventoryRef inventory = player.inventory();
     int size = Math.min(STORAGE_SLOTS, inventory.size());
     for (int slot = 0; slot < size; slot++) {
-      ItemRef item = inventory.item(slot);
-      if (item != null && !item.isEmpty() && ChronoTimeBottle.isBindableItem(item)
-          && ChronoTimeBottle.getStoredSeconds(item) >= getConfig().spentSeconds) {
+      if (charged(inventory.item(slot))) {
         return slot;
       }
     }
-    return -1;
+    return inventory.size() > OFF_HAND_SLOT && charged(inventory.item(OFF_HAND_SLOT)) ? OFF_HAND_SLOT : -1;
+  }
+
+  private boolean charged(ItemRef item) {
+    return item != null && !item.isEmpty() && ChronoTimeBottle.isBindableItem(item)
+        && ChronoTimeBottle.getStoredSeconds(item) >= getConfig().spentSeconds;
   }
 
   @ConfigDescription("A critical sword hit spends bottled time to wind your next swing up at once.")

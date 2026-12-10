@@ -8,6 +8,7 @@ import art.arcane.adapt.api.field.Anchor;
 import art.arcane.adapt.api.field.AnchorPort;
 import art.arcane.adapt.api.field.AnchorSpec;
 import art.arcane.adapt.api.fx.FxArgs;
+import art.arcane.adapt.api.hud.HudStatus;
 import art.arcane.adapt.api.fx.FxCue;
 import art.arcane.adapt.api.item.ItemKinds;
 import art.arcane.adapt.api.mutation.BlockUse;
@@ -19,6 +20,7 @@ import art.arcane.adapt.api.text.TextFormat;
 import art.arcane.adapt.content.adaptation.chronos.ChronosCues;
 import art.arcane.adapt.content.adaptation.chronos.ChronosFidelity;
 import art.arcane.adapt.content.adaptation.chronos.ChronosStasis;
+import art.arcane.adapt.content.adaptation.chronos.ChronosStasisField;
 import art.arcane.adapt.content.adaptation.chronos.upgraded.FrozenMoment;
 import art.arcane.adapt.content.mutation.pairs.PairAbility;
 import art.arcane.adapt.content.mutation.signature.PairMessages;
@@ -54,6 +56,7 @@ public final class FastHours extends PairAbility<FastHours.Config> {
 
   public FastHours(MutationSlot slot) {
     super(slot, Config.class, Id.minecraft("golden_pickaxe"));
+    requires(ChronosStasisField.ID);
   }
 
   @Override
@@ -201,7 +204,7 @@ public final class FastHours extends PairAbility<FastHours.Config> {
       }
       if (!paid && !payShard(owner)) {
         moment.stasis.retire(bubble);
-        owner.sendActionBar(Text.key(PairMessages.signatureKey(getSlot()) + ".no_shard").resolve(owner));
+        HudStatus.show(owner, Text.key(PairMessages.signatureKey(getSlot()) + ".no_shard").resolve(owner));
         return;
       }
       moment.holdNextField(owner, endsAt);

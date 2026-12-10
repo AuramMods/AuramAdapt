@@ -25,6 +25,7 @@ import art.arcane.adapt.api.content.Skill;
 import art.arcane.adapt.api.item.BrewingRecipe;
 import art.arcane.adapt.engine.addon.BuildScope;
 import art.arcane.adapt.engine.bridge.ComponentBuilder;
+import art.arcane.adapt.engine.ComponentRegistrar;
 import art.arcane.adapt.engine.component.ComponentHost;
 import art.arcane.adapt.engine.preference.AestheticEffects;
 import java.util.Set;
@@ -333,7 +334,10 @@ public class SkillRegistry extends TickedObject {
     return mutation != null ? getMutatedSkill(mutation) : getSkill(Id.tryParseAdapt(key.trim()));
   }
 
-  /** The generated skill for a mutation, built on first use; null when its lead is not a known skill. */
+  /**
+   * The generated skill for a mutation, built on first use; null unless both parents are known skills that registered
+   * a mutation kit.
+   */
   public MutatedSkill getMutatedSkill(SkillPair mutation) {
     if (mutation == null) {
       return null;
@@ -351,7 +355,9 @@ public class SkillRegistry extends TickedObject {
   }
 
   private MutatedSkill createMutatedSkill(SkillPair mutation) {
-    return getAnySkill(mutation.lead()) instanceof SimpleSkill<?> lead && getAnySkill(mutation.partner()) != null
+    Skill<?> partner = getAnySkill(mutation.partner());
+    return getAnySkill(mutation.lead()) instanceof SimpleSkill<?> lead && lead.getMutationKit().isPresent()
+        && partner != null && partner.getMutationKit().isPresent()
         ? (MutatedSkill) BuildScope.run(lead.getOwner(),
             () -> ComponentBuilder.buildSkill(() -> new MutatedSkill(mutation, lead, this::getAnySkill, pairs,
                 this::signaturesChanged))) : null;
@@ -601,6 +607,11 @@ public class SkillRegistry extends TickedObject {
           PlatformSupport.leaveOut("skill", SkillHost.lineKey(skill), SkillHost.lineKey(skill), verdict);
           enabled = false;
         }
+      }
+      String misuse = ComponentRegistrar.cancelledFlagMisuse(skill.getClass());
+      if (misuse != null) {
+        AdaptLog.warn("Leaving out skill " + skill.getId() + ": " + misuse);
+        enabled = false;
       }
       return new Staged(source, instantiation, enabled, previous);
     } catch (RuntimeException | Error error) {
@@ -926,10 +937,10 @@ public class SkillRegistry extends TickedObject {
     if (runtimeStarted) {
       ComponentHost.of(skill).activateRuntime();
     }
+    // A disabled adaptation stays attached without ticks or listeners: menus, advancements and config reloads still
+    // read it, and the skill retires it with the rest of its adaptations.
     for (Adaptation<?> adaptation : SkillHost.ownedAdaptations(skill)) {
-      if (!adaptation.isEnabled()) {
-        ComponentHost.of(adaptation).retireComponent();
-      } else if (runtimeStarted) {
+      if (runtimeStarted && adaptation.isEnabled()) {
         ComponentHost.of(adaptation).activateRuntime();
       }
     }
@@ -1210,6 +1221,7 @@ public class SkillRegistry extends TickedObject {
         adaptations.add(adaptation.getId());
       }
       withholdVetoed(skill);
+      withholdMisflagged(skill);
       adaptationRegistrations.endCapture();
       skillRegistrations.endCapture();
       return new SkillInstantiation(skill, List.copyOf(adaptations), adaptationRegistrations, skillRegistrations);
@@ -1238,6 +1250,19 @@ public class SkillRegistry extends TickedObject {
     for (Adaptation<?> adaptation : withheld) {
       host.removeAdaptation(adaptation);
       ComponentHost.of(adaptation).retireComponent();
+    }
+  }
+
+  /** Leaves off, with a warning, each adaptation whose handlers the component registrar would refuse. */
+  private void withholdMisflagged(Skill<?> skill) {
+    SkillHost host = SkillHost.of(skill);
+    for (Adaptation<?> adaptation : List.copyOf(skill.getAdaptations())) {
+      String misuse = ComponentRegistrar.cancelledFlagMisuse(adaptation.getClass());
+      if (misuse != null) {
+        AdaptLog.warn("Leaving out adaptation " + adaptation.getId() + ": " + misuse);
+        host.removeAdaptation(adaptation);
+        ComponentHost.of(adaptation).retireComponent();
+      }
     }
   }
 

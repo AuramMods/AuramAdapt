@@ -3,6 +3,7 @@ package art.arcane.adapt.content.adaptation.taming;
 import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.content.Adaptation;
 import art.arcane.adapt.api.hud.HudStatus;
+import art.arcane.adapt.api.text.Text;
 import art.arcane.adapt.platform.entity.EntityRef;
 import art.arcane.adapt.platform.entity.EntityTrait;
 import art.arcane.adapt.platform.entity.Hand;
@@ -17,8 +18,10 @@ import art.arcane.adapt.platform.value.Id;
 import art.arcane.adapt.platform.value.Loc;
 import art.arcane.adapt.platform.world.BlockRef;
 import art.arcane.adapt.platform.world.WorldRef;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -26,10 +29,12 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
-/** Teleports the owner's nearest eligible pet to a safe spot beside them and puts the tool on cooldown. */
+/**
+ * Teleports the owner's nearest eligible pets, as many as the tuning allows, to a safe spot beside them and puts the
+ * tool on cooldown once.
+ */
 public final class TameRecall {
   private static final int HARD_MAX_CANDIDATES_PER_ACTIVATION = 32;
   private static final int HARD_MAX_AFFECTED_PER_ACTIVATION = 1;
@@ -45,39 +50,59 @@ public final class TameRecall {
     this.onRecall = onRecall;
   }
 
+  /** {@code onPet} runs on each recalled pet's thread once it stands beside the owner. */
   public record Tuning(Id tool, double radius, double minDistanceSquared, int cooldownTicks, int hungerCost,
-                       int candidateLimit, int affectedLimit) {
+                       int candidateLimit, int affectedLimit, Consumer<LivingRef> onPet) {
   }
 
-  /**
-   * Starts a recall for a player at {@code level}; returns false when none of the player's pets can be recalled and the
-   * click should pass.
-   */
-  public boolean recall(PlayerRef p, int level, Tuning tuning) {
+  /** How a recall attempt ended; anything but {@link #RECALLED} lets the click pass. */
+  public enum Result {
+    RECALLED(null),
+    HUNGRY("adapt.taming.beast_recall.hungry"),
+    NO_PET("adapt.taming.beast_recall.no_pet"),
+    NO_SPOT("adapt.taming.beast_recall.no_spot"),
+    BUSY(null);
+
+    private final @Nullable String reason;
+
+    Result(@Nullable String reason) {
+      this.reason = reason;
+    }
+
+    /** Tells the player on the action bar what stopped the recall, when it is something they can change. */
+    public void explain(PlayerRef p) {
+      if (reason != null) {
+        HudStatus.show(p, Text.key(reason).resolve(p));
+      }
+    }
+  }
+
+  /** Starts a recall for a player at {@code level}. */
+  public Result recall(PlayerRef p, int level, Tuning tuning) {
     int hungerCost = Math.max(0, tuning.hungerCost());
     if (!affords(owner, p, hungerCost)) {
-      return false;
+      return Result.HUNGRY;
     }
 
     if (tuning.affectedLimit() <= 0) {
-      return false;
+      return Result.BUSY;
     }
 
     double radius = tuning.radius();
     Loc origin = p.location();
-    Loc safe = findSafeRecallLocation(p);
-    if (safe == null || !owner.canPVE(p, safe)) {
-      return false;
-    }
     List<LivingRef> candidates = collectCandidates(p, origin, radius, tuning);
     if (candidates.isEmpty()) {
-      return false;
+      return Result.NO_PET;
+    }
+    Loc safe = findSafeRecallLocation(p);
+    if (safe == null || !owner.canPVE(p, safe)) {
+      return Result.NO_SPOT;
     }
 
     UUID playerId = p.uuid();
     long token = System.nanoTime();
     if (pendingRecalls.putIfAbsent(playerId, token) != null) {
-      return false;
+      return Result.BUSY;
     }
 
     RecallScan scan = new RecallScan(p, origin, radius * radius, tuning, hungerCost, token, candidates.size());
@@ -87,7 +112,7 @@ public final class TameRecall {
       }
     }
     AdaptApi.scheduler().runEntity(p, () -> clearPending(scan), 20);
-    return true;
+    return Result.RECALLED;
   }
 
   /** Whether paying {@code hungerCost} leaves the player the hunger reserve they chose for {@code adaptation}. */
@@ -174,34 +199,37 @@ public final class TameRecall {
       return;
     }
 
-    RecallCandidate nearest = scan.nearest.get();
+    List<LivingRef> chosen = scan.nearest(scan.tuning.affectedLimit());
     Loc safe = findSafeRecallLocation(scan.player);
-    if (nearest == null || safe == null || !owner.canPVE(scan.player, safe)) {
+    if (chosen.isEmpty() || safe == null || !owner.canPVE(scan.player, safe)) {
       clearPending(scan);
       return;
     }
 
-    if (!AdaptApi.scheduler().runEntity(nearest.tameable(), () -> recallOwned(scan, nearest.tameable(), safe))) {
-      clearPending(scan);
+    scan.outstanding.set(chosen.size());
+    for (LivingRef tameable : chosen) {
+      if (!AdaptApi.scheduler().runEntity(tameable, () -> recallOwned(scan, tameable, safe))) {
+        settle(scan);
+      }
     }
   }
 
   private void recallOwned(RecallScan scan, LivingRef tameable, Loc safe) {
     if (!isPending(scan) || !tameable.isValid() || tameable.isDead()
         || !AdaptApi.platform().host().animals().isTamed(tameable)) {
-      clearPending(scan);
+      settle(scan);
       return;
     }
 
     UUID tameOwner = tameable.tameOwner();
     if (tameOwner == null || !scan.playerId.equals(tameOwner)) {
-      clearPending(scan);
+      settle(scan);
       return;
     }
 
     Loc from = tameable.location();
     if (from.sameWorld(safe) && from.distanceSquared(safe) <= scan.tuning.minDistanceSquared()) {
-      clearPending(scan);
+      settle(scan);
       return;
     }
 
@@ -215,11 +243,11 @@ public final class TameRecall {
     } catch (RuntimeException error) {
       AdaptApi.log().error("Beast Recall could not start teleport for " + tameable.uuid() + ".", null);
       AdaptApi.log().error("TameRecall failed", error);
-      clearPending(scan);
+      settle(scan);
       return;
     }
     if (teleport == null) {
-      clearPending(scan);
+      settle(scan);
       return;
     }
     teleport.whenComplete((success, failure) ->
@@ -233,11 +261,11 @@ public final class TameRecall {
       AdaptApi.log().error("TameRecall failed", failure);
     }
     if (!successfulRecallTeleport(success, failure)) {
-      clearPending(scan);
+      settle(scan);
       return;
     }
     if (!AdaptApi.scheduler().runEntity(tameable, () -> finishRecallTeleportOwned(scan, tameable, from, safe))) {
-      clearPending(scan);
+      settle(scan);
       AdaptApi.log().warn("Beast Recall completed teleport but could not schedule completion for "
           + tameable.uuid() + ".");
     }
@@ -245,13 +273,14 @@ public final class TameRecall {
 
   private void finishRecallTeleportOwned(RecallScan scan, LivingRef tameable, Loc from, Loc safe) {
     if (!isPending(scan) || !tameable.isValid() || tameable.isDead()) {
-      clearPending(scan);
+      settle(scan);
       return;
     }
 
     tameable.setFallDistance(0);
+    scan.tuning.onPet().accept(tameable);
     if (!AdaptApi.scheduler().runEntity(scan.player, () -> completeRecallOwned(scan, from, safe))) {
-      clearPending(scan);
+      settle(scan);
     }
   }
 
@@ -259,8 +288,8 @@ public final class TameRecall {
     if (!isPending(scan)) {
       return;
     }
-    clearPending(scan);
-    if (!scan.player.isOnline()) {
+    settle(scan);
+    if (!scan.player.isOnline() || !scan.rewarded.compareAndSet(false, true)) {
       return;
     }
 
@@ -273,6 +302,13 @@ public final class TameRecall {
 
     TamingBeastRecall.recallFx(owner, scan.player, from, safe);
     onRecall.accept(scan.player);
+  }
+
+  /** One chosen pet is done, recalled or not; the recall stops pending once every chosen pet is. */
+  private void settle(RecallScan scan) {
+    if (scan.outstanding.decrementAndGet() <= 0) {
+      clearPending(scan);
+    }
   }
 
   private void clearPending(RecallScan scan) {
@@ -323,7 +359,9 @@ public final class TameRecall {
     private final int hungerCost;
     private final long token;
     private final AtomicInteger remaining;
-    private final AtomicReference<RecallCandidate> nearest = new AtomicReference<>();
+    private final List<RecallCandidate> found = Collections.synchronizedList(new ArrayList<>());
+    private final AtomicInteger outstanding = new AtomicInteger();
+    private final AtomicBoolean rewarded = new AtomicBoolean();
     private final AtomicBoolean finalized = new AtomicBoolean();
 
     private RecallScan(PlayerRef player, Loc origin, double radiusSquared, Tuning tuning, int hungerCost, long token,
@@ -341,13 +379,14 @@ public final class TameRecall {
     }
 
     private void consider(LivingRef tameable, double distanceSquared) {
-      RecallCandidate observed = nearest.get();
-      while (observed == null || distanceSquared < observed.distanceSquared()) {
-        RecallCandidate replacement = new RecallCandidate(tameable, distanceSquared);
-        if (nearest.compareAndSet(observed, replacement)) {
-          return;
-        }
-        observed = nearest.get();
+      found.add(new RecallCandidate(tameable, distanceSquared));
+    }
+
+    /** The {@code limit} nearest pets the scan found. */
+    private List<LivingRef> nearest(int limit) {
+      synchronized (found) {
+        return found.stream().sorted(Comparator.comparingDouble(RecallCandidate::distanceSquared)).limit(Math.max(0, limit))
+            .map(RecallCandidate::tameable).toList();
       }
     }
 

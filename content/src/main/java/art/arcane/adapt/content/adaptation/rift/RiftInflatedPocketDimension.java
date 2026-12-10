@@ -37,6 +37,7 @@ import art.arcane.adapt.api.input.Subscription;
 import art.arcane.adapt.api.item.ItemKinds;
 import art.arcane.adapt.api.preference.CommonPreferences;
 import art.arcane.adapt.api.preference.PlayerPreference;
+import art.arcane.adapt.api.hud.HudStatus;
 import art.arcane.adapt.api.text.Text;
 import art.arcane.adapt.api.text.TextFormat;
 import art.arcane.adapt.api.xp.ItemTransferXp;
@@ -72,6 +73,8 @@ public class RiftInflatedPocketDimension extends SimpleAdaptation<RiftInflatedPo
           new PlayerPreference.Choice<>(Items.BLOCKS, Text.key("adapt.riftinflatedpocketdimension.preferences.preference_items_blocks"), Id.minecraft("stone"), 1),
           new PlayerPreference.Choice<>(Items.FOOD, Text.key("adapt.riftinflatedpocketdimension.preferences.preference_items_food"), Id.minecraft("bread"), 1))).labelled(Text.key("adapt.riftinflatedpocketdimension.preferences.preference_items"));
 
+  private static final int MAIN_INVENTORY_SLOTS = 36;
+
   private final RiftPocket pocket = new RiftPocket(this, this::acceptsItem);
   private Subscription bound = Subscription.NONE;
 
@@ -84,12 +87,12 @@ public class RiftInflatedPocketDimension extends SimpleAdaptation<RiftInflatedPo
         .icon(Id.minecraft("ender_chest"))
         .key("challenge_rift_pocket_5k")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("ender_chest"))
             .key("challenge_rift_pocket_store_10k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_rift_pocket_5k", "rift.inflated-pocket.items-pulled", 5000, 400);
@@ -196,7 +199,7 @@ public class RiftInflatedPocketDimension extends SimpleAdaptation<RiftInflatedPo
   @Handle(priority = EventPriority.HIGHEST)
   public void on(PlayerDropItemEvent e) {
     PlayerRef p = e.player();
-    if (!e.itemDrop().isValid() || !preferenceEnabled(p, STORE) || !BindingRoute.vanilla(p, RiftDeclarations.POCKET_STORE)
+    if (e.itemDrop().isDead() || !preferenceEnabled(p, STORE) || !BindingRoute.vanilla(p, RiftDeclarations.POCKET_STORE)
         || getActiveLevel(p, PlayerRef::isSneaking) <= 0) {
       return;
     }
@@ -213,6 +216,27 @@ public class RiftInflatedPocketDimension extends SimpleAdaptation<RiftInflatedPo
     Loc dropAt = e.itemDrop().location();
     e.itemDrop().remove();
     stored(p, dropped, dropAt);
+    if (masterworked(p)) {
+      storeMatching(p, dropped);
+    }
+  }
+
+  /** Masterworked: the rest of the main inventory's stacks of the dropped item follow it, while they fit. */
+  private void storeMatching(PlayerRef p, ItemRef dropped) {
+    InventoryRef inventory = p.inventory();
+    int end = Math.min(MAIN_INVENTORY_SLOTS, inventory.size());
+    for (int slot = 0; slot < end; slot++) {
+      ItemRef stack = inventory.item(slot);
+      if (stack == null || stack.isEmpty() || !stack.isSimilar(dropped)) {
+        continue;
+      }
+      ItemRef moved = stack.copy();
+      if (!fits(p, moved)) {
+        return;
+      }
+      inventory.clear(slot);
+      stored(p, moved, RiftFidelity.hand(p));
+    }
   }
 
   /** The store binding on its own key: the stack in the main hand goes to the ender chest. */
@@ -238,6 +262,7 @@ public class RiftInflatedPocketDimension extends SimpleAdaptation<RiftInflatedPo
     cue(p, FxCue.of(RiftCues.POCKET), FxPriority.TRANSITION, FxKind.FUNCTIONAL, p, (FxEmitter cueFx) -> cueFx
         .burst(Particles.SMOKE, 3, 0.2)
         .sound(Sounds.BLOCK_NOTE_BLOCK_BASS, 0.8f, 0.8f));
+    HudStatus.show(p, this, Text.key("adapt.rift.inflated_pocket_dimension.ender_chest_full"));
     return false;
   }
 

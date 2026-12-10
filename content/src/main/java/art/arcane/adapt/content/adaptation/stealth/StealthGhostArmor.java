@@ -43,6 +43,7 @@ import art.arcane.adapt.api.hud.HudStatus;
 import art.arcane.adapt.content.skill.StealthDeclarations;
 import art.arcane.adapt.platform.advancement.AdvancementFrame;
 import art.arcane.adapt.platform.advancement.AdvancementVisibility;
+import art.arcane.adapt.platform.entity.MobRef;
 import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.adapt.platform.event.EventPriority;
 import art.arcane.adapt.platform.event.Handle;
@@ -79,12 +80,12 @@ public class StealthGhostArmor extends SimpleAdaptation<StealthGhostArmor.Config
         .icon(Id.minecraft("leather_chestplate"))
         .key("challenge_stealth_ghost_100")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("chainmail_chestplate"))
             .key("challenge_stealth_ghost_500")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_stealth_ghost_100", "stealth.ghost-armor.armor-consumed", 100, 300);
@@ -239,6 +240,9 @@ public class StealthGhostArmor extends SimpleAdaptation<StealthGhostArmor.Config
       if (source.sameWorld(chest)) {
         struck = chest.position().subtract(source.position()).withY(0);
       }
+      if (byEntity.causingEntity() instanceof MobRef mob && masterworked(p)) {
+        AdaptApi.scheduler().runEntity(mob, () -> StealthSmoke.clearAggroOwned(mob, p));
+      }
     }
     cue(chest, new FxCue(StealthDeclarations.cue("ghost_break"), FxArgs.builder().number("radius", radius)
             .vector("direction", struck).build()), FxPriority.COMBAT, FxKind.AESTHETIC, p, (FxEmitter fx) -> fx
@@ -246,6 +250,18 @@ public class StealthGhostArmor extends SimpleAdaptation<StealthGhostArmor.Config
         .burst(Particles.CRIT, 4, 0.25D)
         .dustBurst(4, 0.4D, 1.0F)
         .chord(Sounds.ITEM_SHIELD_BREAK, 0.7F, 1.2F, Sounds.BLOCK_GLASS_BREAK, 0.5F, 0.8F, Sounds.BLOCK_ANVIL_LAND, 0.2F, 1.8F));
+  }
+
+  /** Knife Work: charges the armor to full at once. */
+  void refill(PlayerRef player) {
+    if (!hasActiveAdaptation(player)) {
+      return;
+    }
+    ArmorSession session = sessions.computeIfAbsent(player.uuid(), key -> new ArmorSession(player));
+    double maximum = getMaxArmorPoints(getLevelPercent(getActiveLevel(player)));
+    session.armorAmount = StealthArmorLayer.charge(this, player, session.armorAmount, maximum, maximum);
+    updateChargeFeedback(player, session, maximum, session.armorAmount);
+    startScheduledRefresh(session, refreshDelayTicks());
   }
 
   private void startSessionIfEligible(PlayerRef player) {
@@ -267,7 +283,7 @@ public class StealthGhostArmor extends SimpleAdaptation<StealthGhostArmor.Config
       return;
     }
 
-    double levelPercent = getLevelPercent(player);
+    double levelPercent = getLevelPercent(getActiveLevel(player));
     double maximum = getMaxArmorPoints(levelPercent);
     double newAmount = StealthArmorLayer.charge(this, player, session.armorAmount, maximum,
         getMaxArmorPerTick(levelPercent));

@@ -10,6 +10,7 @@ import art.arcane.adapt.client.ui.UiModifiers;
 import art.arcane.adapt.client.ui.UiMouseEvent;
 import art.arcane.adapt.client.ui.UiScrollEvent;
 import art.arcane.adapt.client.ui.kit.Button;
+import art.arcane.adapt.client.ui.kit.Hallmark;
 import art.arcane.adapt.client.ui.kit.InfoMark;
 import art.arcane.adapt.client.ui.kit.Label;
 import art.arcane.adapt.client.ui.kit.LegacyText;
@@ -32,6 +33,8 @@ import art.arcane.adapt.client.view.CatalogIndex;
 import art.arcane.adapt.client.view.AdaptationView;
 import art.arcane.adapt.client.view.IconRef;
 import art.arcane.adapt.client.view.KeptView;
+import art.arcane.adapt.client.view.MasterworkState;
+import art.arcane.adapt.client.view.MasterworkView;
 import art.arcane.adapt.client.view.PlayerView;
 import art.arcane.adapt.client.view.PreferenceOwner;
 import art.arcane.adapt.client.view.PreferenceView;
@@ -48,8 +51,9 @@ import java.util.function.ToIntFunction;
 /**
  * One skill. The left page is the skill: icon, name with its (i) and level over its experience bar, whose tooltip
  * tells the experience, with the Mutate button under it when the server offers a mutation and the Guide button when the
- * skill has a guide; then the adaptation under the pointer or keyboard focus, or until one is pointed at the first
- * the player can learn now: its name, level, what the next level costs or what blocks it, and its description; then a
+ * skill has a guide, and the {@link MasterworkControl} while the server shows one (a masterworked skill's icon framed
+ * and its name followed by the emblem); then the adaptation under the pointer or keyboard focus, or until one is
+ * pointed at the first the player can learn now: its name, level, what the next level costs or what blocks it, and its description; then a
  * mutation's kept originals as medallions with the mutation tools its adaptations hand out beside them
  * ({@link ToolShelf}); then, when the server lets players change settings, its preferences in a compact block. The
  * skill's description opens the (i)'s popover. The right page is only the adaptations, from its top, named in the right
@@ -67,6 +71,12 @@ public final class SkillScreen extends AdaptScreen {
     static final String GUIDE = "guide:open";
     /** The id of the Unmutate hold control, shown on a mutation's page while the player is in debug mode. */
     static final String UNMUTATE = "action:unmutate";
+    /** The id of the reason beside a Mutate button a masterwork closed. */
+    static final String MUTATE_CLOSED = "mutate:closed";
+    /** The id of the line saying a skill takes one path, shown until it takes one. */
+    static final String ONE_PATH = "path:one";
+    /** The id of the Masterwork button, shown while the server offers or refuses masterworking this skill. */
+    static final String MASTERWORK = "action:masterwork";
     /** The columns of adaptation cards on a page, three so a parent's three upgrades make one row. */
     static final int COLUMNS = 3;
     /** The most columns on a single page, which is as wide as both. */
@@ -98,9 +108,12 @@ public final class SkillScreen extends AdaptScreen {
     private final Toggle switchAll;
     private final Button mutateButton;
     private final Button guideButton;
+    private final Label mutateClosed = new Label(MUTATE_CLOSED, ScreenText.MUTATE_CLOSED.text()).setColor(Palette.muted());
+    private final Label onePath = new Label(ONE_PATH, ScreenText.ONE_PATH.text()).setWrap(true).setColor(Palette.lock());
     private final ButtonRow buttonRow;
     private final HoldToConfirm unmutateGesture = new HoldToConfirm();
     private final UnmutateRow unmutateRow;
+    private final MasterworkControl masterwork;
     private List<String> parents = List.of();
     private final SectionHeading keptHeading = new SectionHeading("heading:kept", "");
     private final UiGroup keptGroup = new UiGroup("kept", UiLayoutPolicy.flow(KEPT_GAP));
@@ -110,6 +123,7 @@ public final class SkillScreen extends AdaptScreen {
     private UiNode pointed;
     private boolean settings;
     private boolean mutate;
+    private boolean closedByMasterwork;
     private boolean unmutate;
 
     SkillScreen(ScreenRouter router, Route.Skill route) {
@@ -126,8 +140,9 @@ public final class SkillScreen extends AdaptScreen {
             }
         });
         guideButton = new Button(GUIDE, "", () -> router.open(new Route.Guide(route.skillId(), "")));
-        buttonRow = new ButtonRow(mutateButton, guideButton);
+        buttonRow = new ButtonRow(mutateButton, mutateClosed, guideButton);
         unmutateRow = new UnmutateRow(new SpreadSeal.Hold(UNMUTATE, unmutateGesture, () -> motion().now()));
+        masterwork = new MasterworkControl(MASTERWORK, () -> router.open(new Route.Masterwork(route.skillId())));
         settingsHeading = new SectionHeading("heading:settings", ScreenText.SETTINGS.text());
         adaptationsHeading = new SectionHeading("heading:adaptations", ScreenText.ADAPTATIONS.text());
         detail = new Detail();
@@ -189,12 +204,20 @@ public final class SkillScreen extends AdaptScreen {
         flow.add(identity);
         flow.add(notice);
         flow.add(hint);
-        mutateButton.setVisible(mutate);
-        if (mutate || guideButton.visible()) {
+        mutateButton.setVisible(mutate || closedByMasterwork);
+        mutateButton.setEnabled(!closedByMasterwork);
+        mutateClosed.setVisible(closedByMasterwork);
+        if (mutate || closedByMasterwork || guideButton.visible()) {
             flow.add(buttonRow);
         }
         if (unmutate) {
             flow.add(unmutateRow);
+        }
+        if (masterwork.visible()) {
+            flow.add(masterwork);
+        }
+        if (onePath.visible()) {
+            flow.add(onePath, 1);
         }
         detail.setVisible(spread && pointed != null);
         detailText.setVisible(spread && pointed != null && !LegacyText.isBlank(detailText.text()));
@@ -357,7 +380,7 @@ public final class SkillScreen extends AdaptScreen {
         if (tile instanceof AdaptationTile card) {
             int level = card.level();
             String words = level == 0 ? ScreenText.NOT_LEARNED.text()
-                    : ScreenText.LEVEL_OF.text(ScreenText.roman(level), ScreenText.roman(card.adaptation().maxLevel()));
+                    : MasterworkMark.levelWords(level, card.bonus(), card.adaptation().maxLevel());
             return new Shown(card.adaptation(), words, card.statusText(), card::statusColor);
         }
         if (tile instanceof KeptTile kept && kept.adaptation() != null) {
@@ -417,9 +440,13 @@ public final class SkillScreen extends AdaptScreen {
         hint.setVisible(ready && !open);
         chip("stat:knowledge").setVisible(ready);
         chip("stat:power").setVisible(ready);
+        MasterworkState path = open && player != null ? pathState(player) : MasterworkState.HIDDEN;
+        closedByMasterwork = path.masterworked() && router().state().has(ClientProtocol.MUTATE);
+        onePath.setVisible(path == MasterworkState.AVAILABLE || path == MasterworkState.LEVEL_TOO_LOW);
         if (!open) {
             groups.clear();
             point(null);
+            masterwork.update(MasterworkState.HIDDEN, 0, "");
         }
         if (!ready) {
             notice.setText(catalog == null || player == null ? ScreenText.WAITING.text() : ScreenText.UNAVAILABLE.text());
@@ -433,7 +460,8 @@ public final class SkillScreen extends AdaptScreen {
         float progress = line == null ? 0.0F : UiEase.clamp((float) line.progress());
         long toNext = line == null ? 0L : Math.round(Math.max(0.0D, line.xpToNext()));
         long xp = line == null ? 0L : Math.round(Math.max(0.0D, line.xp()));
-        identity.set(UiIcons.skill(skill), skill.name(), ScreenText.LEVEL.text(level), progress);
+        identity.set(UiIcons.skill(skill), skill.name(), ScreenText.LEVEL.text(level), progress,
+                line != null && line.masterwork().masterworked());
         identity.bar().setTooltip(new Tooltip(ScreenText.LEVEL.text(level), List.of(
                 "§7" + ScreenText.XP_TO_LEVEL.text(ScreenText.number(toNext), level + 1),
                 "§8" + ScreenText.XP_PROGRESS.text(ScreenText.number(xp), Math.round(progress * 100.0F)))));
@@ -450,6 +478,8 @@ public final class SkillScreen extends AdaptScreen {
         if (!open) {
             return;
         }
+        MasterworkView rules = catalog.catalog().masterwork();
+        masterwork.update(line == null ? MasterworkState.HIDDEN : line.masterwork(), rules.requiredLevel(), rules.perk(skillId));
         if (unmutate) {
             unmutateRow.hold().set(ScreenText.UNMUTATE.text(), parentAccent(catalog, parents.get(0)), parentAccent(catalog, parents.get(1)));
             unmutateRow.hold().setEnabled(unmutateGesture.fired() || !pending());
@@ -657,6 +687,12 @@ public final class SkillScreen extends AdaptScreen {
         }
     }
 
+    /** Where this skill stands on Masterwork for {@code player}; hidden without a line. */
+    private MasterworkState pathState(PlayerView player) {
+        SkillLineView line = CatalogIndex.line(player, skillId);
+        return line == null ? MasterworkState.HIDDEN : line.masterwork();
+    }
+
     /**
      * The Mutate and Guide buttons, those showing, each at its own width from the left of the page, like the adaptation
      * page's Learn button.
@@ -664,9 +700,9 @@ public final class SkillScreen extends AdaptScreen {
     private static final class ButtonRow extends UiGroup {
         private static final int GAP = 4;
 
-        private ButtonRow(Button... buttons) {
+        private ButtonRow(UiNode... buttons) {
             super("mutate");
-            for (Button button : buttons) {
+            for (UiNode button : buttons) {
                 add(button);
             }
         }
@@ -690,7 +726,7 @@ public final class SkillScreen extends AdaptScreen {
                     continue;
                 }
                 int width = Math.min(box.right() - x, button.preferredWidth(metrics));
-                button.place(new UiRect(x, box.y(), Math.max(0, width), button.preferredHeight(box.width(), metrics)), metrics);
+                button.place(new UiRect(x, box.y(), Math.max(0, width), box.height()), metrics);
                 x += width + GAP;
             }
         }
@@ -748,6 +784,7 @@ public final class SkillScreen extends AdaptScreen {
         private IconRef icon;
         private String name = "";
         private String level = "";
+        private boolean masterworked;
 
         private Identity(InfoMark mark) {
             super("identity");
@@ -764,11 +801,18 @@ public final class SkillScreen extends AdaptScreen {
             return bar;
         }
 
-        void set(IconRef newIcon, String newName, String newLevel, float newProgress) {
+        void set(IconRef newIcon, String newName, String newLevel, float newProgress, boolean newMasterworked) {
             icon = newIcon;
             name = newName;
             level = newLevel;
             bar.progress = newProgress;
+            masterworked = newMasterworked;
+        }
+
+        /** The name's width, with the masterwork emblem after it when the skill is masterworked. */
+        private int nameWidth(UiDraw metrics) {
+            int width = metrics.textWidth(name);
+            return masterworked ? width + NAME_GAP + Hallmark.SIZE : width;
         }
 
         @Override
@@ -784,10 +828,11 @@ public final class SkillScreen extends AdaptScreen {
         @Override
         public void describe(Map<String, String> state) {
             state.put("level", level);
+            state.put("masterworked", Boolean.toString(masterworked));
         }
 
         private int nameEnd(UiDraw metrics) {
-            int end = UiIcons.SIZE + NAME_GAP + metrics.textWidth(name);
+            int end = UiIcons.SIZE + NAME_GAP + nameWidth(metrics);
             return info.visible() ? end + NAME_GAP + InfoMark.SIZE : end;
         }
 
@@ -803,7 +848,7 @@ public final class SkillScreen extends AdaptScreen {
         @Override
         protected void layout(UiDraw metrics) {
             UiRect box = bounds();
-            int x = box.x() + UiIcons.SIZE + NAME_GAP + metrics.textWidth(name) + NAME_GAP;
+            int x = box.x() + UiIcons.SIZE + NAME_GAP + nameWidth(metrics) + NAME_GAP;
             info.place(new UiRect(x, box.y() + (UiIcons.SIZE - InfoMark.SIZE) / 2, InfoMark.SIZE, InfoMark.SIZE), metrics);
             int barRight = shared(box.width(), metrics) ? box.right() : box.right() - metrics.textWidth(level) - NAME_GAP;
             bar.place(UiRect.of(box.x(), box.y() + BAR_TOP - ExperienceBar.REACH, barRight,
@@ -818,6 +863,10 @@ public final class SkillScreen extends AdaptScreen {
             UiIcons.paintOn(draw, icon, box.x(), box.y(), UiIcons.SIZE, false, frame.theme().backdrop());
             int textY = box.y() + (UiIcons.SIZE - draw.lineHeight()) / 2 + 1;
             draw.text(name, box.x() + UiIcons.SIZE + NAME_GAP, textY, accent, false);
+            if (masterworked) {
+                MasterworkMark.frame(draw, new UiRect(box.x() - 1, box.y() - 1, UiIcons.SIZE + 2, UiIcons.SIZE + 2), accent);
+                MasterworkMark.emblem(draw, box.x() + UiIcons.SIZE + NAME_GAP + nameWidth(draw), textY);
+            }
             int levelWidth = draw.textWidth(level);
             int levelY = shared(box.width(), draw) ? textY : box.y() + BAR_TOP + (BAR_HEIGHT - draw.lineHeight()) / 2 + 1;
             draw.text(level, box.right() - levelWidth, levelY, frame.theme().text(), false);

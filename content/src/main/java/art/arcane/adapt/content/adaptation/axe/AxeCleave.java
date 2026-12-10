@@ -19,6 +19,7 @@
 package art.arcane.adapt.content.adaptation.axe;
 
 import art.arcane.adapt.content.skill.AxesDeclarations;
+import art.arcane.adapt.content.skill.SkillAxes;
 import art.arcane.adapt.api.fx.FxArgs;
 import art.arcane.adapt.api.fx.FxCue;
 import art.arcane.adapt.api.AdaptApi;
@@ -64,12 +65,12 @@ public class AxeCleave extends SimpleAdaptation<AxeCleave.Config> {
         .icon(Id.minecraft("diamond_axe"))
         .key("challenge_axe_cleave_1k")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("netherite_axe"))
             .key("challenge_axe_cleave_10k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_axe_cleave_1k", "axe.cleave.targets-hit", 1000, 500);
@@ -113,16 +114,23 @@ public class AxeCleave extends SimpleAdaptation<AxeCleave.Config> {
       return;
     }
 
-    List<LivingRef> targets = arc.targets(p, primary, getRadius(level), getHalfArcDegrees(level), getTargetCap(level),
+    double halfArc = getSkill() instanceof SkillAxes axes && axes.heavyBlow(p, primary)
+        ? axes.heavyArc(getHalfArcDegrees(level)) : getHalfArcDegrees(level);
+    List<LivingRef> targets = arc.targets(p, primary, getRadius(level), halfArc, getTargetCap(level),
         preferenceEnabled(p, AxePreferences.PLAYERS),
         getConfig().ignorePassiveMobs || preferenceEnabled(p, AxePreferences.IGNORE_PASSIVE));
+    AxeSunder sunder = masterworked(p) ? AxeSunder.of(getSkill()) : null;
     for (LivingRef target : targets) {
-      arc.strike(target, p, secondary, now, (LivingRef struck) ->
-          cue(struck.location().add(0D, struck.height() * 0.6D, 0D), new FxCue(AxesDeclarations.CUE_CLEAVE_CUT,
-                  FxArgs.builder().vector("direction", p.eyeLocation().direction()).build()),
-              FxPriority.COMBAT, FxKind.AESTHETIC, p,
-              (FxEmitter fallback) -> fallback
-                  .burst(Particles.CRIT, 5, 0.25D)));
+      arc.strike(target, p, secondary, now, (LivingRef struck) -> {
+        cue(struck.location().add(0D, struck.height() * 0.6D, 0D), new FxCue(AxesDeclarations.CUE_CLEAVE_CUT,
+                FxArgs.builder().vector("direction", p.eyeLocation().direction()).build()),
+            FxPriority.COMBAT, FxKind.AESTHETIC, p,
+            (FxEmitter fallback) -> fallback
+                .burst(Particles.CRIT, 5, 0.25D));
+        if (sunder != null) {
+          sunder.shred(p, struck);
+        }
+      });
     }
 
     if (!targets.isEmpty()) {
@@ -134,7 +142,7 @@ public class AxeCleave extends SimpleAdaptation<AxeCleave.Config> {
       });
       Loc origin = p.eyeLocation();
       Loc tip = origin.add(origin.direction().normalize().multiply(1.6D));
-      cue(tip, AxeCleaveArc.cue(origin.direction(), getRadius(level), getHalfArcDegrees(level), total),
+      cue(tip, AxeCleaveArc.cue(origin.direction(), getRadius(level), halfArc, total),
           FxPriority.COMBAT, FxKind.AESTHETIC, p, (FxEmitter fallback) -> fallback
               .particle(Particles.CRIT, Math.min(10, total * 3 + 3), 0D, 0D, 0D, 0.35D, 0.08D)
               .chord(Sounds.ENTITY_PLAYER_ATTACK_SWEEP, 1.0F, 0.8F, Sounds.ITEM_AXE_STRIP, 0.35F, 1.2F));

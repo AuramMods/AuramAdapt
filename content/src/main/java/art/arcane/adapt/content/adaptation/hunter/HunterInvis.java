@@ -40,11 +40,15 @@ import art.arcane.adapt.api.preference.PlayerPreference;
 import art.arcane.adapt.api.text.Text;
 import art.arcane.adapt.api.text.TextFormat;
 import art.arcane.adapt.content.fx.Looks;
+import art.arcane.adapt.content.mutation.pairs.axes.Hideout;
 import art.arcane.adapt.platform.advancement.AdvancementFrame;
 import art.arcane.adapt.platform.advancement.AdvancementVisibility;
 import art.arcane.adapt.platform.entity.PlayerRef;
+import art.arcane.adapt.platform.event.EventPriority;
 import art.arcane.adapt.platform.event.Handle;
 import art.arcane.adapt.platform.event.entity.EntityDamageEvent;
+import art.arcane.adapt.platform.event.entity.EntityTargetEvent;
+import art.arcane.adapt.platform.event.player.PlayerQuitEvent;
 import art.arcane.adapt.content.declare.AdaptIds;
 import art.arcane.adapt.platform.value.Id;
 import art.arcane.adapt.platform.value.Loc;
@@ -60,6 +64,7 @@ public class HunterInvis extends SimpleAdaptation<HunterInvis.Config> {
   private static final Id POISON = Id.minecraft("poison");
   private static final Id INVISIBILITY = Id.minecraft("invisibility");
   private final Cooldowns fxCooldown = cooldowns();
+  private final Hideout hideout = new Hideout();
 
   public HunterInvis() {
     super(ID);
@@ -71,7 +76,7 @@ public class HunterInvis extends SimpleAdaptation<HunterInvis.Config> {
         .icon(Id.minecraft("glass"))
         .key("challenge_hunter_invis_200")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
     registerMilestone("challenge_hunter_invis_200", "hunter.invis.activations", 200, 300);
   }
@@ -93,6 +98,23 @@ public class HunterInvis extends SimpleAdaptation<HunterInvis.Config> {
   }
 
 
+  @Override
+  public void onMasterworkChanged(PlayerRef player, boolean masterworked) {
+    if (!masterworked) {
+      hideout.forget(player.uuid());
+    }
+  }
+
+  @Handle(priority = EventPriority.HIGHEST)
+  public void on(EntityTargetEvent e) {
+    hideout.target(e);
+  }
+
+  @Handle(priority = EventPriority.MONITOR)
+  public void on(PlayerQuitEvent e) {
+    hideout.forget(e.player().uuid());
+  }
+
   @Handle
   public void on(EntityDamageEvent e) {
     if (!(e.entity() instanceof PlayerRef p) || !isAdaptableDamageCause(e)) {
@@ -102,7 +124,7 @@ public class HunterInvis extends SimpleAdaptation<HunterInvis.Config> {
     if (!preference(p, HunterPreferences.RESERVE).permits(p.foodLevel())) {
       return;
     }
-    int level = getActiveLevel(p);
+    int level = HunterStruck.raised(this, p, getActiveLevel(p));
     if (level <= 0
         || (AdaptApi.settings().hungerEffectPausesHunterAdaptations()
         && p.hasEffect(HUNGER))) {
@@ -112,8 +134,8 @@ public class HunterInvis extends SimpleAdaptation<HunterInvis.Config> {
       if (p.foodLevel() == 0) {
         starvePenalty(p, level);
       } else if (applyBuff(p, level)) {
-        addPotionStacks(p, HUNGER, getConfig().baseHungerFromLevel - level,
-            getConfig().baseHungerDuration * level, getConfig().stackHungerPenalty);
+        addPotionStacks(p, HUNGER, getConfig().baseHungerFromLevel - costLevel(level),
+            getConfig().baseHungerDuration * costLevel(level), getConfig().stackHungerPenalty);
         recordActivation(p);
       }
       return;
@@ -163,7 +185,7 @@ public class HunterInvis extends SimpleAdaptation<HunterInvis.Config> {
   }
 
   /** The registered veil where it exists, which hides armor and held items too; else invisibility. */
-  static Id cloak() {
+  public static Id cloak() {
     return HunterFidelity.registered() ? AdaptIds.Effects.VEIL : INVISIBILITY;
   }
 
@@ -176,13 +198,16 @@ public class HunterInvis extends SimpleAdaptation<HunterInvis.Config> {
   }
 
   private void recordActivation(PlayerRef p) {
+    if (masterworked(p)) {
+      hideout.hide(p, getConfig().baseEffectbyLevel * getActiveLevel(p));
+    }
     addStat(p, "hunter.invis.activations", 1);
     activateFx(p);
   }
 
   private void starvePenalty(PlayerRef p, int level) {
     if (getConfig().poisonPenalty) {
-      addPotionStacks(p, POISON, getConfig().basePoisonFromLevel - level,
+      addPotionStacks(p, POISON, getConfig().basePoisonFromLevel - costLevel(level),
           getConfig().baseHungerDuration, getConfig().stackPoisonPenalty);
     }
     starveFx(p);

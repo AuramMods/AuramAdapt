@@ -13,13 +13,13 @@ import art.arcane.adapt.api.mutation.BlockUse;
 import art.arcane.adapt.api.mutation.MutationSlot;
 import art.arcane.adapt.api.mutation.Outcome;
 import art.arcane.adapt.api.text.Format;
+import art.arcane.adapt.content.adaptation.excavation.ExcavationClodHurler;
 import art.arcane.adapt.content.adaptation.excavation.ExcavationFidelity;
 import art.arcane.adapt.content.mutation.pairs.PairAbility;
 import art.arcane.adapt.platform.entity.TeleportCause;
 import art.arcane.adapt.platform.event.EventPriority;
 import art.arcane.adapt.platform.event.Handle;
 import art.arcane.adapt.platform.event.block.BlockBreakEvent;
-import art.arcane.adapt.platform.event.entity.ProjectileHitEvent;
 import art.arcane.adapt.platform.event.player.PlayerQuitEvent;
 import art.arcane.adapt.platform.value.Id;
 import art.arcane.adapt.platform.value.Loc;
@@ -35,6 +35,7 @@ public final class SinkholeClod extends PairAbility<SinkholeClod.Config> {
 
   public SinkholeClod(MutationSlot slot) {
     super(slot, Config.class, Id.minecraft("ender_pearl"));
+    requires(ExcavationClodHurler.ID);
     Clods.route(this, this::clod);
   }
 
@@ -48,11 +49,6 @@ public final class SinkholeClod extends PairAbility<SinkholeClod.Config> {
     if (Digging.shovelDig(e) && getActiveLevel(e.player()) > 0) {
       holes.put(e.player().uuid(), e.block().location().add(0.5D, 0D, 0.5D));
     }
-  }
-
-  @Handle(priority = EventPriority.HIGH)
-  public void on(ProjectileHitEvent e) {
-    clod(Clods.of(e));
   }
 
   private void clod(@Nullable Clods.Hit hit) {

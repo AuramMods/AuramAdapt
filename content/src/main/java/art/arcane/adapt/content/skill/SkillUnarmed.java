@@ -18,9 +18,12 @@
 
 package art.arcane.adapt.content.skill;
 
+import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.advancement.AdaptAdvancement;
 import art.arcane.adapt.api.config.ConfigDoc;
+import art.arcane.adapt.api.content.Adaptation;
 import art.arcane.adapt.api.content.Cooldowns;
+import art.arcane.adapt.api.content.Mastery;
 import art.arcane.adapt.api.content.SimpleSkill;
 import art.arcane.adapt.api.content.SkillConfig;
 import art.arcane.adapt.api.content.XpSource;
@@ -32,9 +35,12 @@ import art.arcane.adapt.api.item.ItemKinds;
 import art.arcane.adapt.api.mutation.MutationKit;
 import art.arcane.adapt.api.mutation.SoundPalette;
 import art.arcane.adapt.api.player.PlayerProfile;
+import art.arcane.adapt.api.text.Format;
 import art.arcane.adapt.api.text.Text;
 import art.arcane.adapt.api.xp.CombatXp;
 import art.arcane.adapt.api.xp.MobOrigin;
+import art.arcane.adapt.content.adaptation.unarmed.HeavyHands;
+import art.arcane.adapt.content.adaptation.unarmed.Rushdown;
 import art.arcane.adapt.content.adaptation.unarmed.UnarmedBatteringCharge;
 import art.arcane.adapt.content.adaptation.unarmed.UnarmedComboChain;
 import art.arcane.adapt.content.adaptation.unarmed.UnarmedDisarm;
@@ -47,6 +53,7 @@ import art.arcane.adapt.content.adaptation.unarmed.UnarmedPressurePoint;
 import art.arcane.adapt.content.adaptation.unarmed.UnarmedSecondWind;
 import art.arcane.adapt.content.adaptation.unarmed.UnarmedShockwaveClap;
 import art.arcane.adapt.content.adaptation.unarmed.UnarmedSuckerPunch;
+import art.arcane.adapt.content.adaptation.unarmed.Wrestler;
 import art.arcane.adapt.content.adaptation.unarmed.blocks.UnarmedFuel;
 import art.arcane.adapt.content.adaptation.unarmed.upgraded.SeismicThrow;
 import art.arcane.adapt.content.adaptation.unarmed.upgraded.TitanFists;
@@ -55,21 +62,30 @@ import art.arcane.adapt.content.fx.Looks;
 import art.arcane.adapt.content.golem.GolemKillCredit;
 import art.arcane.adapt.platform.advancement.AdvancementFrame;
 import art.arcane.adapt.platform.advancement.AdvancementVisibility;
+import art.arcane.adapt.platform.entity.EntityRef;
 import art.arcane.adapt.platform.entity.EntityTrait;
 import art.arcane.adapt.platform.entity.LivingRef;
 import art.arcane.adapt.platform.entity.PlayerRef;
+import art.arcane.adapt.platform.entity.ProjectileRef;
 import art.arcane.adapt.platform.event.EventPriority;
 import art.arcane.adapt.platform.event.Handle;
+import art.arcane.adapt.platform.event.entity.DamageCause;
 import art.arcane.adapt.platform.event.entity.EntityDamageByEntityEvent;
 import art.arcane.adapt.platform.event.entity.EntityDeathEvent;
+import art.arcane.adapt.platform.event.player.PlayerToggleSneakEvent;
 import art.arcane.adapt.platform.item.ItemRef;
 import art.arcane.adapt.platform.value.Id;
 import art.arcane.adapt.platform.value.Rgb;
+import art.arcane.adapt.platform.value.Vec3;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 public class SkillUnarmed extends SimpleSkill<SkillUnarmed.Config> {
   public static final Id ID = Id.adapt("unarmed");
+  /** When each masterworked player last started sneaking, in milliseconds. */
+  private final Map<UUID, Long> crouched = playerState();
   private final XpSource combat = xpSource("combat", Text.key("adapt.xp_guide.unarmed.combat"));
   private final XpSource kill = xpSource("kill", Text.key("adapt.xp_guide.unarmed.kill"));
   private final Cooldowns cooldowns = cooldowns();
@@ -102,24 +118,23 @@ public class SkillUnarmed extends SimpleSkill<SkillUnarmed.Config> {
         .sounds(SoundPalette.of(Id.minecraft("entity.player.attack.strong"), Id.minecraft("block.wool.break"),
             Id.minecraft("item.armor.equip_generic"), Id.minecraft("block.wool.hit")))
         .tint(Rgb.of(0xf0b898))
-        // Shockwave Clap.
         .build());
     setIcon(Id.minecraft("fire_charge"));
     registerAdvancement(AdaptAdvancement.builder()
         .icon(Id.minecraft("fire_charge"))
         .key("challenge_unarmed_100")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("blaze_powder"))
             .key("challenge_unarmed_1k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .child(AdaptAdvancement.builder()
                 .icon(Id.minecraft("nether_star"))
                 .key("challenge_unarmed_10k")
                 .frame(AdvancementFrame.CHALLENGE)
-                .visibility(AdvancementVisibility.VANILLA)
+                .visibility(AdvancementVisibility.PARENT_GRANTED)
                 .build())
             .build())
         .build());
@@ -132,12 +147,12 @@ public class SkillUnarmed extends SimpleSkill<SkillUnarmed.Config> {
         .icon(Id.minecraft("fire_charge"))
         .key("challenge_unarmed_dmg_1k")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("blaze_rod"))
             .key("challenge_unarmed_dmg_10k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_unarmed_dmg_1k", "unarmed.damage", 1000, () -> getConfig().challengeUnarmedDmgReward);
@@ -148,12 +163,12 @@ public class SkillUnarmed extends SimpleSkill<SkillUnarmed.Config> {
         .icon(Id.minecraft("rotten_flesh"))
         .key("challenge_unarmed_kills_25")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("zombie_head"))
             .key("challenge_unarmed_kills_250")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_unarmed_kills_25", "unarmed.kills", 25, () -> getConfig().challengeUnarmedKillsReward);
@@ -164,12 +179,12 @@ public class SkillUnarmed extends SimpleSkill<SkillUnarmed.Config> {
         .icon(Id.minecraft("sugar"))
         .key("challenge_unarmed_crit_25")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("fermented_spider_eye"))
             .key("challenge_unarmed_crit_250")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_unarmed_crit_25", "unarmed.critical", 25, () -> getConfig().challengeUnarmedCritReward);
@@ -180,16 +195,22 @@ public class SkillUnarmed extends SimpleSkill<SkillUnarmed.Config> {
         .icon(Id.minecraft("tnt"))
         .key("challenge_unarmed_heavy_25")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("end_crystal"))
             .key("challenge_unarmed_heavy_250")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_unarmed_heavy_25", "unarmed.heavy", 25, () -> getConfig().challengeUnarmedHeavyReward);
     registerMilestone("challenge_unarmed_heavy_250", "unarmed.heavy", 250, () -> getConfig().challengeUnarmedHeavyReward * 3);
+    registerMastery(HeavyHands.ID, Text.key("adapt.skill.unarmed.mastery.heavy_hands"), HeavyHands.MEMBERS,
+        new Mastery.Voice(Sounds.BLOCK_GLASS_BREAK, 0.7F));
+    registerMastery(Rushdown.ID, Text.key("adapt.skill.unarmed.mastery.rushdown"), Rushdown.MEMBERS,
+        new Mastery.Voice(Sounds.ENTITY_PLAYER_ATTACK_KNOCKBACK, 0.84F));
+    registerMastery(Wrestler.ID, Text.key("adapt.skill.unarmed.mastery.wrestler"), Wrestler.MEMBERS,
+        new Mastery.Voice(Sounds.ITEM_ARMOR_EQUIP_LEATHER, 0.94F));
   }
 
   @Handle(priority = EventPriority.MONITOR)
@@ -226,7 +247,99 @@ public class SkillUnarmed extends SimpleSkill<SkillUnarmed.Config> {
     });
   }
 
-  @Handle(priority = EventPriority.MONITOR, ignoreCancelled = false)
+  @Handle
+  public void on(PlayerToggleSneakEvent e) {
+    if (e.isSneaking() && masterworked(e.player())) {
+      crouched.put(e.player().uuid(), System.currentTimeMillis());
+    }
+  }
+
+  /**
+   * The masterwork perk: sneaking bare-handed halves damage from the front, and a sneak timed just before a projectile
+   * lands deflects it and feeds the Combo Chain.
+   */
+  @Handle(priority = EventPriority.HIGH)
+  public void ironBody(EntityDamageByEntityEvent e) {
+    if (!(e.entity() instanceof PlayerRef p) || !p.isSneaking() || !masterworked(p)
+        || !p.inventory().mainHand().type().isAir() || !frontal(p, e.damager())) {
+      return;
+    }
+    shouldReturnForPlayer(p, () -> {
+      Long crouch = crouched.get(p.uuid());
+      if (e.cause() == DamageCause.PROJECTILE && crouch != null
+          && System.currentTimeMillis() - crouch <= getConfig().masterworkDeflectMillis) {
+        e.setCancelled(true);
+        if (capstone(p) && e.damager() instanceof ProjectileRef projectile) {
+          returnToShooter(p, projectile);
+        }
+        UnarmedComboChain chain = UnarmedComboChain.learned(p);
+        if (chain != null) {
+          chain.grant(p, getConfig().masterworkDeflectStacks);
+        }
+        fx(p.location().add(0D, 1D, 0D), FxPriority.COMBAT, FxKind.FUNCTIONAL, p)
+            .particle(Particles.CRIT, 8, 0, 0, 0, 0.3D, 0.1D)
+            .chord(Sounds.ITEM_SHIELD_BLOCK, 0.7F, 1.5F, Sounds.ENTITY_PLAYER_ATTACK_STRONG, 0.5F, 1.2F);
+        return;
+      }
+      e.setDamage(e.damage() * (1D - getConfig().masterworkFrontalBlock));
+      fx(p.location().add(0D, 1D, 0D), FxPriority.COMBAT, FxKind.FUNCTIONAL, p)
+          .sound(Sounds.ITEM_SHIELD_BLOCK, 0.5F, 0.7F);
+    });
+  }
+
+  /** The capstone: a deflected projectile turns back at its shooter at its own speed, as the player's shot. */
+  private static void returnToShooter(PlayerRef p, ProjectileRef projectile) {
+    if (!(projectile.shooter() instanceof LivingRef shooter) || shooter.uuid().equals(p.uuid())) {
+      return;
+    }
+    double speed = projectile.velocity().length();
+    AdaptApi.scheduler().runEntity(projectile, () -> {
+      if (!projectile.isValid() || !shooter.isValid() || shooter.isDead()
+          || !shooter.location().sameWorld(projectile.location())) {
+        return;
+      }
+      Vec3 aim = shooter.location().add(0D, shooter.height() * 0.5D, 0D).position().subtract(projectile.location().position());
+      if (aim.lengthSquared() < 1.0E-6D) {
+        return;
+      }
+      projectile.setShooter(p);
+      projectile.setVelocity(aim.normalize().multiply(speed));
+    }, 1L);
+  }
+
+  private static boolean frontal(PlayerRef p, EntityRef source) {
+    Vec3 toward = source.location().position().subtract(p.location().position()).withY(0D);
+    Vec3 facing = p.location().direction().withY(0D);
+    return toward.lengthSquared() < 1.0E-6D || facing.lengthSquared() < 1.0E-6D || toward.dot(facing) > 0D;
+  }
+
+  @Override
+  public void onMasterworkChanged(PlayerRef player, boolean masterworked) {
+    if (!masterworked) {
+      crouched.remove(player.uuid());
+    }
+  }
+
+  @Override
+  public Map<String, String> masteryPerkValues(Id mastery) {
+    if (Rushdown.ID.equals(mastery)) {
+      for (Adaptation<?> adaptation : getAdaptations()) {
+        if (adaptation instanceof UnarmedComboChain chain) {
+          return Map.of("stacks", String.valueOf(chain.rushdownOpeningStacks()));
+        }
+      }
+    }
+    return Map.of();
+  }
+
+  @Override
+  public Map<String, String> masterworkPerkValues() {
+    return Map.of("block", Format.pc(getConfig().masterworkFrontalBlock, 0),
+        "window", Format.duration((double) getConfig().masterworkDeflectMillis, 0),
+        "stacks", String.valueOf(getConfig().masterworkDeflectStacks));
+  }
+
+  @Handle(priority = EventPriority.MONITOR)
   public void on(EntityDeathEvent e) {
     LivingRef victim = e.entity();
     if (e.killer() == null || GolemKillCredit.isGolemKill(victim)) {
@@ -271,6 +384,12 @@ public class SkillUnarmed extends SimpleSkill<SkillUnarmed.Config> {
     double challengeUnarmedCritReward = 750;
     @ConfigDoc(value = "Controls Challenge Unarmed Heavy Reward for the Unarmed skill.", impact = "Higher values usually increase intensity, limits, or frequency; lower values reduce it.")
     double challengeUnarmedHeavyReward = 750;
+    @ConfigDoc(value = "Masterwork: share of frontal damage a bare-handed sneak blocks.", impact = "Higher values block more; 0.5 halves the hit.")
+    double masterworkFrontalBlock = 0.5D;
+    @ConfigDoc(value = "Masterwork: how long after starting a sneak a projectile is deflected, in milliseconds.", impact = "Higher values make the deflect easier to time.")
+    long masterworkDeflectMillis = 300L;
+    @ConfigDoc(value = "Masterwork: Combo Chain stacks a deflect adds.", impact = "Higher values build the combo faster from deflects.")
+    int masterworkDeflectStacks = 2;
 
     public Config() {
     }

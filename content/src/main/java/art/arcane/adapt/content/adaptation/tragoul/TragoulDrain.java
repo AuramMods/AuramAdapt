@@ -5,6 +5,7 @@ import art.arcane.adapt.api.ability.AbilityDamage;
 import art.arcane.adapt.api.ability.Minions;
 import art.arcane.adapt.api.attribute.Attributes;
 import art.arcane.adapt.api.content.Adaptation;
+import art.arcane.adapt.api.mutation.Mutations;
 import art.arcane.adapt.platform.entity.EntityRef;
 import art.arcane.adapt.platform.entity.LivingRef;
 import art.arcane.adapt.platform.entity.PlayerRef;
@@ -27,13 +28,22 @@ public final class TragoulDrain {
   private final Adaptation<?> owner;
   private final IntToDoubleFunction drainDamage;
   private final ObjDoubleConsumer<PlayerRef> onHeal;
+  private final ObjDoubleConsumer<PlayerRef> onOverflow;
   private final AtomicBoolean acceptingWork = new AtomicBoolean(true);
 
   /** {@code onHeal} runs on the defender's thread with the health each drain restored. */
   public TragoulDrain(Adaptation<?> owner, IntToDoubleFunction drainDamage, ObjDoubleConsumer<PlayerRef> onHeal) {
+    this(owner, drainDamage, onHeal, (PlayerRef ignored, double overflow) -> {
+    });
+  }
+
+  /** As the main constructor; {@code onOverflow} also runs on the defender's thread with what a drain took past full health. */
+  public TragoulDrain(Adaptation<?> owner, IntToDoubleFunction drainDamage, ObjDoubleConsumer<PlayerRef> onHeal,
+                      ObjDoubleConsumer<PlayerRef> onOverflow) {
     this.owner = owner;
     this.drainDamage = drainDamage;
     this.onHeal = onHeal;
+    this.onOverflow = onOverflow;
   }
 
   /** A drain that only runs through {@link #drain}; {@code onHeal} as in the main constructor. */
@@ -43,6 +53,11 @@ public final class TragoulDrain {
 
   /** Queues a drain against the attacker of a player hurt by {@code event}; call from a MONITOR handler. */
   public void capture(EntityDamageEvent event) {
+    capture(event, 1D);
+  }
+
+  /** As {@link #capture(EntityDamageEvent)}, multiplying the drain by {@code cursedMultiplier} against an attacker under Curse of Frailty. */
+  public void capture(EntityDamageEvent event, double cursedMultiplier) {
     if (!acceptingWork.get() || TragoulReactiveDamage.isActive() || event.finalDamage() <= 0D
         || !(event.entity() instanceof PlayerRef defender)) {
       return;
@@ -57,7 +72,12 @@ public final class TragoulDrain {
     if (level <= 0 || drainDamage.applyAsDouble(level) <= 0D) {
       return;
     }
-    AdaptApi.scheduler().runEntity(attacker, () -> captureAttackerOwned(defender, attacker, drainDamage));
+    if (cursedMultiplier == 1D) {
+      AdaptApi.scheduler().runEntity(attacker, () -> captureAttackerOwned(defender, attacker, drainDamage));
+      return;
+    }
+    AdaptApi.scheduler().runEntity(attacker, () -> captureAttackerOwned(defender, attacker,
+        TragoulCurseOfFrailty.cursed(attacker) ? (int at) -> drainDamage.applyAsDouble(at) * cursedMultiplier : drainDamage));
   }
 
   /** Drains {@code damage} from {@code target} and restores what it took to {@code player}; false when not queued. */
@@ -78,7 +98,7 @@ public final class TragoulDrain {
     }
 
     AttackerSnapshot snapshot = new AttackerSnapshot(attacker, attacker.location(), attacker instanceof PlayerRef,
-        isProtectedAttacker(defender, attacker));
+        isProtectedAttacker(defender, attacker), !Mutations.farmed(defender, attacker));
     AdaptApi.scheduler().runEntity(defender, () -> authorizeDrainOwnerOwned(defender, snapshot, damageAt));
   }
 
@@ -123,11 +143,13 @@ public final class TragoulDrain {
 
     double drained = Math.max(0D, healthBefore - target.health());
     if (drained > 0D) {
-      AdaptApi.scheduler().runEntity(defender, () -> completeDrainOwnerOwned(defender, drainOrigin, drained), 1);
+      AdaptApi.scheduler().runEntity(defender,
+          () -> completeDrainOwnerOwned(defender, drainOrigin, drained, attacker.natural()), 1);
     }
   }
 
-  private void completeDrainOwnerOwned(PlayerRef defender, Loc drainOrigin, double drained) {
+  /** Only a natural attacker's drain past full health reaches {@code onOverflow}; a farmed one only heals. */
+  private void completeDrainOwnerOwned(PlayerRef defender, Loc drainOrigin, double drained, boolean natural) {
     if (!acceptingWork.get() || !defender.isOnline() || defender.isDead()) {
       return;
     }
@@ -135,14 +157,15 @@ public final class TragoulDrain {
     double attributeMaximum = defender.attributeValue(Attributes.MAX_HEALTH);
     double maximumHealth = Double.isNaN(attributeMaximum) ? 20D : attributeMaximum;
     double currentHealth = defender.health();
-    double healed = restoredHealth(currentHealth, maximumHealth, drained) - currentHealth;
-    if (healed <= 0D) {
-      return;
+    double healed = Math.max(0D, restoredHealth(currentHealth, maximumHealth, drained) - currentHealth);
+    if (healed > 0D) {
+      defender.setHealth(currentHealth + healed);
+      onHeal.accept(defender, healed);
+      TragoulHealing.drainFx(owner, drainOrigin, defender, healed);
     }
-
-    defender.setHealth(currentHealth + healed);
-    onHeal.accept(defender, healed);
-    TragoulHealing.drainFx(owner, drainOrigin, defender, healed);
+    if (natural && drained > healed) {
+      onOverflow.accept(defender, drained - healed);
+    }
   }
 
   public static LivingRef resolveAttacker(EntityDamageEvent event) {
@@ -191,6 +214,7 @@ public final class TragoulDrain {
     return Math.max(0D, Math.min(maximumHealth, currentHealth + Math.max(0D, drained)));
   }
 
-  private record AttackerSnapshot(LivingRef entity, Loc location, boolean player, boolean protectedFriendly) {
+  private record AttackerSnapshot(LivingRef entity, Loc location, boolean player, boolean protectedFriendly,
+                                  boolean natural) {
   }
 }

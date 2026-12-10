@@ -85,7 +85,7 @@ public class AgilityArmorUp extends SimpleAdaptation<AgilityArmorUp.Config> {
         .icon(Id.minecraft("iron_chestplate"))
         .key("challenge_agility_armor_up_30min")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
     registerMilestone("challenge_agility_armor_up_30min", "agility.armor-up.ticks-armored", 36000, 500);
   }
@@ -173,7 +173,7 @@ public class AgilityArmorUp extends SimpleAdaptation<AgilityArmorUp.Config> {
   }
 
   private double getWindupTicks(double factor) {
-    return (getConfig().windupTicksSlowest + factor * (getConfig().windupTicksFastest - getConfig().windupTicksSlowest));
+    return (getConfig().windupTicksSlowest + Math.min(1D, factor) * (getConfig().windupTicksFastest - getConfig().windupTicksSlowest));
   }
 
   private double getWindupArmor(double factor) {
@@ -205,7 +205,7 @@ public class AgilityArmorUp extends SimpleAdaptation<AgilityArmorUp.Config> {
       return;
     }
 
-    double factor = getLevelPercent(p);
+    double factor = getLevelPercent(getActiveLevel(p));
     if (platingActive) {
       if (state == null) {
         state = new RuntimeState();
@@ -236,7 +236,7 @@ public class AgilityArmorUp extends SimpleAdaptation<AgilityArmorUp.Config> {
     if (!hasActiveAdaptation(p)) {
       return false;
     }
-    if (p.isSwimming() || p.isFlying() || p.isGliding() || sneaking) {
+    if (p.isSwimming() || p.isFlying() || p.isGliding() || sneaking || p.vehicle() != null) {
       return false;
     }
     return sprinting;
@@ -244,6 +244,7 @@ public class AgilityArmorUp extends SimpleAdaptation<AgilityArmorUp.Config> {
 
   private void buildPlating(PlayerRef p, RuntimeState state, double factor, double elapsedTicks) {
     state.decaying = false;
+    state.heldUntil = 0L;
     double ticksToMax = Math.max(1D, getWindupTicks(factor));
     state.plating = Math.min(1.0D, state.plating + (elapsedTicks / ticksToMax));
     emitPlatingFeedback(p, state, state.plating);
@@ -257,6 +258,15 @@ public class AgilityArmorUp extends SimpleAdaptation<AgilityArmorUp.Config> {
   private void decayPlating(PlayerRef p, RuntimeState state, double factor, double elapsedTicks) {
     if (state.plating <= 0D) {
       AdaptAttributeService.get().remove(p, getId().toString(), SLOT_PLATING, Attributes.ARMOR);
+      return;
+    }
+    if (holdsAirborne(p)) {
+      return;
+    }
+    if (!state.decaying && state.heldUntil == 0L) {
+      state.heldUntil = System.currentTimeMillis() + LongStride.hold(this, p);
+    }
+    if (System.currentTimeMillis() < state.heldUntil) {
       return;
     }
 
@@ -275,6 +285,11 @@ public class AgilityArmorUp extends SimpleAdaptation<AgilityArmorUp.Config> {
     double armorInc = getWindupArmor(factor) * state.plating;
     AdaptAttributeService.get().apply(p, getId().toString(), SLOT_PLATING, Attributes.ARMOR, armorInc * 10, AttributeOperation.ADD_VALUE);
     emitDecayShimmer(p);
+  }
+
+  /** Masterworked plating stays put through a jump, wall kick or dash; flight, gliding and swimming still drain it. */
+  private boolean holdsAirborne(PlayerRef p) {
+    return !p.isOnGround() && !p.isFlying() && !p.isGliding() && !p.isSwimming() && masterworked(p);
   }
 
   private void completeDecay(PlayerRef p, RuntimeState state) {
@@ -432,6 +447,7 @@ public class AgilityArmorUp extends SimpleAdaptation<AgilityArmorUp.Config> {
     private boolean fullyArmored;
     private volatile boolean decaying;
     private double decayPerTick;
+    private long heldUntil;
   }
 
 }

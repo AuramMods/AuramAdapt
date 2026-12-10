@@ -1,21 +1,22 @@
 package art.arcane.adapt.content.mutation.pairs.brewing;
 
+import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
 import art.arcane.adapt.api.content.StatLines;
-import art.arcane.adapt.api.fx.FxArgs;
 import art.arcane.adapt.api.fx.FxCue;
 import art.arcane.adapt.api.fx.FxEmitter;
 import art.arcane.adapt.api.fx.FxKind;
 import art.arcane.adapt.api.fx.FxPriority;
+import art.arcane.adapt.api.hud.HudStatus;
 import art.arcane.adapt.api.mutation.BlockUse;
 import art.arcane.adapt.api.mutation.MutationSlot;
 import art.arcane.adapt.api.mutation.Outcome;
 import art.arcane.adapt.api.text.Format;
-import art.arcane.adapt.api.viewer.HudWidgets;
-import art.arcane.adapt.api.viewer.ScreenPort;
+import art.arcane.adapt.api.text.Text;
 import art.arcane.adapt.api.world.BlockOwners;
 import art.arcane.adapt.content.mutation.pairs.PairAbility;
+import art.arcane.adapt.content.mutation.signature.PairMessages;
 import art.arcane.adapt.content.skill.BrewingDeclarations;
 import art.arcane.adapt.platform.entity.Hand;
 import art.arcane.adapt.platform.entity.PlayerRef;
@@ -26,6 +27,7 @@ import art.arcane.adapt.platform.event.inventory.InventoryOpenEvent;
 import art.arcane.adapt.platform.event.player.InteractAction;
 import art.arcane.adapt.platform.event.player.PlayerInteractEvent;
 import art.arcane.adapt.platform.event.player.PlayerQuitEvent;
+import art.arcane.adapt.platform.menu.WindowLook;
 import art.arcane.adapt.platform.value.Id;
 import art.arcane.adapt.platform.world.BlockRef;
 
@@ -40,6 +42,7 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class PocketStand extends PairAbility<PocketStand.Config> {
   private static final Id BREWING_STAND = Id.minecraft("brewing_stand");
+  private static final String TITLE = "adapt.window.pocket_stand";
   private final Map<UUID, BlockRef> lastStand = new ConcurrentHashMap<>();
 
   public PocketStand(MutationSlot slot) {
@@ -64,7 +67,11 @@ public final class PocketStand extends PairAbility<PocketStand.Config> {
   public void on(PlayerInteractEvent e) {
     PlayerRef player = e.player();
     if (e.action() != InteractAction.RIGHT_CLICK_AIR || e.hand() != Hand.MAIN_HAND || e.item() == null
-        || !BREWING_STAND.equals(e.item().type()) || getActiveLevel(player) <= 0 || !lastStand.containsKey(player.uuid())) {
+        || !BREWING_STAND.equals(e.item().type()) || getActiveLevel(player) <= 0) {
+      return;
+    }
+    if (!lastStand.containsKey(player.uuid())) {
+      HudStatus.show(player, this, Text.key(PairMessages.signatureKey(getSlot()) + ".no_stand"));
       return;
     }
     if (fire(player, null, player.location(), false)) {
@@ -87,12 +94,11 @@ public final class PocketStand extends PairAbility<PocketStand.Config> {
         || !player.uuid().equals(BlockOwners.owner(stand).orElse(null))) {
       return Outcome.MISSED;
     }
-    if (player.openBlockInventory(stand) == null) {
+    String kit = getSkillId().path();
+    if (AdaptApi.platform().menus().openContainer(player, stand, Text.key(TITLE).resolve(player),
+        new WindowLook(kit + ":pocket_stand", kit, BREWING_STAND)) == null) {
       return Outcome.MISSED;
     }
-    ScreenPort.current().hud(player, HudWidgets.MENU_HEADER, FxArgs.builder().id(HudWidgets.ICON_ID, BREWING_STAND)
-        .number(HudWidgets.VALUE, stand.center().distance(player.location())).text(HudWidgets.KEY, "pocket_stand")
-        .build());
     cue(stand.center(), FxCue.of(BrewingDeclarations.Cues.STAND_PREVIEW), FxPriority.AMBIENT, FxKind.AESTHETIC, player,
         (FxEmitter fallback) -> {
         });

@@ -61,6 +61,8 @@ public final class PlayerViewPatch {
     }
 
     return new PlayerView(header, skills, levels, preferences,
-        delta.access() == null ? before.access() : delta.access());
+        delta.access() == null ? before.access() : delta.access(),
+        delta.masteries() == null ? before.masteries() : delta.masteries(),
+        delta.capstones() == null ? before.capstones() : delta.capstones());
   }
 }

@@ -5,6 +5,7 @@ import art.arcane.adapt.api.attribute.Attributes;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
 import art.arcane.adapt.api.content.StatLines;
+import art.arcane.adapt.api.hud.HudStatus;
 import art.arcane.adapt.api.mutation.BlockUse;
 import art.arcane.adapt.api.mutation.MutationSlot;
 import art.arcane.adapt.api.mutation.Outcome;
@@ -12,6 +13,7 @@ import art.arcane.adapt.api.text.Format;
 import art.arcane.adapt.api.text.TextFormat;
 import art.arcane.adapt.api.viewer.MarkPort;
 import art.arcane.adapt.api.viewer.MarkStyle;
+import art.arcane.adapt.content.adaptation.axe.upgraded.Worldsplitter;
 import art.arcane.adapt.content.mutation.pairs.PairAbility;
 import art.arcane.adapt.platform.entity.LivingRef;
 import art.arcane.adapt.platform.entity.PlayerRef;
@@ -29,6 +31,7 @@ public final class ScoutsHatchet extends PairAbility<ScoutsHatchet.Config> {
 
   public ScoutsHatchet(MutationSlot slot) {
     super(slot, Config.class, Id.minecraft("compass"));
+    requires(Worldsplitter.ID);
     AxesKit.onImpact(Id.adapt("axes/pair/scouts_hatchet"), this::impact);
   }
 
@@ -108,8 +111,8 @@ public final class ScoutsHatchet extends PairAbility<ScoutsHatchet.Config> {
     return DIRECTIONS[index];
   }
 
-  private static void show(PlayerRef player, LivingRef target) {
-    player.sendActionBar(readout(player, target));
+  private void show(PlayerRef player, LivingRef target) {
+    HudStatus.ambient(player, this, readout(player, target));
   }
 
   @ConfigDescription("A thrown axe hit keeps the creature's readout and its direction on your screen for a while.")

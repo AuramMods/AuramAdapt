@@ -62,6 +62,7 @@ import art.arcane.adapt.platform.item.ItemRef;
 import art.arcane.adapt.platform.value.Id;
 import art.arcane.adapt.platform.value.Loc;
 import art.arcane.adapt.platform.world.BlockRef;
+import art.arcane.adapt.platform.world.WorldRef;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -102,12 +103,12 @@ public class ArchitectScaffolder extends SimpleAdaptation<ArchitectScaffolder.Co
         .icon(Id.minecraft("scaffolding"))
         .key("challenge_architect_scaffolder_500")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("scaffolding"))
             .key("challenge_architect_scaffolder_5k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_architect_scaffolder_500", "architect.scaffolder.blocks-scaffolded", 500, 300);
@@ -177,7 +178,7 @@ public class ArchitectScaffolder extends SimpleAdaptation<ArchitectScaffolder.Co
 
     ArchitectDemolition.BlockKey key = ArchitectDemolition.BlockKey.of(block);
     mine.add(key);
-    scaffolds.put(key, new ScaffoldMark(id, type, placedItem));
+    scaffolds.put(key, new ScaffoldMark(id, type, placedItem, ArchitectDemolition.useCounters(block.state())));
     cue(block.location().add(0.5, 0.5, 0.5), FxCue.of(ArchitectDeclarations.Cues.SCAFFOLD_SET), FxPriority.TRANSITION, FxKind.AESTHETIC, p, (FxEmitter fallback) -> fallback
         .burst(Particles.CLOUD, 8, 0.25D)
         .burst(Particles.CRIT, 2, 0.15D)
@@ -189,7 +190,7 @@ public class ArchitectScaffolder extends SimpleAdaptation<ArchitectScaffolder.Co
     if (delayTicks > 30) {
       AdaptApi.scheduler().runAt(block.location(), () -> warnScaffold(block), delayTicks - 20);
     }
-    AdaptApi.scheduler().runAt(block.location(), () -> removeScaffold(block), delayTicks);
+    AdaptApi.scheduler().runAt(block.location(), () -> expireScaffold(block, 0), delayTicks);
   }
 
   private boolean buildingArmed(PlayerRef player) {
@@ -197,7 +198,8 @@ public class ArchitectScaffolder extends SimpleAdaptation<ArchitectScaffolder.Co
   }
 
   private void warnScaffold(BlockRef block) {
-    if (!scaffolds.containsKey(ArchitectDemolition.BlockKey.of(block))) {
+    ScaffoldMark mark = scaffolds.get(ArchitectDemolition.BlockKey.of(block));
+    if (mark == null || HighSteel.heldTicks(this, mark.owner(), block, 0) > 0) {
       return;
     }
     cue(block.location().add(0.5, 0.5, 0.5), FxCue.of(ArchitectDeclarations.Cues.SCAFFOLD_WARN), FxPriority.AMBIENT,
@@ -208,7 +210,31 @@ public class ArchitectScaffolder extends SimpleAdaptation<ArchitectScaffolder.Co
 
   @Handle(priority = EventPriority.MONITOR)
   public void on(BlockBreakEvent e) {
+    ScaffoldMark mark = scaffolds.isEmpty() ? null : scaffolds.get(ArchitectDemolition.BlockKey.of(e.block()));
     forget(e.block());
+    PlayerRef p = e.player();
+    if (mark != null && mark.owner().equals(p.uuid()) && masterworked(p)) {
+      dissolveAll(p.uuid());
+    }
+  }
+
+  /**
+   * Masterwork: dissolves every scaffold the player still has, each on its own region and returned as its expiry would
+   * return it. The expiry finds its mark gone and does nothing.
+   */
+  private void dissolveAll(UUID owner) {
+    Set<ArchitectDemolition.BlockKey> mine = byPlayer.get(owner);
+    if (mine == null) {
+      return;
+    }
+    for (ArchitectDemolition.BlockKey key : List.copyOf(mine)) {
+      WorldRef world = AdaptApi.platform().host().world(key.worldId());
+      if (world == null) {
+        continue;
+      }
+      BlockRef block = world.blockAt(key.pos().x(), key.pos().y(), key.pos().z());
+      AdaptApi.scheduler().runAt(block.location(), () -> removeScaffold(block));
+    }
   }
 
   @Handle(priority = EventPriority.MONITOR)
@@ -260,6 +286,22 @@ public class ArchitectScaffolder extends SimpleAdaptation<ArchitectScaffolder.Co
     }
   }
 
+  /**
+   * The scaffold's timer: High Steel keeps it while its owner stays near, checking again later, until it has stood
+   * {@code heldSoFar} ticks past the timer up to the cap; else it dissolves.
+   */
+  private void expireScaffold(BlockRef block, int heldSoFar) {
+    ScaffoldMark mark = scaffolds.get(ArchitectDemolition.BlockKey.of(block));
+    if (mark == null) {
+      return;
+    }
+    int held = HighSteel.heldTicks(this, mark.owner(), block, heldSoFar);
+    if (held > 0 && AdaptApi.scheduler().runAt(block.location(), () -> expireScaffold(block, heldSoFar + held), held)) {
+      return;
+    }
+    removeScaffold(block);
+  }
+
   private void removeScaffold(BlockRef block) {
     ArchitectDemolition.BlockKey key = ArchitectDemolition.BlockKey.of(block);
     ScaffoldMark mark = scaffolds.remove(key);
@@ -276,7 +318,8 @@ public class ArchitectScaffolder extends SimpleAdaptation<ArchitectScaffolder.Co
       return;
     }
 
-    List<ItemRef> refunds = collectRestitution(block, mark.placed());
+    List<ItemRef> refunds = mark.uses().equals(ArchitectDemolition.useCounters(block.state()))
+        ? collectRestitution(block, mark.placed()) : List.of();
     clearData(block);
     block.setType(AIR, true);
     PlayerRef owner = AdaptApi.platform().host().player(mark.owner());
@@ -285,6 +328,9 @@ public class ArchitectScaffolder extends SimpleAdaptation<ArchitectScaffolder.Co
             .burst(Particles.REVERSE_PORTAL, 6, 0.2D)
             .sound(Sounds.BLOCK_DEEPSLATE_BREAK, 0.6f, 1.4f));
 
+    if (refunds.isEmpty()) {
+      return;
+    }
     if (owner != null && owner.isOnline()) {
       restitute(owner, block.location(), refunds, () -> {
         cue(owner.location().add(0, 1, 0), FxCue.of(ArchitectDeclarations.Cues.REFUND_GLINT), FxPriority.AMBIENT, FxKind.AESTHETIC, owner, (FxEmitter fallback) -> fallback
@@ -448,7 +494,7 @@ public class ArchitectScaffolder extends SimpleAdaptation<ArchitectScaffolder.Co
     };
   }
 
-  private record ScaffoldMark(UUID owner, Id material, ItemRef placed) {
+  private record ScaffoldMark(UUID owner, Id material, ItemRef placed, Map<String, String> uses) {
   }
 
   private record FilterCache(List<String> source, String mode, Set<Id> materials) {

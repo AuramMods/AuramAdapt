@@ -41,6 +41,12 @@ public final class AxeSunderMarks {
   /** Adds a stack on the target, which the attacker must be allowed to damage. */
   public void apply(PlayerRef attacker, LivingRef target, int maxStacks, double shred, double toughnessRatio,
                     int durationTicks) {
+    apply(attacker, target, maxStacks, shred, toughnessRatio, durationTicks, 1);
+  }
+
+  /** Adds {@code added} stacks at once, capped at {@code maxStacks}, rewarded as one application. */
+  public void apply(PlayerRef attacker, LivingRef target, int maxStacks, double shred, double toughnessRatio,
+                    int durationTicks, int added) {
     if (target.uuid().equals(attacker.uuid()) || !owner.canDamageTarget(attacker, target)) {
       return;
     }
@@ -61,7 +67,7 @@ public final class AxeSunderMarks {
     int stacks;
     long generation;
     synchronized (state) {
-      state.stacks = Math.min(state.stacks + 1, maxStacks);
+      state.stacks = Math.min(state.stacks + added, maxStacks);
       state.generation++;
       stacks = state.stacks;
       generation = state.generation;
@@ -107,6 +113,17 @@ public final class AxeSunderMarks {
         onApplied.accept(attacker);
       }
     });
+  }
+
+  /** The stacks {@code target} holds right now; 0 when it holds none. */
+  public int stacks(LivingRef target) {
+    SunderState state = targets.get(target.uuid());
+    if (state == null) {
+      return 0;
+    }
+    synchronized (state) {
+      return state.stacks;
+    }
   }
 
   /** Lifts every tracked layer from targets that are still loaded and forgets them all. */

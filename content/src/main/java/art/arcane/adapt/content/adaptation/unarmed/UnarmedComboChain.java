@@ -18,6 +18,7 @@
 
 package art.arcane.adapt.content.adaptation.unarmed;
 
+import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.advancement.AdaptAdvancement;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
@@ -45,6 +46,7 @@ import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.adapt.platform.event.EventPriority;
 import art.arcane.adapt.platform.event.Handle;
 import art.arcane.adapt.platform.event.entity.EntityDamageByEntityEvent;
+import art.arcane.adapt.platform.event.entity.EntityDamageEvent;
 import art.arcane.adapt.platform.event.player.InteractAction;
 import art.arcane.adapt.platform.event.player.PlayerInteractEvent;
 import art.arcane.adapt.platform.fx.ParticleSpec;
@@ -52,6 +54,7 @@ import art.arcane.adapt.platform.item.ItemRef;
 import art.arcane.adapt.platform.value.Id;
 import art.arcane.adapt.platform.value.Loc;
 import art.arcane.adapt.platform.value.Rgb;
+import org.jetbrains.annotations.Nullable;
 
 
 public class UnarmedComboChain extends SimpleAdaptation<UnarmedComboChain.Config> {
@@ -67,20 +70,20 @@ public class UnarmedComboChain extends SimpleAdaptation<UnarmedComboChain.Config
         .icon(Id.minecraft("iron_ingot"))
         .key("challenge_unarmed_combo_5k")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
     registerMilestone("challenge_unarmed_combo_5k", "unarmed.combo-chain.total-combo-hits", 5000, 400);
     registerAdvancement(AdaptAdvancement.builder()
         .icon(Id.minecraft("blaze_powder"))
         .key("challenge_unarmed_combo_10")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
     registerAdvancement(AdaptAdvancement.builder()
         .icon(Id.minecraft("blaze_rod"))
         .key("challenge_unarmed_combo_25")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
   }
 
@@ -108,7 +111,10 @@ public class UnarmedComboChain extends SimpleAdaptation<UnarmedComboChain.Config
     long now = System.currentTimeMillis();
     int level = attack.level();
     int maxStacks = getMaxStacks(level);
-    int stacks = combo.build(p, maxStacks, getComboWindowMillis(level), now);
+    long window = getComboWindowMillis(level);
+    int stacks = Rushdown.opens(this, p, window, now)
+        ? combo.open(p, getConfig().masteryRushdownOpeningStacks, maxStacks, window, now)
+        : combo.build(p, maxStacks, window, now);
 
     double bonus = stacks * getDamagePerStack(level);
     e.setDamage(e.damage() + bonus);
@@ -125,6 +131,13 @@ public class UnarmedComboChain extends SimpleAdaptation<UnarmedComboChain.Config
   }
 
   @Handle(priority = EventPriority.MONITOR)
+  public void on(EntityDamageEvent e) {
+    if (e.entity() instanceof PlayerRef p && e.finalDamage() > 0 && masterworked(p) && getActiveLevel(p) > 0) {
+      hold(p);
+    }
+  }
+
+  @Handle(priority = EventPriority.MONITOR)
   public void on(PlayerInteractEvent e) {
     InteractAction action = e.action();
     if (action != InteractAction.LEFT_CLICK_AIR && action != InteractAction.LEFT_CLICK_BLOCK) {
@@ -137,6 +150,48 @@ public class UnarmedComboChain extends SimpleAdaptation<UnarmedComboChain.Config
     }
 
     combo.missed(p, getConfig().missResetGraceMillis, System.currentTimeMillis());
+  }
+
+  /** Combo Chain when it is registered, enabled and learned by {@code p}, else null. */
+  public static @Nullable UnarmedComboChain learned(PlayerRef p) {
+    UnarmedComboChain chain = AdaptApi.content().adaptation(ID).filter(UnarmedComboChain.class::isInstance)
+        .map(UnarmedComboChain.class::cast).orElse(null);
+    return chain != null && chain.isEnabled() && chain.getActiveLevel(p) > 0 ? chain : null;
+  }
+
+  /** The player's live combo stacks; 0 without a combo. */
+  public int stacks(PlayerRef p) {
+    return combo.stacks(p, getComboWindowMillis(getActiveLevel(p)), System.currentTimeMillis());
+  }
+
+  /** Adds {@code stacks} to the player's combo as that many landed hits would; nothing when not learned. */
+  public void grant(PlayerRef p, int stacks) {
+    int level = getActiveLevel(p);
+    for (int added = 0; level > 0 && added < stacks; added++) {
+      combo.build(p, getMaxStacks(level), getComboWindowMillis(level), System.currentTimeMillis());
+    }
+  }
+
+  /** Whether the player's live combo sits at its stack cap. */
+  public boolean full(PlayerRef p) {
+    return stacks(p) >= getMaxStacks(getActiveLevel(p));
+  }
+
+  /** Restarts the window of the player's live combo without adding a stack. */
+  public void hold(PlayerRef p) {
+    int level = getActiveLevel(p);
+    combo.hold(p, getMaxStacks(level), getComboWindowMillis(level), System.currentTimeMillis());
+  }
+
+  /** Restarts the window of the player's live combo, {@code extensionMillis} longer than usual until the next hit. */
+  public void extend(PlayerRef p, long extensionMillis) {
+    int level = getActiveLevel(p);
+    combo.extend(p, getMaxStacks(level), getComboWindowMillis(level), extensionMillis, System.currentTimeMillis());
+  }
+
+  /** The combo stacks Rushdown opens with, for its perk text. */
+  public int rushdownOpeningStacks() {
+    return getConfig().masteryRushdownOpeningStacks;
   }
 
   public int getMaxStacks(int level) {
@@ -221,6 +276,8 @@ public class UnarmedComboChain extends SimpleAdaptation<UnarmedComboChain.Config
     long missResetGraceMillis = 280;
     @ConfigDoc(value = "Controls Xp Per Bonus Damage for the Unarmed Combo Chain adaptation.", impact = "Higher values usually increase intensity, limits, or frequency; lower values reduce it.")
     double xpPerBonusDamage = 4.1;
+    @ConfigDoc(value = "Mastery Rushdown: combo stacks a sprinting first punch starts at.", impact = "Higher values open the combo stronger.")
+    int masteryRushdownOpeningStacks = 3;
 
     public Config() {
       baseCost = 3;

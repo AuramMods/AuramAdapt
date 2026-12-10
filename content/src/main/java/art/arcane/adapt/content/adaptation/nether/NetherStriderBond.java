@@ -41,6 +41,7 @@ import art.arcane.adapt.api.preference.PlayerPreference;
 import art.arcane.adapt.api.text.Text;
 import art.arcane.adapt.content.fx.Looks;
 import art.arcane.adapt.content.motion.MotionLedger;
+import art.arcane.adapt.content.motion.RideTracker;
 import art.arcane.adapt.content.skill.NetherDeclarations;
 import art.arcane.adapt.platform.advancement.AdvancementFrame;
 import art.arcane.adapt.platform.advancement.AdvancementVisibility;
@@ -52,6 +53,7 @@ import art.arcane.adapt.platform.entity.TeleportCause;
 import art.arcane.adapt.platform.event.EventPriority;
 import art.arcane.adapt.platform.event.Handle;
 import art.arcane.adapt.platform.event.entity.EntityDismountEvent;
+import art.arcane.adapt.platform.event.entity.EntityMountEvent;
 import art.arcane.adapt.platform.event.player.PlayerMoveEvent;
 import art.arcane.adapt.platform.protection.ProtectionCheck;
 import art.arcane.adapt.platform.value.Id;
@@ -71,7 +73,7 @@ public class NetherStriderBond extends SimpleAdaptation<NetherStriderBond.Config
   public static final PlayerPreference<CommonPreferences.Toggle> RESCUE = CommonPreferences.toggle("rescue", Text.key("adapt.netherstriderbond.preferences.preference_rescue"), CommonPreferences.Toggle.ON);
 
   private static final String SLOT_RIDE = "ride";
-  private static final long SPEED_REFRESH_MILLIS = 500L;
+  private static final long SPEED_REFRESH_MILLIS = 1000L;
   private static final Id STRIDER = Id.minecraft("strider");
   private static final Id LAVA = Id.minecraft("lava");
   private static final Id MAGMA_BLOCK = Id.minecraft("magma_block");
@@ -81,21 +83,33 @@ public class NetherStriderBond extends SimpleAdaptation<NetherStriderBond.Config
   private static final Id SOUL_FIRE = Id.minecraft("soul_fire");
   private static final Set<Id> RESCUE_AIR = Set.of(Id.minecraft("air"), Id.minecraft("cave_air"), Id.minecraft("void_air"));
 
+  private final RideTracker rides = new RideTracker(playerState(), NetherStriderBond::isStrider, new RideTracker.Ride() {
+    @Override
+    public void riding(PlayerRef rider, EntityRef vehicle) {
+      ride(rider, vehicle);
+    }
+
+    @Override
+    public void rode(PlayerRef rider, EntityRef vehicle, double distance) {
+      rodeStrider(rider, distance);
+    }
+  });
+
   public NetherStriderBond() {
     super(ID);
     registerConfiguration(Config.class);
     setIcon(Id.minecraft("warped_fungus_on_a_stick"));
-    setInterval(2000);
+    setInterval(250);
     registerAdvancement(AdaptAdvancement.builder()
         .icon(Id.minecraft("warped_fungus_on_a_stick"))
         .key("challenge_nether_strider_500")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("saddle"))
             .key("challenge_nether_strider_5k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerAdvancement(AdaptAdvancement.builder()
@@ -121,9 +135,54 @@ public class NetherStriderBond extends SimpleAdaptation<NetherStriderBond.Config
   }
 
   @Override
+  public void onLevelChanged(PlayerRef player, int level) {
+    if (level > 0) {
+      rides.mounted(player, player.vehicle());
+    }
+  }
+
+  @Override
+  public boolean hasTickDemand() {
+    return rides.riding();
+  }
+
+  @Override
+  public void onTick() {
+    rides.tick(this::withPlayerThread);
+  }
+
+  private void ride(PlayerRef p, EntityRef vehicle) {
+    int level = getActiveLevel(p);
+    if (level <= 0 || !(vehicle instanceof LivingRef strider)) {
+      rides.forget(p.uuid());
+      return;
+    }
+    AdaptApi.platform().host().animals().setShivering(strider, false);
+    if (preferenceEnabled(p, SPEED)) {
+      refreshStriderSpeed(p, strider, level);
+    }
+  }
+
+  private void rodeStrider(PlayerRef p, double distance) {
+    if (getActiveLevel(p) <= 0) {
+      return;
+    }
+    addStat(p, "nether.strider-bond.blocks-ridden", distance);
+    long now = System.currentTimeMillis();
+    if (getStorageLong(p, "striderBondXpNext", 0L) <= now) {
+      setStorage(p, "striderBondXpNext", now + getConfig().xpIntervalMillis);
+      xp(p, getConfig().xpPerRide);
+    }
+  }
+
+  private static boolean isStrider(EntityRef vehicle) {
+    return vehicle.type().equals(STRIDER);
+  }
+
+  @Override
   public void addStats(int level, StatLines v) {
     statLore(v, getStriderSpeedAmplifier(level) + 1, 1);
-    statLore(v, getSearchRadius(level), 2);
+    statLore(v, level >= rescueLevel(false) ? getSearchRadius(level) : "-", 2);
   }
 
   private static EntityRef ridingStrider(PlayerRef p) {
@@ -131,40 +190,25 @@ public class NetherStriderBond extends SimpleAdaptation<NetherStriderBond.Config
     return vehicle != null && vehicle.type().equals(STRIDER) ? vehicle : null;
   }
 
-  @Handle(priority = EventPriority.HIGH)
+  /** Bukkit fires this only for the player who steers the strider; the tick samples other rides and stops. */
+  @Handle(priority = EventPriority.MONITOR)
   public void on(PlayerMoveEvent e) {
     PlayerRef p = e.player();
-    if (!(ridingStrider(p) instanceof LivingRef strider)) {
+    if (ridingStrider(p) == null) {
       return;
     }
 
     withAdaptedPlayer(p, e, () -> {
-      int level = getActiveLevel(p);
-      AdaptApi.platform().host().animals().setShivering(strider, false);
-      if (preferenceEnabled(p, SPEED)) {
-        refreshStriderSpeed(p, strider, level);
-      }
-
-      Loc from = e.from();
-      Loc to = e.to();
-      if (to == null || !from.sameWorld(to)) {
-        return;
-      }
-
-      double dx = to.x() - from.x();
-      double dz = to.z() - from.z();
-      double dist = Math.sqrt((dx * dx) + (dz * dz));
-      if (dist <= 0.02D || dist >= 10D) {
-        return;
-      }
-
-      addStat(p, "nether.strider-bond.blocks-ridden", dist);
-      long now = System.currentTimeMillis();
-      if (getStorageLong(p, "striderBondXpNext", 0L) <= now) {
-        setStorage(p, "striderBondXpNext", now + getConfig().xpIntervalMillis);
-        xp(p, getConfig().xpPerRide);
-      }
+      rides.mounted(p, p.vehicle());
+      rides.moved(p, e.to());
     });
+  }
+
+  @Handle(priority = EventPriority.MONITOR)
+  public void on(EntityMountEvent e) {
+    if (e.entity() instanceof PlayerRef p && hasActiveAdaptation(p)) {
+      rides.mounted(p, e.mount());
+    }
   }
 
   @Handle(priority = EventPriority.MONITOR)
@@ -173,12 +217,19 @@ public class NetherStriderBond extends SimpleAdaptation<NetherStriderBond.Config
       return;
     }
 
+    rides.forget(p.uuid());
+    setStorage(p, "striderBondSpeedUntil", 0L);
+    if (e.dismounted() instanceof LivingRef strider) {
+      AdaptAttributeService.get().removeAll(strider, getId().toString());
+    }
+
     int level = getActiveLevel(p);
-    if (level < getConfig().safetyUnlockLevel || !preferenceEnabled(p, RESCUE)) {
+    boolean masterworked = masterworked(p);
+    if (level < rescueLevel(masterworked) || !preferenceEnabled(p, RESCUE)) {
       return;
     }
 
-    int radius = getSearchRadius(level);
+    int radius = masterworked ? getConfig().searchRadiusMax : getSearchRadius(level);
     AdaptApi.scheduler().runEntity(p, () -> {
       if (!canContinueRescue(p)) {
         return;
@@ -279,7 +330,12 @@ public class NetherStriderBond extends SimpleAdaptation<NetherStriderBond.Config
 
   private boolean canContinueRescue(PlayerRef player) {
     return isRuntimeRegistered() && player.isOnline() && !player.isDead() && player.vehicle() == null
-        && preferenceEnabled(player, RESCUE) && getActiveLevel(player) >= getConfig().safetyUnlockLevel;
+        && preferenceEnabled(player, RESCUE) && getActiveLevel(player) >= rescueLevel(masterworked(player));
+  }
+
+  /** The level the lava dismount rescue unlocks at: the first once Nether is masterworked. */
+  private int rescueLevel(boolean masterworked) {
+    return masterworked ? 1 : getConfig().safetyUnlockLevel;
   }
 
   static boolean shouldCommitRescue(Boolean success, Throwable failure, boolean online) {

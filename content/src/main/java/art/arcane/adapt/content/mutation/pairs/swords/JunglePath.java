@@ -14,6 +14,7 @@ import art.arcane.adapt.api.mutation.BlockUse;
 import art.arcane.adapt.api.mutation.MutationSlot;
 import art.arcane.adapt.api.mutation.Mutations;
 import art.arcane.adapt.api.mutation.Outcome;
+import art.arcane.adapt.content.adaptation.sword.SwordsMachete;
 import art.arcane.adapt.content.adaptation.sword.SwordsPairCues;
 import art.arcane.adapt.content.mutation.pairs.PairAbility;
 import art.arcane.adapt.platform.entity.PlayerRef;
@@ -39,6 +40,7 @@ public final class JunglePath extends PairAbility<JunglePath.Config> {
 
   public JunglePath(MutationSlot slot) {
     super(slot, Config.class, Id.minecraft("jungle_leaves"));
+    requires(SwordsMachete.ID);
   }
 
   @Override
@@ -51,7 +53,7 @@ public final class JunglePath extends PairAbility<JunglePath.Config> {
     statLore(v, byLevel(getConfig().leavesByLevel, level), 1);
   }
 
-  @Handle(priority = EventPriority.LOW, ignoreCancelled = false)
+  @Handle(priority = EventPriority.LOW)
   public void on(PlayerInteractEvent e) {
     if (getActiveLevel(e.player()) <= 0) {
       return;

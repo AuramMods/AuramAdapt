@@ -446,7 +446,7 @@ public final class AdaptationScreen extends AdaptScreen {
         keptBy = keptView != null && catalog.skill(keptView.ownerId()) != null ? keptView : null;
         kept = LearnRules.floor(keptBy);
         held = keptView != null && (kept > 0 || CatalogIndex.level(player, adaptationId) == 0) ? keptView : null;
-        boolean open = ready && (held != null || player.access().shows(adaptation.skillId(), adaptationId));
+        boolean open = ready && (held != null || catalog.shows(player, adaptation));
         boolean lent = held != null && kept == 0;
         rebuildLent(catalog);
         settings = open && player.access().preferences() && !adaptation.preferences().isEmpty();
@@ -500,8 +500,10 @@ public final class AdaptationScreen extends AdaptScreen {
             return;
         }
         List<LevelTrack.LevelState> states = new ArrayList<>();
+        int boosted = level + MasterworkMark.bonus(catalog, player, adaptation, level);
         for (int value = 1; value <= max; value++) {
-            LevelTrack.Pip pip = value <= kept ? LevelTrack.Pip.KEPT : value <= level ? LevelTrack.Pip.LEARNED : LevelTrack.Pip.EMPTY;
+            LevelTrack.Pip pip = value <= kept ? LevelTrack.Pip.KEPT : value <= level ? LevelTrack.Pip.LEARNED
+                    : value <= boosted ? LevelTrack.Pip.BONUS : LevelTrack.Pip.EMPTY;
             boolean offered = offer != null && (offer.learn() ? value > level && value <= offer.target()
                     : value <= level && value > offer.target());
             states.add(new LevelTrack.LevelState(pip, offered));
@@ -516,7 +518,7 @@ public final class AdaptationScreen extends AdaptScreen {
         }
         if (settings) {
             preferences.update(PreferenceOwner.ADAPTATION, adaptationId, adaptation.preferences(), adaptation.preferenceGroups(), player,
-                    level, level < 1 ? ScreenText.LEARN_FIRST.text() : null);
+                    catalog.effectLevel(player, adaptation, level), level < 1 ? ScreenText.LEARN_FIRST.text() : null);
             preferences.setEnabled(!pending());
         }
     }
@@ -560,7 +562,8 @@ public final class AdaptationScreen extends AdaptScreen {
     private void updateSummary(PlayerView player, AdaptationView adaptation, int level) {
         CatalogIndex catalog = router().index();
         String state = held != null && catalog != null ? heldState(catalog, level) : level == 0 ? ScreenText.NOT_LEARNED.text()
-                : ScreenText.LEVEL_OF.text(ScreenText.roman(level), ScreenText.roman(adaptation.maxLevel()));
+                : MasterworkMark.levelWords(level, MasterworkMark.bonus(catalog, player, adaptation, level),
+                        adaptation.maxLevel());
         summary.set(UiIcons.adaptation(adaptation), adaptation.name(), state);
         description.setText(LegacyText.strip(adaptation.description()));
         summary.setTooltip(new Tooltip(adaptation.name(), List.of("§8" + state)));
@@ -665,7 +668,7 @@ public final class AdaptationScreen extends AdaptScreen {
     }
 
     /** Tells the row the widest thing each slot can hold at any level, in any offer. */
-    private void reserve(AdaptationView adaptation, PlayerAccess access) {
+    private void reserve(PlayerView player, AdaptationView adaptation, PlayerAccess access) {
         int max = adaptation.maxLevel();
         boolean refunds = access.refunds() && !access.debug();
         List<String> primary = new ArrayList<>(List.of(ScreenText.MASTERED.text()));
@@ -704,7 +707,7 @@ public final class AdaptationScreen extends AdaptScreen {
     private void updateActions(CatalogIndex catalog, PlayerView player, AdaptationView adaptation, int level) {
         PlayerAccess access = player.access();
         int max = adaptation.maxLevel();
-        reserve(adaptation, access);
+        reserve(player, adaptation, access);
         boolean offering = offer != null;
         boolean learning = offering ? offer.learn() : level < max;
         boolean permanent = adaptation.permanent() && !access.debug();
@@ -723,7 +726,7 @@ public final class AdaptationScreen extends AdaptScreen {
         refund.setVisible(unlearnButton.visible() && top.allowed() && top.refunded());
         refund.set(SkillsScreen.KNOWLEDGE_ICON, refundText(top.refund()), "");
         refund.setTooltip(Tooltip.of(LearnText.refund(top)));
-        int freedPower = level > kept ? LearnRules.powerCost(adaptation, level - 1 - kept, level - kept) : 0;
+        int freedPower = level > kept ? LearnRules.powerCost(catalog, player, adaptation, level - 1 - kept, level - kept) : 0;
         powerRefund.setVisible(unlearnButton.visible() && top.allowed() && freedPower > 0);
         powerRefund.set(SkillsScreen.POWER_ICON, refundText(freedPower), "");
         powerRefund.setTooltip(Tooltip.of(ScreenText.POWER_FREED.text(freedPower)));
@@ -1007,6 +1010,7 @@ public final class AdaptationScreen extends AdaptScreen {
             show(List.of(), 1);
         }
 
+        /** Shows {@code level} of {@code lines}. */
         void show(List<List<String>> lines, int level) {
             List<List<String>> plain = new ArrayList<>();
             for (List<String> each : lines) {

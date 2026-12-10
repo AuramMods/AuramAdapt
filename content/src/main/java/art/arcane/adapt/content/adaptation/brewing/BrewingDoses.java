@@ -69,6 +69,11 @@ public final class BrewingDoses {
     return dose(offHand, player.inventory()::setOffHand);
   }
 
+  /** Whether {@code item} is a bottle a dose was already drawn from. */
+  public static boolean opened(ItemRef item) {
+    return item != null && !item.isEmpty() && item.data().has(OPENED);
+  }
+
   /** Whether a dose could be drawn from {@code item}. */
   public static boolean dosable(ItemRef item) {
     return dose(item, (ItemRef after) -> {
@@ -121,6 +126,11 @@ public final class BrewingDoses {
           : AdaptApi.platform().host().items().empty();
     }
     dose.put().accept(after);
+  }
+
+  /** The original custom name, including the name on the saved bottle once opened. */
+  public static @Nullable String customName(ItemRef potion) {
+    return contents(potion).name();
   }
 
   /** The name a potion goes by: its custom name, else its vanilla potion name, else its first effect; null if none. */

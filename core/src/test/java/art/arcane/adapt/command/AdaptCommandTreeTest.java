@@ -36,7 +36,7 @@ import static org.mockito.Mockito.doAnswer;
 
 class AdaptCommandTreeTest extends AdaptTestBase {
   private static final List<String> COMMANDS = List.of(
-      "boost", "effects", "give", "gui", "mutate", "theme", "unmutate", "language", "version", "pack", "reset",
+      "boost", "effects", "give", "gui", "mutate", "theme", "unmutate", "masterwork", "masterworkpreview", "unmasterwork", "language", "version", "pack", "reset",
       "set skill", "set adaptation", "add xp", "add knowledge", "orb xp", "orb knowledge",
       "config edit", "config reload", "config reset",
       "clear adaptations", "clear all", "clear discoveries", "clear knowledge", "clear stats", "clear xp",
@@ -141,6 +141,15 @@ class AdaptCommandTreeTest extends AdaptTestBase {
   }
 
   @Test
+  void unmasterworkAsksAPlayerForDebugModeAndNoOperatorNode() {
+    RecordingSource player = defaultPlayer();
+
+    new AdaptCommands().execute(player, "adapt", new String[]{"unmasterwork", "all"});
+
+    assertThat(player.sections).singleElement().satisfies(line -> assertThat(line).contains("debug mode"));
+  }
+
+  @Test
   void operatorCommandsStayRefusedToAPlayer() {
     Map<String, String> refusals = Map.ofEntries(
         Map.entry("boost 10 2", "adapt.boost"),
@@ -181,7 +190,7 @@ class AdaptCommandTreeTest extends AdaptTestBase {
     List<String> golem = new AdaptCommands().complete(player, "adapt", new String[]{"golem", ""});
     List<String> debug = new AdaptCommands().complete(player, "adapt", new String[]{"debug", ""});
 
-    assertThat(root).containsExactlyInAnyOrder("effects", "golem", "language", "mutate", "pack", "theme");
+    assertThat(root).containsExactlyInAnyOrder("effects", "golem", "language", "masterwork", "mutate", "pack", "theme");
     assertThat(golem).containsExactly("roster");
     assertThat(debug).isEmpty();
   }
@@ -222,7 +231,7 @@ class AdaptCommandTreeTest extends AdaptTestBase {
       AdaptPorts.uninstall(CommandHelpPort.class);
     }
 
-    assertThat(listed).containsExactlyInAnyOrder("effects", "golem", "language", "mutate", "pack", "theme");
+    assertThat(listed).containsExactlyInAnyOrder("effects", "golem", "language", "masterwork", "mutate", "pack", "theme");
   }
 
   @Test

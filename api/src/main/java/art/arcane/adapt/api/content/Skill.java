@@ -5,12 +5,14 @@ import art.arcane.adapt.api.mutation.MutationKit;
 import art.arcane.adapt.api.text.Text;
 import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.adapt.platform.recipe.RecipeSpec;
+import art.arcane.adapt.platform.value.Id;
 import art.arcane.adapt.platform.value.Loc;
 import art.arcane.adapt.platform.value.Rgb;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -65,6 +67,11 @@ public interface Skill<T extends SkillConfig> extends ContentComponent {
   /** The labelled rows the skill's pages show its adaptations in; empty for one plain list. */
   List<AdaptationGroup> getAdaptationGroups();
 
+  /** The Masteries a player who masterworked this skill can buy; empty when it has none. */
+  default List<Mastery> getMasteries() {
+    return List.of();
+  }
+
   /** The ways to earn XP the skill declared, in declaration order. */
   List<XpSource> getXpSources();
 
@@ -74,10 +81,7 @@ public interface Skill<T extends SkillConfig> extends ContentComponent {
    */
   List<Text> getXpGuide();
 
-  /**
-   * The kit the skill registered for mutations; empty when it registered none. A skill without one can still be
-   * mutated: Adapt generates a plain kit for it.
-   */
+  /** The kit the skill registered for mutations; empty when it registered none, and then it is never mutated. */
   @ApiStatus.Experimental
   Optional<MutationKit> getMutationKit();
 
@@ -108,6 +112,67 @@ public interface Skill<T extends SkillConfig> extends ContentComponent {
    * is not set for them; otherwise the node's value.
    */
   boolean hasUsePermission(PlayerRef player);
+
+  /**
+   * Whether {@code player} has masterworked this skill. A set lookup that allocates nothing, for hot paths on any
+   * thread; false for a player whose data has not loaded and always false for a mutated skill.
+   */
+  @ApiStatus.Experimental
+  boolean masterworked(PlayerRef player);
+
+  /**
+   * Whether {@code player} masterworked this skill and bought its Mastery {@code mastery}: the gate of that Mastery's
+   * joint effect. As cheap as {@link #masterworked}.
+   */
+  @ApiStatus.Experimental
+  boolean mastery(PlayerRef player, Id mastery);
+
+  /** Whether {@code player} masterworked this skill and bought its capstone. As cheap as {@link #masterworked}. */
+  @ApiStatus.Experimental
+  boolean capstone(PlayerRef player);
+
+  /**
+   * Called on the player's thread after the player masterworked this skill or bought one of its Masteries or its
+   * capstone ({@code masterworked} true), or the masterwork was removed (false). Clear per-player state that depends
+   * on {@link #masterworked}, {@link #mastery} or {@link #capstone} here.
+   */
+  @ApiStatus.Experimental
+  default void onMasterworkChanged(PlayerRef player, boolean masterworked) {
+  }
+
+  /** The configured amounts its masterwork perk text names by placeholder, such as {@code stacks} for {@code {stacks}}. */
+  default Map<String, String> masterworkPerkValues() {
+    return Map.of();
+  }
+
+  /**
+   * The configured amounts the joint-effect text of the Mastery {@code mastery} names by placeholder, as
+   * {@link #masterworkPerkValues()} does for the skill's own perk.
+   */
+  default Map<String, String> masteryPerkValues(Id mastery) {
+    return Map.of();
+  }
+
+  /** The configured amounts the capstone text names by placeholder, as {@link #masterworkPerkValues()} does. */
+  default Map<String, String> masterworkCapstoneValues() {
+    return Map.of();
+  }
+
+  /**
+   * The label of the button on the Mastery {@code mastery}'s card that opens its own menu once bought; empty when it
+   * has none.
+   */
+  default Optional<Text> masteryMenu(Id mastery) {
+    return Optional.empty();
+  }
+
+  /**
+   * Opens the menu {@link #masteryMenu} names for {@code player}. False when the Mastery has none or the player did not
+   * buy it. Call on the player's owning thread.
+   */
+  default boolean openMasteryMenu(PlayerRef player, Id mastery) {
+    return false;
+  }
 
   /**
    * Grants XP at the player's position, with the floating number and ticker line.

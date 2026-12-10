@@ -54,7 +54,7 @@ public class MasterDistiller extends SkillUpgrade<MasterDistiller.Config> {
   private static final Id BREWING_STAND = Id.minecraft("brewing_stand");
   private static final Rgb AMBER = Rgb.of(0xE8A33D);
   private static final int HOTBAR = 9;
-  private final BrewingHeat heat = new BrewingHeat(this, BrewingSuperHeated::heatAmbience);
+  private final BrewingHeat heat = new BrewingHeat(this, BrewingSuperHeated::heatAmbience, (UUID owner) -> false);
   private final AlchemistsBandolier bandolier;
   private Subscription pickKey = Subscription.NONE;
   private Subscription backKey = Subscription.NONE;
@@ -197,7 +197,7 @@ public class MasterDistiller extends SkillUpgrade<MasterDistiller.Config> {
 
   private int brewerLevel(UUID owner) {
     PlayerProfile brewer = AdaptApi.players().find(owner).orElse(null);
-    int level = brewer == null ? 0 : getLevel(brewer);
+    int level = brewer == null ? 0 : ownerEffectLevel(owner);
     return level > 0 && isPlayerEnabled(brewer.player()) ? level : 0;
   }
 

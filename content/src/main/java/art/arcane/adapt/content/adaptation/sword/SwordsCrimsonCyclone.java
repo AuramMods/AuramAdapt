@@ -42,6 +42,7 @@ import art.arcane.adapt.api.text.Format;
 import art.arcane.adapt.api.text.TextFormat;
 import art.arcane.adapt.platform.advancement.AdvancementFrame;
 import art.arcane.adapt.platform.advancement.AdvancementVisibility;
+import art.arcane.adapt.platform.entity.EquipmentSlot;
 import art.arcane.adapt.platform.entity.LivingRef;
 import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.adapt.platform.event.EventPriority;
@@ -75,12 +76,12 @@ public class SwordsCrimsonCyclone extends SimpleAdaptation<SwordsCrimsonCyclone.
         .icon(Id.minecraft("iron_sword"))
         .key("challenge_swords_cyclone_500")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("netherite_sword"))
             .key("challenge_swords_cyclone_5k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_swords_cyclone_500", "swords.crimson-cyclone.mobs-hit", 500, 400);
@@ -89,7 +90,7 @@ public class SwordsCrimsonCyclone extends SimpleAdaptation<SwordsCrimsonCyclone.
         .icon(Id.minecraft("netherite_sword"))
         .key("challenge_swords_cyclone_6")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
   }
 
@@ -103,6 +104,8 @@ public class SwordsCrimsonCyclone extends SimpleAdaptation<SwordsCrimsonCyclone.
     statLore(v, Format.f(getRadius(level), 1), 1);
     statLore(v, Format.f(getBaseDamage(level), 2), 2);
     statLore(v, TextFormat.YELLOW, "* ", Format.duration(getCooldownTicks(level) * 50D, 1), 3);
+    statLore(v, String.valueOf(getHungerCost(level)), 4);
+    statLore(v, String.valueOf(getDurabilityCost(level)), 5);
   }
 
   @Handle(priority = EventPriority.HIGHEST)
@@ -138,10 +141,12 @@ public class SwordsCrimsonCyclone extends SimpleAdaptation<SwordsCrimsonCyclone.
     int targetFxLimit = preferenceEnabled(p, SwordPreferences.VISUALS) ? getTargetFxLimit() : 0;
     p.setFoodLevel(Math.max(0, p.foodLevel() - hungerCost));
     cooldowns.mark(playerId, cooldownTicks * 50L);
+    Bladedance.surge(this, p);
 
     e.setDamage(e.damage() + damage);
     int candidateLimit = getCandidateLimit();
-    cyclone.release(new SwordCyclone.Strike(p, primaryTarget, level, getRadius(level), damage, candidateLimit,
+    double radius = masterworked(p) ? getRadius(level) * Math.max(1D, getConfig().masterworkRadiusMultiplier) : getRadius(level);
+    cyclone.release(new SwordCyclone.Strike(p, primaryTarget, level, radius, damage, candidateLimit,
         SwordCyclone.affectedLimit(getConfig().maxAffectedPerActivation, candidateLimit), targetFxLimit,
         getConfig().ignorePassiveMobs || preferenceEnabled(p, SwordPreferences.IGNORE_PASSIVE),
         getConfig().ignorePassiveMobs, getBleedDamagePerProc(level), getBleedTicks(level),
@@ -213,19 +218,21 @@ public class SwordsCrimsonCyclone extends SimpleAdaptation<SwordsCrimsonCyclone.
     return critical;
   }
 
+  /**
+   * Wears the sword in place: the attack still holds that stack and wears it after this event, and replacing the slot
+   * here would split the cost and the attack's own wear across two stacks.
+   */
   private boolean applyDurabilityCost(PlayerRef player, ItemRef hand, int durabilityCost) {
     int max = AdaptApi.platform().host().items().maxDurability(hand.type());
     if (max <= 0) {
       return true;
     }
 
-    int next = hand.damage() + durabilityCost;
-    if (next >= max) {
+    if (hand.damage() + durabilityCost >= max) {
       return false;
     }
 
-    hand.setDamage(next);
-    player.inventory().setMainHand(hand);
+    player.damageEquipment(EquipmentSlot.MAIN_HAND, durabilityCost);
     return true;
   }
 
@@ -246,11 +253,11 @@ public class SwordsCrimsonCyclone extends SimpleAdaptation<SwordsCrimsonCyclone.
   }
 
   private int getHungerCost(int level) {
-    return Math.max(1, (int) Math.round(getConfig().hungerCostBase - (getLevelPercent(level) * getConfig().hungerCostFactor)));
+    return Math.max(1, (int) Math.round(getConfig().hungerCostBase - (costLevelPercent(level) * getConfig().hungerCostFactor)));
   }
 
   private int getDurabilityCost(int level) {
-    return Math.max(1, (int) Math.round(getConfig().durabilityCostBase - (getLevelPercent(level) * getConfig().durabilityCostFactor)));
+    return Math.max(1, (int) Math.round(getConfig().durabilityCostBase - (costLevelPercent(level) * getConfig().durabilityCostFactor)));
   }
 
   private int getCooldownTicks(int level) {
@@ -308,6 +315,8 @@ public class SwordsCrimsonCyclone extends SimpleAdaptation<SwordsCrimsonCyclone.
     int maxAffectedPerActivation = 12;
     @ConfigDoc(value = "Maximum hit targets that receive individual crimson spark effects.", impact = "Lower values reduce particle dispatch while preserving the cyclone ring; values are clamped to an absolute maximum of 12.")
     int maxTargetFxPerActivation = 9;
+    @ConfigDoc(value = "Masterwork: multiplies the cyclone radius.", impact = "Higher values reach farther targets; hunger and durability are still paid.")
+    double masterworkRadiusMultiplier = 1.25D;
 
     public Config() {
       baseCost = 5;

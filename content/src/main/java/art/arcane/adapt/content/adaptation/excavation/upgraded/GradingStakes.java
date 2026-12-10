@@ -13,6 +13,7 @@ import art.arcane.adapt.api.viewer.ViewerDisplayPort;
 import art.arcane.adapt.api.world.BuildBatch;
 import art.arcane.adapt.api.world.BuildBatches;
 import art.arcane.adapt.api.world.BuildResult;
+import art.arcane.adapt.api.world.UseDebounce;
 import art.arcane.adapt.content.adaptation.excavation.ExcavationBlocks;
 import art.arcane.adapt.content.adaptation.excavation.ExcavationFidelity;
 import art.arcane.adapt.content.item.ToolItems;
@@ -87,6 +88,9 @@ public final class GradingStakes extends MutationTool<GradingStakes.Data> {
     if (data.world != null) {
       lines.add(TextFormat.GRAY + Text.key("adapt.tool.excavation.grading_stakes.stake").withMarkup("x", String.valueOf(data.x)).withMarkup("y", String.valueOf(data.y)).withMarkup("z", String.valueOf(data.z)).resolve());
     }
+    for (String usage : List.of("usage_level", "usage_pull", "usage_needs")) {
+      lines.add(TextFormat.DARK_GRAY + Text.key("adapt.tool.excavation.grading_stakes." + usage).resolve());
+    }
   }
 
   @Override
@@ -119,6 +123,7 @@ public final class GradingStakes extends MutationTool<GradingStakes.Data> {
       first.y = block.y();
       first.z = block.z();
       store(player, item, first);
+      UseDebounce.bound(player, UseDebounce.Target.of(block));
       displays().showBlock(landshaper.getId().toString(), "stake", player, block.location(), block.state(), OUTLINE,
           STAKE_MARKER_TICKS);
       plantStake(player, block, STAKE_MARKER_TICKS);
@@ -140,6 +145,7 @@ public final class GradingStakes extends MutationTool<GradingStakes.Data> {
     }
 
     store(player, item, new Data());
+    UseDebounce.bound(player, UseDebounce.Target.of(block));
     Grade grade = new Grade(block.world(), minX, maxX, minZ, maxZ, data.y, new AtomicBoolean(),
         ConcurrentHashMap.newKeySet());
     grades.put(player.uuid(), grade);

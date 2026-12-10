@@ -6,6 +6,9 @@ import art.arcane.adapt.api.content.AdaptationGroup;
 import art.arcane.adapt.api.content.Skill;
 import art.arcane.adapt.api.preference.CommonPreferences;
 import art.arcane.adapt.api.preference.PlayerPreference;
+import art.arcane.adapt.engine.gui.MasterworkWords;
+import art.arcane.adapt.client.view.MasterworkGains;
+import art.arcane.adapt.engine.masterwork.Masteries;
 import art.arcane.adapt.engine.player.PlayerApi;
 import art.arcane.adapt.engine.skill.SkillHost;
 import art.arcane.adapt.platform.value.Id;
@@ -224,6 +227,11 @@ public final class ClientUiService implements ClientFrameHandler {
     return !viewers.isEmpty() && sessions.has(playerId, capabilityBit);
   }
 
+  /** Whether the player's session speaks wire version {@code version} or newer. */
+  public boolean speaks(UUID playerId, int version) {
+    return sessions.capability(playerId).map((ClientCapability capability) -> capability.version() >= version).orElse(false);
+  }
+
   public Optional<ClientCapability> capability(UUID playerId) {
     return sessions.capability(playerId);
   }
@@ -377,6 +385,10 @@ public final class ClientUiService implements ClientFrameHandler {
       case ClientFrame.Mutate mutate -> mutate(player, mutate.skillId());
       case ClientFrame.MutationRequest request -> mutation(player, viewer, request);
       case ClientFrame.Unmutate unmutate -> unmutate(player, viewer, unmutate.skillId());
+      case ClientFrame.Masterwork masterwork -> masterwork(player, viewer, masterwork.skillId());
+      case ClientFrame.Unmasterwork unmasterwork -> unmasterwork(player, viewer, unmasterwork.skillId());
+      case ClientFrame.BuyMastery buy -> buyMastery(player, viewer, buy);
+      case ClientFrame.OpenMastery open -> openMastery(player, open);
       case ClientFrame.AssetRequest request -> assetRequest(player.uuid(), viewer, request);
       default -> {
       }
@@ -730,6 +742,64 @@ public final class ClientUiService implements ClientFrameHandler {
     }
     sync(player, viewer);
     feedback(player, FeedbackKind.SUCCESS, text);
+  }
+
+  /**
+   * Masterworks the skill a client's Masterwork names through the chest menu's checks, then sends the new state and
+   * the result as feedback. Refused from a session older than {@link ClientProtocol#MASTERWORK_VERSION}.
+   */
+  private void masterwork(PlayerRef player, Viewer viewer, String skillId) {
+    boolean speaks = sessions.capability(player.uuid())
+        .map((ClientCapability capability) -> capability.version() >= ClientProtocol.MASTERWORK_VERSION).orElse(false);
+    ScreenActions.MasterworkOutcome outcome = speaks
+        ? ScreenActions.masterwork(registry(), player, adaptPlayer(player), skillId) : null;
+    if (outcome == null) {
+      feedback(player, FeedbackKind.FAILURE, AdaptLanguage.text(GuiMessages.CLIENT_UNAVAILABLE));
+      return;
+    }
+    sync(player, viewer);
+    feedback(player, outcome.masterworked() ? FeedbackKind.SUCCESS : FeedbackKind.FAILURE, outcome.text());
+  }
+
+  /**
+   * Undoes the masterwork a client's Unmasterwork names for a player in debug mode, then sends the new state and the
+   * result as feedback. Refused from a session older than {@link ClientProtocol#MASTERWORK_PAGE_VERSION}.
+   */
+  private void unmasterwork(PlayerRef player, Viewer viewer, String skillId) {
+    String text = speaks(player.uuid(), ClientProtocol.MASTERWORK_PAGE_VERSION) ? ScreenActions.unmasterwork(registry(), player, adaptPlayer(player), skillId) : null;
+    if (text == null) {
+      feedback(player, FeedbackKind.FAILURE, AdaptLanguage.text(GuiMessages.CLIENT_UNAVAILABLE));
+      return;
+    }
+    sync(player, viewer);
+    feedback(player, FeedbackKind.SUCCESS, text);
+  }
+
+  /**
+   * Buys the Mastery or capstone a client's BuyMastery names, then sends the new state and the result as feedback: what
+   * blocks a refused one.
+   */
+  private void buyMastery(PlayerRef player, Viewer viewer, ClientFrame.BuyMastery buy) {
+    Masteries.Purchase purchase = speaks(player.uuid(), ClientProtocol.MASTERIES_VERSION)
+        ? ScreenActions.buyMastery(registry(), player, adaptPlayer(player), buy.skillId(), buy.masteryId().isEmpty() ? null : buy.masteryId())
+        : null;
+    if (purchase == null) {
+      feedback(player, FeedbackKind.FAILURE, AdaptLanguage.text(GuiMessages.CLIENT_UNAVAILABLE));
+      return;
+    }
+    sync(player, viewer);
+    boolean bought = purchase == Masteries.Purchase.BOUGHT;
+    feedback(player, bought ? FeedbackKind.SUCCESS : FeedbackKind.FAILURE,
+        MasterworkWords.INSTANCE.state(bought ? MasterworkGains.State.BOUGHT : Masteries.state(purchase),
+            buy.masteryId().isEmpty() ? Masteries.capstoneCost() : Masteries.masteryCost()));
+  }
+
+  /** Opens the menu of a bought Mastery a client's OpenMastery names; feedback says when it cannot open. */
+  private void openMastery(PlayerRef player, ClientFrame.OpenMastery open) {
+    if (!speaks(player.uuid(), ClientProtocol.MASTERY_MENU_VERSION)
+        || !ScreenActions.openMasteryMenu(registry(), player, open.skillId(), open.masteryId())) {
+      feedback(player, FeedbackKind.FAILURE, AdaptLanguage.text(GuiMessages.CLIENT_UNAVAILABLE));
+    }
   }
 
   /** Sends the recipe viewer items when the client negotiated ITEMS and the list changed since its last copy. */

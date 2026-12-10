@@ -1,5 +1,8 @@
 package art.arcane.adapt.client.screen;
 
+import art.arcane.adapt.client.view.MasteryView;
+import art.arcane.adapt.client.view.MasterworkView;
+import art.arcane.adapt.client.view.MasterworkState;
 import art.arcane.adapt.client.view.LearnRules;
 import art.arcane.adapt.client.view.CatalogIndex;
 import art.arcane.adapt.client.view.AdaptationView;
@@ -12,6 +15,7 @@ import art.arcane.adapt.client.view.SkillLineView;
 import art.arcane.adapt.client.view.SkillView;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -95,7 +99,7 @@ class LearnRulesTest {
     @Test
     void requirementsAreCheckedFirstAndNamed() {
         PlayerView broke = new PlayerView(new PlayerHeader(1, 0.0D, 8, 8, 0L),
-                List.of(new SkillLineView("rift", 0.0D, 1, 0.0D, 10.0D, 0L)), Map.of(), List.of(), PreviewSamples.access());
+                List.of(new SkillLineView("rift", 0.0D, 1, 0.0D, 10.0D, 0L, MasterworkState.HIDDEN)), Map.of(), List.of(), PreviewSamples.access());
         LearnRules.LearnCheck check = LearnRules.learn(catalog, broke, adaptation("rift-blink"), 1);
         assertEquals(LearnRules.LearnBlock.REQUIREMENTS, check.block());
         assertEquals(List.of(new RequirementView("rift-gate", 2)), check.missing());
@@ -150,7 +154,42 @@ class LearnRulesTest {
                 List.of(), List.of());
         SkillView skill = new SkillView("big", "Big", "", IconRef.item("minecraft:stone"), 0, true, List.of(), List.of(),
                 List.of(huge));
-        CatalogIndex index = new CatalogIndex(new CatalogView(1L, "en_us", List.of(skill), List.of()), Map.of());
+        CatalogIndex index = new CatalogIndex(new CatalogView(1L, "en_us", List.of(skill), List.of(), MasterworkView.NONE), Map.of());
         assertEquals(Integer.MAX_VALUE, LearnRules.learn(index, player, huge, 2).knowledgeCost());
+    }
+
+    private static CatalogIndex withRiftPaths(CatalogView base) {
+        List<SkillView> skills = new ArrayList<>();
+        for (SkillView skill : base.skills()) {
+            skills.add(skill.id().equals("rift") ? new SkillView(skill.id(), skill.name(), skill.description(), skill.icon(), skill.color(),
+                    skill.enabled(), skill.rowGroups(), skill.preferences(), skill.adaptations(),
+                    List.of(new MasteryView("rift-paths", "Paths", skill.icon(), List.of("rift-gate", "rift-resistance"), "", "")))
+                    : skill);
+        }
+        return new CatalogIndex(new CatalogView(base.revision(), base.locale(), skills, base.preferences(), base.masterwork()), Map.of());
+    }
+
+    private static PlayerView paths(PlayerView base, boolean bought) {
+        List<SkillLineView> lines = new ArrayList<>();
+        for (SkillLineView line : base.skills()) {
+            lines.add(line.skillId().equals("rift") ? new SkillLineView(line.skillId(), line.xp(), line.level(), line.progress(),
+                    line.xpToNext(), line.knowledge(), MasterworkState.MASTERWORKED) : line);
+        }
+        return new PlayerView(base.header(), lines, base.adaptationLevels(), base.preferences(), base.access(),
+                bought ? List.of("rift-paths") : List.of(), List.of());
+    }
+
+    @Test
+    void theSecondMemberOfABoughtMasteryCostsNoPowerAndTheMasteryCountsOneSlot() {
+        CatalogIndex grouped = withRiftPaths(PreviewSamples.catalog());
+        AdaptationView resistance = grouped.adaptation("rift-resistance");
+        PlayerView unbought = paths(withLevels(player, Map.of("rift-gate", 1)), false);
+        PlayerView bought = paths(withLevels(player, Map.of("rift-gate", 1)), true);
+
+        assertEquals(resistance.powerCosts().getFirst(), LearnRules.powerCost(grouped, unbought, resistance, 0, 1));
+        assertEquals(0, LearnRules.powerCost(grouped, bought, resistance, 0, 1));
+        PlayerView both = paths(withLevels(player, Map.of("rift-gate", 1, "rift-resistance", 1)), true);
+        assertEquals(CatalogIndex.powerUsed(paths(withLevels(player, Map.of("rift-gate", 1, "rift-resistance", 1)), false), grouped.skill("rift")) - 1,
+                CatalogIndex.powerUsed(both, grouped.skill("rift")));
     }
 }

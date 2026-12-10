@@ -18,6 +18,7 @@
 
 package art.arcane.adapt.content.adaptation.agility;
 
+import art.arcane.adapt.content.skill.SkillAgility;
 import art.arcane.adapt.api.motion.MotionResult;
 import art.arcane.adapt.api.motion.MotionTuning;
 import art.arcane.adapt.content.adaptation.agility.motion.AgilityMotionIds;
@@ -84,6 +85,8 @@ public class AgilityVault extends SimpleAdaptation<AgilityVault.Config> {
   private static final double FENCE_PROBE_STEP = 0.20D;
   private static final double FENCE_PROBE_LIMIT = 1.60D;
   private static final BlockTagSet FENCES = new BlockTagSet(Id.minecraft("fences"));
+  private static final BlockTagSet WALLS = new BlockTagSet(Id.minecraft("walls"));
+  private static final BlockTagSet FENCE_GATES = new BlockTagSet(Id.minecraft("fence_gates"));
 
   private final Map<UUID, Double> armedBonuses = playerState();
 
@@ -101,12 +104,12 @@ public class AgilityVault extends SimpleAdaptation<AgilityVault.Config> {
         .icon(Id.minecraft("oak_fence"))
         .key("challenge_agility_vault_250")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("nether_brick_fence"))
             .key("challenge_agility_vault_2500")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_agility_vault_250", "agility.vault.vaults", 250, 300);
@@ -124,6 +127,7 @@ public class AgilityVault extends SimpleAdaptation<AgilityVault.Config> {
   private void vaulted(PlayerRef p, MotionResult result) {
     if (getActiveLevel(p) > 0) {
       addStat(p, "agility.vault.vaults", 1);
+      SkillAgility.flow(this, p, "vault");
     }
   }
 
@@ -203,6 +207,8 @@ public class AgilityVault extends SimpleAdaptation<AgilityVault.Config> {
   @Handle
   public void on(ResourcesReloadedEvent e) {
     FENCES.invalidate();
+    WALLS.invalidate();
+    FENCE_GATES.invalidate();
   }
 
   static Vec3 horizontalDirection(Vec3 movement, Vec3 facing) {
@@ -248,7 +254,7 @@ public class AgilityVault extends SimpleAdaptation<AgilityVault.Config> {
     boolean eligible = grounded && isVaultEligible(p);
     int level = eligible ? resolvePreArmLevel(p) : 0;
     BlockRef fence = level > 0 && direction.lengthSquared() >= MINIMUM_DIRECTION_SQUARED
-        ? findFence(origin, direction)
+        ? findObstacle(p, origin, direction)
         : null;
     if (!shouldPreArm(level, eligible, grounded, fence != null)) {
       disarm(p);
@@ -267,7 +273,7 @@ public class AgilityVault extends SimpleAdaptation<AgilityVault.Config> {
       return;
     }
 
-    BlockRef fence = findFence(origin, direction);
+    BlockRef fence = findObstacle(p, origin, direction);
     if (fence == null) {
       disarm(p);
       return;
@@ -285,6 +291,7 @@ public class AgilityVault extends SimpleAdaptation<AgilityVault.Config> {
         .chord(Sounds.ITEM_ARMOR_EQUIP_LEATHER, 0.7F, 1.2F, Sounds.ENTITY_PHANTOM_FLAP, 0.4F, 1.5F);
 
     addStat(p, "agility.vault.vaults", 1);
+    SkillAgility.flow(this, p, "vault");
   }
 
   private void arm(PlayerRef p) {
@@ -336,6 +343,15 @@ public class AgilityVault extends SimpleAdaptation<AgilityVault.Config> {
 
   static BlockRef findFence(Loc origin, Vec3 direction) {
     return findFence(origin, direction, FENCES::contains);
+  }
+
+  /** A fence ahead, or for a masterworked player also a wall or fence gate. */
+  private BlockRef findObstacle(PlayerRef p, Loc origin, Vec3 direction) {
+    if (!masterworked(p)) {
+      return findFence(origin, direction);
+    }
+    return findFence(origin, direction,
+        (Id type) -> FENCES.contains(type) || WALLS.contains(type) || FENCE_GATES.contains(type));
   }
 
   static BlockRef findFence(Loc origin, Vec3 direction, Predicate<Id> fencePredicate) {

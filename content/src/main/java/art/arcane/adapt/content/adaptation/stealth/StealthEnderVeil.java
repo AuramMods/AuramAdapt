@@ -41,6 +41,8 @@ public class StealthEnderVeil extends SimpleAdaptation<StealthEnderVeil.Config> 
   private final Map<UUID, VeilSession> ambientSessions = new ConcurrentHashMap<>();
   private static final Id PLAYER = Id.minecraft("player");
   private static final Id ENDERMAN = Id.minecraft("enderman");
+  private static final Id ENDERMITE = Id.minecraft("endermite");
+  private static final Id SHULKER = Id.minecraft("shulker");
 
   public StealthEnderVeil() {
     super(ID);
@@ -52,7 +54,7 @@ public class StealthEnderVeil extends SimpleAdaptation<StealthEnderVeil.Config> 
         .icon(Id.minecraft("ender_eye"))
         .key("challenge_stealth_ender_veil_200")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
     registerMilestone("challenge_stealth_ender_veil_200", "stealth.ender-veil.stares-survived", 200, 300);
   }
@@ -81,13 +83,23 @@ public class StealthEnderVeil extends SimpleAdaptation<StealthEnderVeil.Config> 
     ambientSessions.clear();
   }
 
+  private static boolean isMasterworkVeiled(Id type) {
+    return type.equals(ENDERMITE) || type.equals(SHULKER);
+  }
+
   @Handle(priority = EventPriority.LOWEST)
   public void onTarget(EntityTargetEvent event) {
     LivingRef target = event.target();
     if (target == null
         || !target.type().equals(PLAYER)
-        || !event.entity().type().equals(ENDERMAN)
         || !(target instanceof PlayerRef player)) {
+      return;
+    }
+    if (!event.entity().type().equals(ENDERMAN)) {
+      if (player.isSneaking() && isMasterworkVeiled(event.entity().type()) && getActiveLevel(player) > 0
+          && masterworked(player)) {
+        event.setCancelled(true);
+      }
       return;
     }
 

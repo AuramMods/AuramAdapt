@@ -1,5 +1,6 @@
 package art.arcane.adapt.content.mutation.pairs.agility;
 
+import art.arcane.adapt.api.world.TemporaryBlocks;
 import art.arcane.adapt.api.declare.Declarations;
 import art.arcane.adapt.api.fx.FxEmitter;
 import art.arcane.adapt.api.AdaptApi;
@@ -14,6 +15,7 @@ import art.arcane.adapt.api.mutation.BlockUse;
 import art.arcane.adapt.api.mutation.MutationSlot;
 import art.arcane.adapt.api.mutation.Outcome;
 import art.arcane.adapt.api.text.Format;
+import art.arcane.adapt.content.adaptation.agility.upgraded.Slipstream;
 import art.arcane.adapt.content.adaptation.architect.ArchitectSurfaces;
 import art.arcane.adapt.content.mutation.pairs.PairAbility;
 import art.arcane.adapt.content.skill.ArchitectDeclarations;
@@ -42,6 +44,7 @@ public final class RunningBridge extends PairAbility<RunningBridge.Config> {
 
   public RunningBridge(MutationSlot slot) {
     super(slot, Config.class, Id.minecraft("tinted_glass"));
+    requires(Slipstream.ID);
   }
 
   @Override
@@ -97,12 +100,14 @@ public final class RunningBridge extends PairAbility<RunningBridge.Config> {
       return;
     }
     under.setType(GLASS, false);
+    TemporaryBlocks.hold(under);
     bridge.laid++;
     cue(under.center(), AgilityMoves.cue(CUE_SLAB, this), FxPriority.TRAIL, FxKind.AESTHETIC, player, (FxEmitter fx) -> fx.sound(Sounds.BLOCK_GLASS_PLACE, 0.4F, 1.4F));
     AdaptApi.scheduler().runAt(under.location(), () -> crack(under, player), Math.max(1L, getConfig().paneTicks));
   }
 
   private void crack(BlockRef pane, PlayerRef player) {
+    TemporaryBlocks.release(pane);
     if (!GLASS.equals(pane.type())) {
       return;
     }
@@ -121,10 +126,12 @@ public final class RunningBridge extends PairAbility<RunningBridge.Config> {
     ArchitectDeclarations.FOUNDATION.setState(under, ArchitectDeclarations.VARIANT, ArchitectDeclarations.PLAIN);
     ArchitectDeclarations.FOUNDATION.setState(under, ArchitectDeclarations.PHASE, ArchitectDeclarations.SOLID);
     ArchitectSurfaces.add(player, under.pos());
+    TemporaryBlocks.hold(under);
     AdaptApi.scheduler().runAt(under.location(), () -> phase(under, ArchitectDeclarations.FLICKERING), Math.max(1, life - 20));
     AdaptApi.scheduler().runAt(under.location(), () -> phase(under, ArchitectDeclarations.FADING), Math.max(1, life - 5));
     AdaptApi.scheduler().runAt(under.location(), () -> {
       ArchitectSurfaces.remove(player, under.pos());
+      TemporaryBlocks.release(under);
       cue(under.center(), AgilityMoves.cue(CUE_FADE, this), FxPriority.TRANSITION, FxKind.AESTHETIC, player, (FxEmitter fx) -> { });
     }, life);
     return true;

@@ -18,6 +18,7 @@
 
 package art.arcane.adapt.content.adaptation.ranged;
 
+import art.arcane.adapt.api.content.ReceiveCancelledEvents;
 import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.advancement.AdaptAdvancement;
 import art.arcane.adapt.api.config.ConfigDescription;
@@ -40,7 +41,6 @@ import art.arcane.adapt.api.player.PlayerProfile;
 import art.arcane.adapt.api.preference.CommonPreferences;
 import art.arcane.adapt.api.preference.PlayerPreference;
 import art.arcane.adapt.api.text.Format;
-import art.arcane.adapt.api.text.Text;
 import art.arcane.adapt.api.text.TextFormat;
 import art.arcane.adapt.api.viewer.ViewerGlowPort;
 import art.arcane.adapt.content.adaptation.GlowLayers;
@@ -156,12 +156,12 @@ public class RangedHeartseeker extends SimpleAdaptation<RangedHeartseeker.Config
         .icon(Id.minecraft("target"))
         .key("challenge_ranged_heartseeker_100")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("ender_eye"))
             .key("challenge_ranged_heartseeker_1k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_ranged_heartseeker_100", "ranged.heartseeker.hits", 100, 500);
@@ -177,15 +177,13 @@ public class RangedHeartseeker extends SimpleAdaptation<RangedHeartseeker.Config
   public void addStats(int level, StatLines v) {
     statLore(v, Format.f(getLockRange(level), 0), 1);
     statLore(v, TextFormat.YELLOW, "* ", Format.duration(getCooldownTicks(level) * 50D, 1), 2);
-    v.addLore(TextFormat.GRAY + Text.key("adapt.ranged.heartseeker.lore3").resolve());
+    statLore(v, getMaxChainPasses(), 3);
   }
 
+  @ReceiveCancelledEvents
   @Handle(priority = EventPriority.MONITOR)
   public void on(PlayerInteractEvent e) {
-    if (!e.action().isRightClick()) {
-      return;
-    }
-    if (!ShotFilter.launcher(getConfig().launchers, e.item())) {
+    if (!e.startsItemUse() || !ShotFilter.launcher(getConfig().launchers, e.item())) {
       return;
     }
 
@@ -199,7 +197,27 @@ public class RangedHeartseeker extends SimpleAdaptation<RangedHeartseeker.Config
     if (target == null || !workBudget.tryTargetSnapshot()) {
       return;
     }
+    requestLockOwned(player, target);
+  }
 
+  /**
+   * Locks the creature Trajectory Sight predicts {@code player}'s shot will hit, as looking at it would, for the
+   * masterwork. Runs on the player's thread; does nothing while that creature is already locked or a lock is pending.
+   */
+  public void lockPredicted(PlayerRef player, LivingRef target) {
+    int level = getActiveLevel(player);
+    UUID playerId = player.uuid();
+    Lock current = locks.get(playerId);
+    if (level <= 0 || !masterworked(player) || lockRequests.containsKey(playerId)
+        || (current != null && current.target().entityId().equals(target.uuid()))
+        || (preferenceEnabled(player, RangedPreferences.SNEAK) && !player.isSneaking())
+        || !workBudget.tryTargetSnapshot()) {
+      return;
+    }
+    requestLockOwned(player, target);
+  }
+
+  private void requestLockOwned(PlayerRef player, LivingRef target) {
     UUID playerId = player.uuid();
     long request = lockSequence.incrementAndGet();
     lockRequests.put(playerId, request);
@@ -379,7 +397,8 @@ public class RangedHeartseeker extends SimpleAdaptation<RangedHeartseeker.Config
       return;
     }
 
-    if (state.passBudget.total() <= 0) {
+    boolean killContinues = e.finalDamage() >= victim.health() && masterworked(state.owner);
+    if (state.passBudget.total() <= 0 && !killContinues) {
       coordinator.remove(arrow.uuid(), state.generation);
       retireHitArrow(arrow);
       applyGlow(state.owner, null);
@@ -387,6 +406,8 @@ public class RangedHeartseeker extends SimpleAdaptation<RangedHeartseeker.Config
     }
 
     state.struck.add(victim.uuid());
+    // With no chain pass left the arrow flies on only through the masterwork, which seeks hostiles alone.
+    boolean hostileOnly = state.hostileOnly || state.passBudget.total() <= 0;
     ContinuationTemplate template = captureContinuationOwned(arrow, victim, state);
     HeartseekerPassBudget nextBudget = state.passBudget.afterEntityPass();
     double exitDistance = HeartseekerFlightMath.repeatExitDistance(
@@ -402,11 +423,12 @@ public class RangedHeartseeker extends SimpleAdaptation<RangedHeartseeker.Config
         nextBudget,
         state.speed,
         victim,
-        exitDistance
+        exitDistance,
+        hostileOnly
     ));
   }
 
-  @Handle(priority = EventPriority.MONITOR, ignoreCancelled = false)
+  @Handle(priority = EventPriority.MONITOR)
   public void on(EntityRemoveEvent e) {
     if (!(e.entity() instanceof ProjectileRef arrow) || !RangedProjectiles.isArrowLike(arrow)) {
       return;
@@ -427,7 +449,7 @@ public class RangedHeartseeker extends SimpleAdaptation<RangedHeartseeker.Config
     retiringSources.remove(arrow.uuid(), arrow);
   }
 
-  @Handle(priority = EventPriority.NORMAL, ignoreCancelled = false)
+  @Handle(priority = EventPriority.NORMAL)
   public void on(PlayerQuitEvent e) {
     PlayerRef player = e.player();
     UUID playerId = player.uuid();
@@ -546,6 +568,86 @@ public class RangedHeartseeker extends SimpleAdaptation<RangedHeartseeker.Config
 
   public static boolean isSeekingProjectile(EntityRef entity) {
     return SEEKING.has(entity);
+  }
+
+  /**
+   * Sends a new seeking arrow out of {@code victim} toward the nearest other hostile, for Heavy Draw's masterwork.
+   * Runs on the victim's thread. The arrow is never collectable and carries no chain passes; false when
+   * {@code owner} lacks Heartseeker, no hostile is near or no seeking slot is free.
+   */
+  public boolean release(PlayerRef owner, ProjectileRef source, LivingRef victim) {
+    if (getActiveLevel(owner) <= 0) {
+      return false;
+    }
+    Loc impact = victim.location().add(0D, victim.height() * 0.6D, 0D);
+    double radius = getReseekRadius();
+    if (!isAreaOwned(impact, radius)) {
+      return false;
+    }
+    LivingRef next = nearestReleaseTarget(owner.uuid(), victim, impact, radius);
+    if (next == null) {
+      return false;
+    }
+    Vec3 aim = next.location().add(0D, next.height() * 0.6D, 0D).position().subtract(impact.position());
+    if (aim.lengthSquared() <= 0.000001D) {
+      return false;
+    }
+    Vec3 direction = aim.normalize();
+    Loc spawnAt = resolveContinuationSource(impact, victim.boundingBox(), direction);
+    if (!isSpawnLocationOwned(spawnAt)
+        || !(spawnAt.world().spawn(RangedProjectiles.ARROW, spawnAt, (EntityRef created) -> {
+        }) instanceof ProjectileRef arrow)) {
+      return false;
+    }
+    double speed = HeartseekerGuidance.seekSpeed(source);
+    arrow.setShooter(owner);
+    arrow.setDamage(source.damage());
+    arrow.setPickupRule(ArrowPickup.CREATIVE_ONLY);
+    arrow.setPersistent(false);
+    HeartseekerGuidance.fly(arrow, direction, speed);
+    HomingState state = admitArrowOwned(new HomingAdmission(
+        owner,
+        owner.uuid(),
+        arrow,
+        null,
+        new HeartseekerPassBudget(0, 0),
+        speed,
+        false,
+        lifecycle.current()
+    ));
+    if (state == null) {
+      arrow.remove();
+      return false;
+    }
+    state.struck.add(victim.uuid());
+    state.previousVictimId = victim.uuid();
+    state.hostileOnly = true;
+    state.lastTrail = spawnAt;
+    cue(spawnAt, new FxCue(RangedFidelity.CUE_SEEKER_PASS, FxArgs.builder().vector("direction", direction).build()),
+        FxPriority.COMBAT, FxKind.AESTHETIC, owner, (FxEmitter fallback) -> fallback
+            .dustRing(SEEKER_RED, 0.6D, 12, 1.0F)
+            .sound(Sounds.BLOCK_NOTE_BLOCK_FLUTE, 0.6F, 2.0F));
+    beginFlightRetargetOwned(arrow, state, victim.uuid(), next);
+    return true;
+  }
+
+  private LivingRef nearestReleaseTarget(UUID ownerId, LivingRef victim, Loc center, double radius) {
+    LivingRef nearest = null;
+    double best = Double.MAX_VALUE;
+    for (EntityRef entity : center.world().entitiesIn(Box.around(center.position(), radius, radius, radius),
+        (EntityRef candidate) -> candidate instanceof LivingRef)) {
+      if (!(entity instanceof LivingRef living) || living instanceof PlayerRef
+          || living.uuid().equals(victim.uuid()) || living.isDead() || living.has(EntityTrait.ARMOR_STAND)
+          || !AdaptationDamageTargets.allows(living, true) || isProtectedFriendlyOwned(ownerId, living)) {
+        continue;
+      }
+      double distance = living.location().distanceSquared(center);
+      if (distance < best) {
+        best = distance;
+        nearest = living;
+      }
+    }
+    return nearest;
   }
 
   private void completeLockRequestOwned(PlayerRef player, long request, long lifecycleToken,
@@ -722,7 +824,9 @@ public class RangedHeartseeker extends SimpleAdaptation<RangedHeartseeker.Config
       return;
     }
 
+    Trickshot.passed(this, sourceState.owner, continuation, request.fallback());
     state.targetLost = sourceState.targetLost;
+    state.hostileOnly = request.hostileOnly();
     state.struck.addAll(sourceState.struck);
     state.previousVictimId = request.fallback() == null ? null : request.fallback().uuid();
     state.exitDirection = request.template().exitDirection();
@@ -1156,7 +1260,9 @@ public class RangedHeartseeker extends SimpleAdaptation<RangedHeartseeker.Config
     double radius = getReseekRadius();
     int limit = getCandidateCollectionLimit();
     List<LivingRef> candidates = new ArrayList<>(Math.min(limit, getCandidateHandoffLimit() + 1));
-    if (fallback != null && AdaptationDamageTargets.allows(fallback, getConfig().ignorePassiveMobs)) {
+    boolean hostileOnly = context.state().hostileOnly;
+    if (fallback != null && AdaptationDamageTargets.allows(fallback, getConfig().ignorePassiveMobs)
+        && (!hostileOnly || isHostile(fallback))) {
       candidates.add(fallback);
     }
     if (!isAreaOwned(center, radius)) {
@@ -1174,6 +1280,7 @@ public class RangedHeartseeker extends SimpleAdaptation<RangedHeartseeker.Config
           || living.uuid().equals(context.ownerId())
           || living.has(EntityTrait.ARMOR_STAND)
           || !AdaptationDamageTargets.allows(living, getConfig().ignorePassiveMobs)
+          || (hostileOnly && !isHostile(living))
           || isProtectedFriendlyOwned(context.ownerId(), living)
           || living.uuid().equals(fallbackId)) {
         continue;
@@ -1206,6 +1313,7 @@ public class RangedHeartseeker extends SimpleAdaptation<RangedHeartseeker.Config
     for (TargetSnapshot snapshot : batch.snapshots) {
       if (snapshot == null || !snapshot.worldId().equals(context.center().world().uid())
           || !canDamageSnapshotOwned(context.owner(), snapshot)
+          || (context.state().hostileOnly && !snapshot.hostile())
           || (!snapshot.entityId().equals(fallbackId) && snapshot.entityId().equals(context.excludeId()))) {
         continue;
       }
@@ -1650,11 +1758,15 @@ public class RangedHeartseeker extends SimpleAdaptation<RangedHeartseeker.Config
         location,
         aimPoint,
         target instanceof PlayerRef,
-        !(target instanceof PlayerRef) && AdaptationDamageTargets.allows(target, true),
+        isHostile(target),
         protectedFriendly,
         target.isInvisible(),
         nanoClock.getAsLong()
     );
+  }
+
+  private static boolean isHostile(LivingRef living) {
+    return !(living instanceof PlayerRef) && AdaptationDamageTargets.allows(living, true);
   }
 
   private boolean canDamageSnapshotOwned(PlayerRef owner, TargetSnapshot target) {
@@ -2138,6 +2250,7 @@ public class RangedHeartseeker extends SimpleAdaptation<RangedHeartseeker.Config
     private volatile boolean targetLost;
     private volatile long targetRequestStartedNanos;
     private volatile UUID previousVictimId;
+    private volatile boolean hostileOnly;
     private final Set<UUID> struck = ConcurrentHashMap.newKeySet();
     private long passStartedNanos;
     private long lastProgressNanos;
@@ -2239,7 +2352,8 @@ public class RangedHeartseeker extends SimpleAdaptation<RangedHeartseeker.Config
                                      ContinuationTemplate template,
                                      HeartseekerPassBudget passBudget,
                                      double speed,
-                                     LivingRef fallback, double exitDistance) {
+                                     LivingRef fallback, double exitDistance,
+                                     boolean hostileOnly) {
   }
 
   private record HomingAdmission(PlayerRef owner, UUID ownerId, ProjectileRef arrow,

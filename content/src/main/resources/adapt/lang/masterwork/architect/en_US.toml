@@ -1,0 +1,56 @@
+# Masterwork text of architect: [skill.architect] masterwork_perk and masterwork_capstone, the names of its Masteries
+# ([skill.architect.mastery_perk] <mastery> is a Mastery's joint effect), and [architect.<adaptation>] masterwork
+
+[skill.architect]
+masterwork_perk = "Master Plan: a Chalk Line rectangle up to {side}x{side} is a canvas. Sneak-right-click with the chalk wand and a block in your off hand to fill it from your inventory, one block per spot, and Smart Shape on any block inside turns every block in it."
+masterwork_capstone = "Master Plan fills a Chalk Wand rectangle up to {side} by {side}."
+
+[skill.architect.mastery]
+high_steel = "High Steel"
+site_stores = "Site Stores"
+
+[skill.architect.mastery_perk]
+high_steel = "Your temporary scaffolds and foundations stay up to {hold} seconds past their timer while you stay within {range} blocks."
+site_stores = "Mason's Eraser takes back a whole connected row of your placements at once, up to {blocks} blocks."
+
+[architect.elevator]
+masterwork = "New Elevators link to another up to 96 blocks above or below instead of 32."
+
+[architect.foundation]
+masterwork = "The cooldown only counts the glass you used, so a short catch is ready again almost at once."
+
+[architect.glass]
+masterwork = "Lifting a glass block by hand also lifts up to 8 connected glass blocks of the same type."
+
+[architect.wireless_redstone]
+masterwork = "A bound remote in your off hand pulses with the one in your main hand."
+
+[architect.placement]
+masterwork = "The wand aims at faces up to 12 blocks away and always covers the full 7x7 face."
+
+[architect.smart_shape]
+masterwork = "Turning a block also turns up to 16 connected blocks in the same state."
+
+[architect.scaffolder]
+masterwork = "Breaking one of your scaffolds dissolves all of them, each returning as it would on expiry."
+
+[architect.supply_line]
+masterwork = "Your hand refills every time a stack runs out, with no refills-per-minute limit."
+
+[architect.steady_hands]
+masterwork = "Pillaring straight up while sneaking counts as bridging."
+
+[architect.chalk_line]
+masterwork = "The Chalk Wand and Measuring Tape set points on blocks up to 48 blocks away when you click the air."
+
+[architect.demolition]
+masterwork = "Erasing a fresh placement also erases your touching fresh placements of the same block."
+
+[architect.brickbat]
+masterwork = "A throw that kills its target ends the wind-up, so the next block can fly at once."
+
+[architect.stonecutter_savant]
+masterwork = "A stonecutter packed in a shulker box, bundle or backpack you carry also counts."
+
+[architect.gravity_shift]
+masterwork = "There is no wait after returning to world gravity."

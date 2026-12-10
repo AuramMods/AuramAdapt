@@ -1,5 +1,6 @@
 package art.arcane.adapt.content.adaptation.ranged.upgraded;
 
+import art.arcane.adapt.testkit.Clicks;
 import art.arcane.adapt.api.item.CustomItem;
 import art.arcane.adapt.api.attribute.Attributes;
 import art.arcane.adapt.api.content.Adaptation;
@@ -45,6 +46,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -187,6 +189,38 @@ class RangedUpgradesRuntimeTest {
   }
 
   @Test
+  void trueflightLocksOnADrawOnABlockWhoseUseIsDenied() {
+    mutate();
+    Trueflight trueflight = learn(Trueflight.class, 1);
+    zombie(0.5D, 8.5D);
+
+    assertThat(curvedZ(trueflight, Clicks.onDeniedBlock(player, Hand.MAIN_HAND, UseResult.DEFAULT))).isGreaterThan(0.5D);
+  }
+
+  @Test
+  void trueflightLocksNothingOnADrawWhoseItemUseIsDenied() {
+    mutate();
+    Trueflight trueflight = learn(Trueflight.class, 1);
+    zombie(0.5D, 8.5D);
+
+    assertThat(curvedZ(trueflight, Clicks.onDeniedBlock(player, Hand.MAIN_HAND, UseResult.DENY))).isZero();
+  }
+
+  /** Draws with {@code draw}, looses an arrow across the aim and returns its velocity toward the aim after a few ticks. */
+  private double curvedZ(Trueflight trueflight, PlayerInteractEvent draw) {
+    adapt.post(draw);
+    FakeProjectile arrow = arrow(new Vec3(1.5D, 0D, 0D));
+    arrow.moveTo(new Loc(world, 0.5D, 62.2D, 6.8D));
+    adapt.post(new EntityShootBowEvent(player, player.inventory().mainHand(), FakeItem.of("arrow"), arrow,
+        Hand.MAIN_HAND, 1F, true));
+    for (int tick = 0; tick < 4; tick++) {
+      trueflight.onTick();
+      platform.scheduler().advance(1);
+    }
+    return arrow.velocity().z();
+  }
+
+  @Test
   void trueflightBouncesOnToASecondTargetWithAnArrowNobodyCanPickUp() {
     mutate();
     learn(Trueflight.class, 1);
@@ -255,6 +289,25 @@ class RangedUpgradesRuntimeTest {
 
     assertThat(world.blockAt(0, 62, 5).type()).isNotEqualTo(COBWEB);
     assertThat(target.effect(LEVITATION)).isNull();
+  }
+
+  @Test
+  void aSnareArrowInfinityDoesNotSpendSaysSoOnTheActionBar() {
+    mutate();
+    learn(HuntersWeb.class, 1);
+
+    shoot(arrow(new Vec3(0D, 0D, 1D)), tool(SnareArrow.ID), false);
+
+    assertThat(player.actionBars()).anySatisfy((String bar) -> assertThat(bar).contains("Snare Arrow needs a bow without Infinity"));
+  }
+
+  @Test
+  void theQuiverLoreSaysHowToStoreAndTakeOutArrows() {
+    List<String> lines = new ArrayList<>();
+
+    ((Quiver) MutationTools.find(Quiver.ID)).applyLore(new Quiver.Data(), lines);
+
+    assertThat(String.join("\n", lines)).contains("Right-click to store arrows, sneak-right-click to take them out");
   }
 
   @Test
@@ -488,7 +541,7 @@ class RangedUpgradesRuntimeTest {
 
   private PlayerInteractEvent useHeld() {
     return adapt.post(new PlayerInteractEvent(player, InteractAction.RIGHT_CLICK_AIR, Hand.MAIN_HAND,
-        player.inventory().mainHand(), null, null, null, UseResult.DEFAULT, UseResult.DEFAULT));
+        player.inventory().mainHand(), null, null, null, UseResult.DENY, UseResult.DEFAULT));
   }
 
   private Quiver.Data quiverData() {
@@ -535,7 +588,7 @@ class RangedUpgradesRuntimeTest {
 
   private void lockOn() {
     adapt.post(new PlayerInteractEvent(player, InteractAction.RIGHT_CLICK_AIR, Hand.MAIN_HAND,
-        player.inventory().mainHand(), null, null, null, UseResult.DEFAULT, UseResult.DEFAULT));
+        player.inventory().mainHand(), null, null, null, UseResult.DENY, UseResult.DEFAULT));
   }
 
   private FakeProjectile bouncedArrow(FakeProjectile original) {

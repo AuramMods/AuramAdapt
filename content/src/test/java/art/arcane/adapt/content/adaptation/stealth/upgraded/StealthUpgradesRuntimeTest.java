@@ -31,6 +31,8 @@ import art.arcane.adapt.platform.event.entity.DamageCause;
 import art.arcane.adapt.platform.event.entity.EntityDamageByEntityEvent;
 import art.arcane.adapt.platform.event.entity.EntityDamageEvent;
 import art.arcane.adapt.platform.event.entity.FinalDamage;
+import art.arcane.adapt.platform.event.player.PlayerChangedWorldEvent;
+import art.arcane.adapt.platform.event.player.PlayerDeathEvent;
 import art.arcane.adapt.platform.event.player.PlayerInteractEntityEvent;
 import art.arcane.adapt.platform.event.player.PlayerSwapHandItemsEvent;
 import art.arcane.adapt.platform.event.player.PlayerToggleSneakEvent;
@@ -51,6 +53,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -179,6 +182,60 @@ class StealthUpgradesRuntimeTest {
   }
 
   @Test
+  void withoutTheSneakingSpeedAttributeUmbralFormRaisesMovementSpeedOnlyWhileSneaking() {
+    player.withoutAttributes(Attributes.SNEAKING_SPEED);
+    mutate();
+    UmbralForm umbral = learn(UmbralForm.class, 1);
+    double walk = player.attributeValue(Attributes.MOVEMENT_SPEED);
+
+    sneakUnseen(umbral);
+    assertThat(player.attributeValue(Attributes.MOVEMENT_SPEED)).isGreaterThan(walk);
+
+    player.setSneaking(false);
+    adapt.post(new PlayerToggleSneakEvent(player, false));
+    platform.scheduler().advance(1);
+    assertThat(player.attributeValue(Attributes.MOVEMENT_SPEED)).isEqualTo(walk);
+  }
+
+  @Test
+  void umbralFormsMovementSpeedFallbackEndsOnDeathAndWorldChange() {
+    player.withoutAttributes(Attributes.SNEAKING_SPEED);
+    mutate();
+    UmbralForm umbral = learn(UmbralForm.class, 1);
+    double walk = player.attributeValue(Attributes.MOVEMENT_SPEED);
+
+    sneakUnseen(umbral);
+    adapt.post(new PlayerDeathEvent(player, null, null, null, DamageCause.ENTITY_ATTACK, new ArrayList<>(), 0,
+        false, false, 0, 0, 0));
+    platform.scheduler().advance(1);
+    assertThat(player.attributeValue(Attributes.MOVEMENT_SPEED)).isEqualTo(walk);
+
+    sneakUnseen(umbral);
+    assertThat(player.attributeValue(Attributes.MOVEMENT_SPEED)).isGreaterThan(walk);
+    adapt.post(new PlayerChangedWorldEvent(player, world));
+    platform.scheduler().advance(1);
+    assertThat(player.attributeValue(Attributes.MOVEMENT_SPEED)).isEqualTo(walk);
+  }
+
+  @Test
+  void withTheSneakingSpeedAttributeUmbralFormLeavesMovementSpeedAlone() {
+    mutate();
+    UmbralForm umbral = learn(UmbralForm.class, 1);
+    double walk = player.attributeValue(Attributes.MOVEMENT_SPEED);
+
+    sneakUnseen(umbral);
+
+    assertThat(player.attributeValue(Attributes.MOVEMENT_SPEED)).isEqualTo(walk);
+  }
+
+  private void sneakUnseen(UmbralForm umbral) {
+    player.setSneaking(true);
+    adapt.post(new PlayerToggleSneakEvent(player, true));
+    umbral.onTick();
+    platform.scheduler().advance(1);
+  }
+
+  @Test
   void phantomDecoySpendsAPelletAndSwapsPlacesOnTheSwapKeyForNoXp() {
     mutate();
     PhantomDecoy phantom = learn(PhantomDecoy.class, 1);
@@ -216,6 +273,44 @@ class StealthUpgradesRuntimeTest {
     platform.scheduler().advance(1);
 
     assertThat(decoys.hasActiveDecoy(player.uuid())).isFalse();
+  }
+
+  @Test
+  void aDoubleSneakWithoutAPelletSaysAPelletIsNeeded() {
+    mutate();
+    learn(PhantomDecoy.class, 1);
+
+    adapt.post(new PlayerToggleSneakEvent(player, true));
+    adapt.post(new PlayerToggleSneakEvent(player, true));
+    platform.scheduler().advance(1);
+
+    assertThat(player.actionBars()).anySatisfy((String bar) -> assertThat(bar).contains("Needs a Smoke Pellet"));
+  }
+
+  @Test
+  void aRefusedShadowStepSaysWhy() {
+    mutate();
+    PhantomDecoy phantom = learn(PhantomDecoy.class, 1);
+    floor();
+    player.holding(pellets(phantom, 3));
+
+    FakeLiving watching = mob();
+    player.setSneaking(false);
+    step(watching);
+    assertThat(player.actionBars()).anySatisfy((String bar) -> assertThat(bar).contains("It sees you"));
+
+    player.setSneaking(true);
+    world.set(2, 61, -1, "stone").set(2, 62, -1, "stone").set(2, 62, 0, "stone");
+    platform.scheduler().advance(4);
+    step(watching);
+    assertThat(player.actionBars()).anySatisfy((String bar) -> assertThat(bar).contains("No room behind it"));
+    world.set(2, 61, -1, "air").set(2, 62, -1, "air").set(2, 62, 0, "air");
+
+    platform.scheduler().advance(4);
+    step(watching);
+    platform.scheduler().advance(4);
+    step(watching);
+    assertThat(player.actionBars()).anySatisfy((String bar) -> assertThat(bar).contains("Shadow Step not ready"));
   }
 
   @Test

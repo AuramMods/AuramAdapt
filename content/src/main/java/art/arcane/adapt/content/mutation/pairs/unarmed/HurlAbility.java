@@ -31,6 +31,7 @@ public abstract class HurlAbility<C extends PairAbility.Config> extends PairAbil
 
   protected HurlAbility(MutationSlot slot, Class<C> config, Id icon) {
     super(slot, config, icon);
+    requires(SeismicThrow.ID);
     UnarmedHolds.watch(watcher);
   }
 
@@ -52,7 +53,7 @@ public abstract class HurlAbility<C extends PairAbility.Config> extends PairAbil
     }
   }
 
-  @Handle(priority = EventPriority.HIGH, ignoreCancelled = false)
+  @Handle(priority = EventPriority.HIGH)
   public void on(PlayerToggleSneakEvent e) {
     PlayerRef player = e.player();
     if (HoldPort.current().available() || e.isSneaking() || getActiveLevel(player) <= 0) {

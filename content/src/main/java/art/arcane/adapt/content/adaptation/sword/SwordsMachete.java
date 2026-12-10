@@ -89,12 +89,12 @@ public class SwordsMachete extends SimpleAdaptation<SwordsMachete.Config> {
         .icon(Id.minecraft("iron_sword"))
         .key("challenge_swords_machete_2500")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("diamond_sword"))
             .key("challenge_swords_machete_25k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_swords_machete_2500", "swords.machete.foliage-cut", 2500, 300);
@@ -112,6 +112,11 @@ public class SwordsMachete extends SimpleAdaptation<SwordsMachete.Config> {
   }
 
   @Override
+  public boolean scalesPastMaxLevel() {
+    return false;
+  }
+
+  @Override
   public void addStats(int level, StatLines v) {
     statLore(v, getRadius(level), 1);
     statLore(v, TextFormat.YELLOW, "* ", Format.duration(getCooldownTime(getLevelPercent(level)) * 50D, 1), 2);
@@ -122,7 +127,7 @@ public class SwordsMachete extends SimpleAdaptation<SwordsMachete.Config> {
     return (getLevelPercent(level) * getConfig().radiusFactor) + getConfig().radiusBase;
   }
 
-  @Handle(ignoreCancelled = false)
+  @Handle
   public void on(PlayerInteractEvent e) {
     InteractAction action = e.action();
     if ((action != InteractAction.LEFT_CLICK_AIR && action != InteractAction.LEFT_CLICK_BLOCK) || e.hand() != Hand.MAIN_HAND) {
@@ -140,7 +145,8 @@ public class SwordsMachete extends SimpleAdaptation<SwordsMachete.Config> {
     int wild = 0;
     Loc ctr = p.eyeLocation().add(p.location().direction().multiply(2.25)).add(0, -0.5, 0);
 
-    int lvl = getLevel(p);
+    int lvl = getActiveLevel(p);
+    boolean masterworked = masterworked(p);
     int vertical = (int) Math.floor(getRadius(lvl));
     int horizontal = (int) Math.round(getRadius(lvl));
     WorldRef world = ctr.world();
@@ -153,7 +159,7 @@ public class SwordsMachete extends SimpleAdaptation<SwordsMachete.Config> {
       for (int y = cy - vertical; y <= cy + vertical; y++) {
         for (int z = cz - horizontal; z <= cz + horizontal; z++) {
           BlockRef i = world.blockAt(x, y, z);
-          if (!(ThreadLocalRandom.current().nextDouble() < ((getLevelPercent(lvl) * 2.8) / (i.location().distanceSquared(ctr))))) {
+          if (!masterworked && !(ThreadLocalRandom.current().nextDouble() < ((getLevelPercent(lvl) * 2.8) / (i.location().distanceSquared(ctr))))) {
             continue;
           }
           if (!isFoliage(i.type()) || !preference(p, SwordPreferences.FOLIAGE).accepts(i.type())) {
@@ -201,7 +207,9 @@ public class SwordsMachete extends SimpleAdaptation<SwordsMachete.Config> {
           .particle(Particles.CRIT, Math.min(8, cutCount + 4), 0, 0, 0, 0.25D, 0.05D)
           .particle(Particles.WAX_ON, 2, 0, 0, 0, 0.05D, 0)
           .chord(Sounds.ENTITY_PLAYER_ATTACK_SWEEP, 1F, sweepPitch, Sounds.ITEM_AXE_STRIP, 0.35F, 1.4F));
-      damageHand(p, dmg * getDamagePerBlock(getLevelPercent(lvl)));
+      if (!masterworked) {
+        damageHand(p, dmg * getDamagePerBlock(getLevelPercent(lvl)));
+      }
       if (wild > 0) {
         xp(p, wild * 11.25, "foliage-cut");
       }

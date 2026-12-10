@@ -4,6 +4,7 @@ import art.arcane.adapt.AdaptConfig;
 import art.arcane.adapt.AdaptCore;
 import art.arcane.adapt.api.content.Adaptation;
 import art.arcane.adapt.api.content.Skill;
+import art.arcane.adapt.engine.masterwork.Masteries;
 import art.arcane.adapt.engine.adaptation.AdaptationLevelActions;
 import art.arcane.adapt.engine.adaptation.AdaptationUsage;
 import art.arcane.adapt.engine.mutation.MutatedSkill;
@@ -35,6 +36,7 @@ import art.arcane.adapt.client.view.ToolViews;
 import art.arcane.adapt.client.view.XpGuideView;
 import art.arcane.adapt.client.view.XpGuideViews;
 import art.arcane.adapt.engine.gui.MutationGui;
+import art.arcane.adapt.engine.gui.MasterworkGui;
 import art.arcane.adapt.localization.AdaptLanguage;
 import art.arcane.adapt.localization.catalog.GuiMessages;
 import art.arcane.adapt.platform.entity.PlayerRef;
@@ -241,6 +243,14 @@ public final class ServerPackBackend implements PackViews, PackActions {
   }
 
   @Override
+  public boolean unmasterworkOffered(PlayerRef viewer, String skillId) {
+    SkillRegistry registry = registry();
+    AdaptPlayer adaptPlayer = adaptPlayer(viewer);
+    return registry != null && adaptPlayer != null
+        && MasterworkGui.offersUnmasterwork(registry.getSkill(skillId), adaptPlayer.getData(), viewer);
+  }
+
+  @Override
   public List<String> mutationLeads(PlayerRef viewer) {
     SkillRegistry registry = registry();
     AdaptPlayer player = adaptPlayer(viewer);
@@ -309,6 +319,27 @@ public final class ServerPackBackend implements PackViews, PackActions {
   @Override
   public String unmutate(PlayerRef viewer, String skillId) {
     return ScreenActions.unmutate(viewer, adaptPlayer(viewer), skillId);
+  }
+
+  @Override
+  public boolean buyMastery(PlayerRef viewer, String skillId, String masteryId) {
+    return ScreenActions.buyMastery(registry(), viewer, adaptPlayer(viewer), skillId, masteryId) == Masteries.Purchase.BOUGHT;
+  }
+
+  @Override
+  public boolean openMasteryMenu(PlayerRef viewer, String skillId, String masteryId) {
+    return ScreenActions.openMasteryMenu(registry(), viewer, skillId, masteryId);
+  }
+
+  @Override
+  public String unmasterwork(PlayerRef viewer, String skillId) {
+    return ScreenActions.unmasterwork(registry(), viewer, adaptPlayer(viewer), skillId);
+  }
+
+  @Override
+  public Masterwork masterwork(PlayerRef viewer, String skillId) {
+    ScreenActions.MasterworkOutcome outcome = ScreenActions.masterwork(registry(), viewer, adaptPlayer(viewer), skillId);
+    return outcome == null ? null : new Masterwork(outcome.masterworked(), outcome.text());
   }
 
   @Override

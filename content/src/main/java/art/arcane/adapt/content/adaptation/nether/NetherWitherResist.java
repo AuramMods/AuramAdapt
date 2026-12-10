@@ -47,6 +47,7 @@ import java.util.concurrent.ThreadLocalRandom;
 public class NetherWitherResist extends SimpleAdaptation<NetherWitherResist.Config> {
   private static final Rgb WARD_SOUL = new Rgb(90, 200, 210);
   public static final Id ID = Id.adapt("nether/wither_resist");
+  private static final Id WITHER = Id.minecraft("wither");
   private final NetherWitherWard ward = new NetherWitherWard(this, this::fx, cooldowns());
 
   public NetherWitherResist() {
@@ -58,12 +59,12 @@ public class NetherWitherResist extends SimpleAdaptation<NetherWitherResist.Conf
         .icon(Id.minecraft("wither_rose"))
         .key("challenge_nether_wither_100")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("nether_star"))
             .key("challenge_nether_wither_1k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_nether_wither_100", "nether.wither-resist.negated", 100, 300);
@@ -77,7 +78,7 @@ public class NetherWitherResist extends SimpleAdaptation<NetherWitherResist.Conf
     v.addLore(TextFormat.GRAY + Text.key("adapt.nether.wither_resist.passive").resolve());
   }
 
-  @Handle(ignoreCancelled = false)
+  @Handle
   public void onEntityDamage(EntityDamageEvent e) {
     if (e.cause() == DamageCause.WITHER && e.entity() instanceof PlayerRef p) {
       withAdaptedPlayer(p, e, () -> {
@@ -85,6 +86,9 @@ public class NetherWitherResist extends SimpleAdaptation<NetherWitherResist.Conf
         double roll = ThreadLocalRandom.current().nextDouble(100D);
         if (winsChanceRoll(chance, roll)) {
           e.setCancelled(true);
+          if (masterworked(p)) {
+            p.removeEffect(WITHER);
+          }
           addStat(p, "nether.wither-resist.negated", 1);
           ward.feedback(p, chance >= 100D);
         }
@@ -102,7 +106,7 @@ public class NetherWitherResist extends SimpleAdaptation<NetherWitherResist.Conf
   }
 
   private double getTotalChange(PlayerRef p) {
-    double perPiece = getConfig().basePieceChance + getConfig().chanceAddition * getLevel(p);
+    double perPiece = getConfig().basePieceChance + getConfig().chanceAddition * getActiveLevel(p);
     int pieces = NetherWitherWard.netheritePieces(p);
     double total = 0.0D;
     for (int piece = 0; piece < pieces; piece++) {

@@ -2,6 +2,7 @@ package art.arcane.adapt.content.mutation.pairs.swords;
 
 import art.arcane.adapt.api.attribute.Attributes;
 import art.arcane.adapt.api.mutation.AbilitySlot;
+import art.arcane.adapt.content.adaptation.chronos.upgraded.TimeLord;
 import art.arcane.adapt.content.item.ChronoTimeBottle;
 import art.arcane.adapt.content.mutation.signature.SignatureBench;
 import art.arcane.adapt.content.skill.SkillChronos;
@@ -57,6 +58,18 @@ class StolenSecondTest {
   }
 
   @Test
+  void aBottleInTheOffHandIsSpentToo() {
+    bench.ability("swords", "chronos", AbilitySlot.FIRST, 1);
+    ready(10D);
+    bench.player.inventory().setItem(BOTTLE_SLOT, FakeItem.empty());
+    bench.player.inventory().setOffHand(ChronoTimeBottle.withStoredSeconds(10D));
+
+    bench.kit.hit(bench.player, foe, 4D, true);
+
+    assertThat(ChronoTimeBottle.getStoredSeconds(bench.player.inventory().offHand())).isCloseTo(8D, within(1.0E-6D));
+  }
+
+  @Test
   void aSecondCritWithinTheCooldownSpendsNothing() {
     bench.ability("swords", "chronos", AbilitySlot.FIRST, 3);
     ready(10D);
@@ -78,7 +91,20 @@ class StolenSecondTest {
     assertThat(stored()).isCloseTo(1D, within(1.0E-6D));
   }
 
+  @Test
+  void withoutTimeLordACritSpendsNothing() {
+    bench.ability("swords", "chronos", AbilitySlot.FIRST, 3);
+    bench.player.holding(FakeItem.tool("iron_sword", 250));
+    bench.player.inventory().setItem(BOTTLE_SLOT, ChronoTimeBottle.withStoredSeconds(10D));
+    foe = DuelMob.monster(bench.world, 2.5D, 0.5D);
+
+    bench.kit.hit(bench.player, foe, 4D, true);
+
+    assertThat(stored()).isCloseTo(10D, within(1.0E-6D));
+  }
+
   private void ready(double seconds) {
+    bench.upgrade("chronos", TimeLord.class, 1);
     bench.player.holding(FakeItem.tool("iron_sword", 250));
     bench.player.inventory().setItem(BOTTLE_SLOT, ChronoTimeBottle.withStoredSeconds(seconds));
     foe = DuelMob.monster(bench.world, 2.5D, 0.5D);

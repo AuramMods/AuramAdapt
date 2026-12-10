@@ -19,6 +19,8 @@
 package art.arcane.adapt.content.adaptation.golemancy;
 
 import art.arcane.adapt.api.AdaptApi;
+import art.arcane.adapt.api.attribute.AdaptAttributeService;
+import art.arcane.adapt.api.attribute.Attributes;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
 import art.arcane.adapt.api.content.AdaptationConfig;
@@ -51,6 +53,7 @@ import art.arcane.adapt.content.golem.node.NodeBehaviors;
 import art.arcane.adapt.content.minion.MinionTargeting;
 import art.arcane.adapt.content.skill.GolemancyDeclarations;
 import art.arcane.adapt.platform.EngineFeature;
+import art.arcane.adapt.platform.entity.AttributeOperation;
 import art.arcane.adapt.platform.entity.EffectInstance;
 import art.arcane.adapt.platform.entity.EntityRef;
 import art.arcane.adapt.platform.entity.LivingRef;
@@ -93,6 +96,7 @@ public class GolemGuardianCore extends SimpleAdaptation<GolemGuardianCore.Config
   private final Map<UUID, Attack> attacks = new ConcurrentHashMap<>();
   private final Map<UUID, Long> lastStands = new ConcurrentHashMap<>();
   private final Map<UUID, Long> stances = new ConcurrentHashMap<>();
+  private final Map<UUID, Attack> marks = new ConcurrentHashMap<>();
 
   public GolemGuardianCore() {
     super(ID);
@@ -114,6 +118,7 @@ public class GolemGuardianCore extends SimpleAdaptation<GolemGuardianCore.Config
     NodeBehaviors.unregister(NodeType.GUARD, guard);
     attacks.clear();
     lastStands.clear();
+    marks.clear();
     targets.forget();
     super.unregister();
   }
@@ -163,14 +168,14 @@ public class GolemGuardianCore extends SimpleAdaptation<GolemGuardianCore.Config
   public boolean isPlayerPreferenceVisible(PlayerProfile player, PlayerPreference<?> preference) {
     Config config = getConfig();
     if (preference == GolemancyPreferences.INTERCEPT) {
-      return GolemancyRules.unlocked(getLevel(player), config.interceptLevel);
+      return GolemancyRules.unlocked(ownerEffectLevel(player.uuid()), config.interceptLevel);
     }
-    return preference != GolemancyPreferences.RETALIATE_PLAYERS || GolemancyRules.unlocked(getLevel(player), config.retaliateLevel);
+    return preference != GolemancyPreferences.RETALIATE_PLAYERS || GolemancyRules.unlocked(ownerEffectLevel(player.uuid()), config.retaliateLevel);
   }
 
   @Override
   public boolean hasTickDemand() {
-    return !attacks.isEmpty() || !lastStands.isEmpty() || !stances.isEmpty() || targets.pending();
+    return !attacks.isEmpty() || !lastStands.isEmpty() || !stances.isEmpty() || !marks.isEmpty() || targets.pending();
   }
 
   @Override
@@ -181,6 +186,8 @@ public class GolemGuardianCore extends SimpleAdaptation<GolemGuardianCore.Config
     lastStands.values().removeIf(readyAt -> now >= readyAt);
     targets.sweep(now);
     stances.values().removeIf((Long at) -> now - at >= STANCE_GAP_MILLIS);
+    long marked = markWindow();
+    marks.values().removeIf((Attack mark) -> now - mark.at() >= marked);
   }
 
   @Handle(priority = EventPriority.MONITOR)
@@ -197,6 +204,35 @@ public class GolemGuardianCore extends SimpleAdaptation<GolemGuardianCore.Config
     }
     alertGuardians(owner.uuid());
     stances(owner.uuid(), attacker);
+  }
+
+  /** Bodyguards: a creature the owner hits near their guards is slowed, and those guards go after it. */
+  @Handle(priority = EventPriority.MONITOR)
+  public void bodyguards(EntityDamageByEntityEvent e) {
+    if (!(e.entity() instanceof LivingRef target) || target instanceof PlayerRef || !(attacker(e.damager()) instanceof PlayerRef owner)
+        || !mastery(owner, Bodyguards.ID) || Bodyguards.owned(owner, target)) {
+      return;
+    }
+    Config config = getConfig();
+    List<GolemHandle> guardians = Bodyguards.guardians(owner, target, config.masteryBodyguardsRadius);
+    List<MobRef> skeletons = Bodyguards.skeletons(owner, target, config.masteryBodyguardsRadius);
+    if (guardians.isEmpty() && skeletons.isEmpty()) {
+      return;
+    }
+    AdaptAttributeService.get().applyTimed(target, Bodyguards.ID.toString(), "slow", Attributes.MOVEMENT_SPEED,
+        -Math.clamp(config.masteryBodyguardsSlow, 0D, 1D), AttributeOperation.ADD_MULTIPLIED_TOTAL, Math.max(1, config.masteryBodyguardsSlowTicks));
+    long now = AdaptApi.clock().millis();
+    for (GolemHandle handle : guardians) {
+      marks.put(handle.id(), new Attack(target, now));
+      MobRef golem = handle.entity();
+      AdaptApi.scheduler().runEntity(golem, () -> {
+        golem.setTarget(target);
+        alert(handle);
+      });
+    }
+    for (MobRef skeleton : skeletons) {
+      AdaptApi.scheduler().runEntity(skeleton, () -> skeleton.setTarget(target));
+    }
   }
 
   @Handle(priority = EventPriority.MONITOR)
@@ -221,10 +257,14 @@ public class GolemGuardianCore extends SimpleAdaptation<GolemGuardianCore.Config
       return;
     }
     Config config = getConfig();
-    if (!GolemancyRules.unlocked(getActiveLevel(owner), config.bulwarkLevel) || !nearGuardian(owner, config.bulwarkRadius)) {
+    if (!GolemancyRules.unlocked(getActiveLevel(owner), config.bulwarkLevel)) {
       return;
     }
-    e.setDamage(GuardianRules.bulwarkDamage(e.damage(), config.bulwarkDamageReduction));
+    int guardians = guardiansNear(owner, config.bulwarkRadius, masterworked(owner) ? Math.max(1, config.masterworkBulwarkMaxGuardians) : 1);
+    if (guardians < 1) {
+      return;
+    }
+    e.setDamage(GuardianRules.bulwarkDamage(e.damage(), config.bulwarkDamageReduction * guardians));
   }
 
   @Handle(priority = EventPriority.MONITOR)
@@ -256,8 +296,13 @@ public class GolemGuardianCore extends SimpleAdaptation<GolemGuardianCore.Config
     return getConfig();
   }
 
+  /** The Bodyguards Mastery's values its perk text names. */
+  public Map<String, String> bodyguardsValues() {
+    return Map.of("slow", Format.pc(getConfig().masteryBodyguardsSlow, 0));
+  }
+
   int ownerLevel(GolemHandle handle) {
-    return ownerLevel(handle.owner());
+    return ownerEffectLevel(handle.owner());
   }
 
   boolean canEngage(PlayerRef owner, MinionTargeting.Candidate candidate) {
@@ -277,27 +322,40 @@ public class GolemGuardianCore extends SimpleAdaptation<GolemGuardianCore.Config
     return attack != null && nowMillis - attack.at() < retaliateWindow() ? attack.attacker() : null;
   }
 
+  /** The creature the owner sent this Guardian after with Bodyguards, while the order lasts. */
+  @Nullable LivingRef bodyguardsMark(UUID golem, long nowMillis) {
+    Attack mark = marks.get(golem);
+    return mark != null && nowMillis - mark.at() < markWindow() ? mark.attacker() : null;
+  }
+
+  private long markWindow() {
+    return Math.max(0L, getConfig().masteryBodyguardsAttackMillis);
+  }
+
   private long retaliateWindow() {
     return Math.max(0L, getConfig().retaliateWindowMillis);
   }
 
-  private boolean nearGuardian(PlayerRef owner, double radius) {
+  /** The awake Guardians within {@code radius} of the owner, counted up to {@code limit}. */
+  private int guardiansNear(PlayerRef owner, double radius, int limit) {
     Optional<GolemRegistry> registry = GolemancyRuntime.registry();
     if (registry.isEmpty()) {
-      return false;
+      return 0;
     }
     Loc at = owner.location();
     double reach = radius * radius;
+    int found = 0;
     for (GolemHandle handle : registry.get().loadedOf(owner.uuid())) {
       if (!awakeGuardian(handle)) {
         continue;
       }
       MobRef golem = handle.entity();
-      if (AdaptApi.scheduler().owns(golem) && golem.isValid() && at.world().equals(golem.world()) && golem.location().distanceSquared(at) <= reach) {
-        return true;
+      if (AdaptApi.scheduler().owns(golem) && golem.isValid() && at.world().equals(golem.world()) && golem.location().distanceSquared(at) <= reach
+          && ++found >= limit) {
+        return found;
       }
     }
-    return false;
+    return found;
   }
 
   private static void alertGuardians(UUID owner) {
@@ -348,7 +406,7 @@ public class GolemGuardianCore extends SimpleAdaptation<GolemGuardianCore.Config
     GolemancyRuntime.brain(handle.entity()).ifPresent(GolemBrain::alert);
   }
 
-  private static boolean awakeGuardian(GolemHandle handle) {
+  static boolean awakeGuardian(GolemHandle handle) {
     return !handle.isDormant() && GolemMastery.cores(handle).contains(GolemCoreType.GUARDIAN);
   }
 
@@ -384,6 +442,8 @@ public class GolemGuardianCore extends SimpleAdaptation<GolemGuardianCore.Config
     double bulwarkRadius = 4.0;
     @ConfigDoc(value = "Fraction of damage Bulwark Presence removes, from 0 to 1. 0.15 is 15% less. More Guardians nearby do not add to it.", impact = "Higher values make you take less damage near your Guardians.")
     double bulwarkDamageReduction = 0.15;
+    @ConfigDoc(value = "Most awake Guardians whose Bulwark Presence stacks while you have Golemancy masterworked; each one near you adds bulwarkDamageReduction again. Values below 1 load as 1.", impact = "Higher values let more Guardians stack their protection.")
+    int masterworkBulwarkMaxGuardians = 3;
     @ConfigDoc(value = "Guardian Core level at which badly hurt Guardians gain Resistance with Last Stand.", impact = "Lower values unlock Last Stand sooner.")
     int lastStandLevel = 5;
     @ConfigDoc(value = "Fraction of maximum health, from 0 to 1, that a Guardian must drop below for Last Stand to trigger. 0.2 is 20%.", impact = "Higher values trigger Last Stand earlier in a fight.")
@@ -396,6 +456,14 @@ public class GolemGuardianCore extends SimpleAdaptation<GolemGuardianCore.Config
     long lastStandCooldownMillis = 60_000L;
     @ConfigDoc(value = "Blocks within which frost Guardians shoot, from 1 to 10, the snow golem's throwing range. Frost Guardians attack only mobs this close to them and never chase mobs farther away.", impact = "Higher values let frost Guardians shoot mobs farther away.")
     double sentryRange = 10.0;
+    @ConfigDoc(value = "Bodyguards Mastery: blocks from a creature you hit within which your awake Guardians and skeletal servants count as near it.", impact = "Higher values let guards farther from the creature slow it and join the fight.")
+    double masteryBodyguardsRadius = 8.0;
+    @ConfigDoc(value = "Bodyguards Mastery: fraction of its movement speed a creature you hit near your guards loses, from 0 to 1. 0.2 is 20% slower.", impact = "Higher values slow the creature more.")
+    double masteryBodyguardsSlow = 0.2;
+    @ConfigDoc(value = "Bodyguards Mastery: ticks the slow lasts after each hit.", impact = "Higher values keep the creature slowed longer.")
+    int masteryBodyguardsSlowTicks = 60;
+    @ConfigDoc(value = "Bodyguards Mastery: milliseconds your guards near the creature stay on it before they go back to their own targets.", impact = "Higher values keep your guards on the creature longer.")
+    long masteryBodyguardsAttackMillis = 10_000L;
     @ConfigDoc(value = "Crafting recipe for the Guardian Core, unlocked at Guardian Core level 1.", impact = "Edit the rows, keys, result or amount to change the recipe; changes apply after a restart.")
     ConfiguredShapedRecipe guardianCoreRecipe = new ConfiguredShapedRecipe()
         .rows(" X ", "YBY", " Z ")

@@ -3,7 +3,6 @@ package art.arcane.adapt.content.skill;
 import art.arcane.adapt.content.adaptation.crafting.upgraded.ArtisansLedger;
 import art.arcane.adapt.content.mutation.signature.PrefabCrate;
 import art.arcane.adapt.api.viewer.LayerLook;
-import art.arcane.adapt.api.declare.CustomMenu;
 import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.declare.CueSource;
 import art.arcane.adapt.api.declare.CustomBlock;
@@ -23,6 +22,7 @@ import art.arcane.adapt.content.declare.AdaptIds;
 import art.arcane.adapt.content.item.BackpackItem;
 import art.arcane.adapt.platform.data.DataCodec;
 import art.arcane.adapt.platform.data.DataCodecs;
+import art.arcane.adapt.platform.data.DataKey;
 import art.arcane.adapt.platform.item.ItemRef;
 import art.arcane.adapt.platform.value.Id;
 
@@ -50,8 +50,11 @@ public final class CraftingDeclarations {
       DataCodecs.STRING, (String species) -> List.of("<red>" + Text.key("adapt.mutated.signature.crafting.hunter.first.name").resolve()
           + ":</red> <gray>" + Format.capitalizeWords(Id.parse(species).path().replace('_', ' ')) + "</gray>"));
 
-  public static final CustomItem.Definition<CustomItem.Plain> CHISEL =
-      CustomItem.builder(AdaptIds.Items.CHISEL, Id.minecraft("flint")).maxStackSize(1).build();
+  private static final Id FLINT = Id.minecraft("flint");
+  public static final DataKey<Integer> CHISEL_USES = DataKey.adapt("chisel_uses", DataCodecs.INT);
+  public static final CustomItem.Definition<CustomItem.Plain> CHISEL = CustomItem.builder(AdaptIds.Items.CHISEL, FLINT)
+      .recognisedBy((ItemRef item) -> FLINT.equals(item.type()) && item.data().get(CHISEL_USES) != null)
+      .maxStackSize(1).build();
   public static final CustomItem.Definition<CustomItem.Plain> COLLAR =
       CustomItem.builder(AdaptIds.Items.COLLAR, Id.minecraft("leather")).maxStackSize(1).build();
   public static final CustomItem.Definition<CustomItem.Plain> HAND_WRAPS =
@@ -100,10 +103,6 @@ public final class CraftingDeclarations {
   }
 
   /** The backpack's own menu with {@code rows} rows of slots. */
-  public static Id backpackMenu(int rows) {
-    return Id.adapt("crafting/backpack_" + rows);
-  }
-
   public static void declare(Declarations declarations) {
     declarations.item(PrefabCrate.Crate.ITEM);
     declarations.item(ArtisansLedger.ITEM);
@@ -120,9 +119,6 @@ public final class CraftingDeclarations {
     declarations.sound(BACKPACK_CLOSE_SOUND);
     declarations.sound(BACKPACK_INSERT_SOUND);
     declarations.item(BackpackItem.ITEM);
-    for (int rows = 1; rows <= 6; rows++) {
-      declarations.menu(new CustomMenu(backpackMenu(rows), rows, (ItemRef item) -> !BackpackItem.isBackpack(item)));
-    }
     declarations.palette(new SkillPalette(SkillCrafting.ID, List.of(
         swap("crit", "forge_spark"),
         swap("lava", "forge_spark"),

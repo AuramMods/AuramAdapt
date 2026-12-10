@@ -15,12 +15,12 @@ import art.arcane.adapt.api.mutation.BlockUse;
 import art.arcane.adapt.api.mutation.MutationSlot;
 import art.arcane.adapt.api.mutation.Outcome;
 import art.arcane.adapt.api.text.Format;
+import art.arcane.adapt.content.adaptation.excavation.ExcavationClodHurler;
 import art.arcane.adapt.content.mutation.pairs.PairAbility;
 import art.arcane.adapt.platform.entity.EffectInstance;
 import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.adapt.platform.event.EventPriority;
 import art.arcane.adapt.platform.event.Handle;
-import art.arcane.adapt.platform.event.entity.ProjectileHitEvent;
 import art.arcane.adapt.platform.event.player.PlayerQuitEvent;
 import art.arcane.adapt.platform.item.ItemRef;
 import art.arcane.adapt.platform.item.PotionContents;
@@ -54,6 +54,7 @@ public final class PotionClods extends PairAbility<PotionClods.Config> {
 
   public PotionClods(MutationSlot slot) {
     super(slot, Config.class, Id.minecraft("splash_potion"));
+    requires(ExcavationClodHurler.ID);
     Clods.route(this, this::clod);
   }
 
@@ -61,11 +62,6 @@ public final class PotionClods extends PairAbility<PotionClods.Config> {
   public void addSignatureStats(int level, StatLines v) {
     statLore(v, byLevel(getConfig().clodsPerPotionByLevel, level), 1);
     statLore(v, Format.pc(byLevel(getConfig().lengthByLevel, level), 0), 2);
-  }
-
-  @Handle(priority = EventPriority.HIGH)
-  public void on(ProjectileHitEvent e) {
-    clod(Clods.of(e));
   }
 
   private void clod(@Nullable Clods.Hit hit) {

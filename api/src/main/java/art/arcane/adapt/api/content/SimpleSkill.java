@@ -79,6 +79,7 @@ public abstract non-sealed class SimpleSkill<T extends SkillConfig> extends Simp
   private final SkillRuntime runtime;
   private final Map<Id, AdaptationEntry> declaredAdaptations = new LinkedHashMap<>();
   private final List<AdaptationGroup> groups = new ArrayList<>();
+  private final List<Mastery> masteries = new ArrayList<>();
   private Supplier<List<GuidePage>> guide = List::of;
   private final List<XpSource> xpSources = new ArrayList<>();
   private final List<Text> xpGuide = new ArrayList<>();
@@ -174,6 +175,29 @@ public abstract non-sealed class SimpleSkill<T extends SkillConfig> extends Simp
     return Collections.unmodifiableList(groups);
   }
 
+  /** Adds a Mastery a player who masterworked this skill can buy; see {@link Mastery}. */
+  protected final void registerMastery(Id id, Text label, List<Id> members, Mastery.Voice voice) {
+    masteries.add(new Mastery(id, label, members, List.of(), voice, false));
+  }
+
+  /**
+   * Adds a Mastery whose joint effect runs through {@code carriers}, some of its members: a server where none of
+   * them is registered does not offer it.
+   */
+  protected final void registerMastery(Id id, Text label, List<Id> members, List<Id> carriers, Mastery.Voice voice) {
+    masteries.add(new Mastery(id, label, members, carriers, voice, false));
+  }
+
+  /** Adds a Mastery that players who masterworked this skill before Masteries were bought hold at no cost. */
+  protected final void registerInheritedMastery(Id id, Text label, List<Id> members, Mastery.Voice voice) {
+    masteries.add(new Mastery(id, label, members, List.of(), voice, true));
+  }
+
+  @Override
+  public final List<Mastery> getMasteries() {
+    return Collections.unmodifiableList(masteries);
+  }
+
   /**
    * Declares a way to earn XP in this skill, described in the guide by {@code <skill key>.xp.<key>}. Call from a
    * field initialiser or the constructor.
@@ -256,8 +280,8 @@ public abstract non-sealed class SimpleSkill<T extends SkillConfig> extends Simp
   }
 
   /**
-   * Gives the skill its own Fuel, words, upgrades and sounds for mutations. Without it the skill still mutates,
-   * with the plain kit Adapt generates and no upgrades. Call once from the constructor.
+   * Gives the skill its own Fuel, words, upgrades and sounds for mutations, and the partners it accepts. Without a kit
+   * the skill is never mutated. Call once from the constructor.
    *
    * @throws IllegalStateException when a kit was already registered
    */
@@ -368,6 +392,21 @@ public abstract non-sealed class SimpleSkill<T extends SkillConfig> extends Simp
   @Override
   public final boolean hasUsePermission(PlayerRef player) {
     return runtime.hasUsePermission(player);
+  }
+
+  @Override
+  public final boolean masterworked(PlayerRef player) {
+    return runtime.masterworked(player);
+  }
+
+  @Override
+  public final boolean mastery(PlayerRef player, Id mastery) {
+    return runtime.mastery(player, mastery);
+  }
+
+  @Override
+  public final boolean capstone(PlayerRef player) {
+    return runtime.capstone(player);
   }
 
   @Override

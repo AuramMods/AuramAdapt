@@ -61,7 +61,7 @@ final class InputNodeBehavior implements NodeBehavior {
 
   @Override
   public void scan(NodeContext node, ScanBudget budget) {
-    int level = core.ownerLevel(node.owner());
+    int level = core.ownerEffectLevel(node.owner());
     Optional<SorterSurvey> survey = level < 1 ? Optional.empty()
         : network.survey(SorterAccess.of(node), node.world(), node.key(), node.record(), level, node.nowMillis());
     List<GolemTask> wanted = survey.map(found -> wanted(node, found, level)).orElse(List.of());
@@ -171,7 +171,11 @@ final class InputNodeBehavior implements NodeBehavior {
     if (problem.isPresent()) {
       return problem.get();
     }
-    int allowed = SorterRules.stacksPerTrip(core.config().stacksPerTripByLevel, level) - golem.carriedItems().size();
+    int stacks = SorterRules.stacksPerTrip(core.config().stacksPerTripByLevel, level);
+    if (core.masterworked(golem.owner())) {
+      stacks = golem.room() > 0 ? Integer.MAX_VALUE : 0;
+    }
+    int allowed = stacks - golem.carriedItems().size();
     if (allowed <= 0) {
       return GolemActResult.FAILED;
     }

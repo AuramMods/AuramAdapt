@@ -12,6 +12,7 @@ import art.arcane.adapt.platform.event.player.PlayerInteractEvent;
 import art.arcane.adapt.platform.item.ItemRef;
 import org.jetbrains.annotations.Nullable;
 
+
 /** Better Mending's sneak-left-click that spends vanilla XP on the Mending item in the main hand. */
 public final class XpMending {
   private XpMending() {
@@ -27,10 +28,10 @@ public final class XpMending {
     MENDED
   }
 
-  /** What one press did: the damage before and after, when it mended. */
-  public record Press(Outcome outcome, int damageBefore, int damageAfter) {
-    static final Press NONE = new Press(Outcome.NONE, 0, 0);
-    static final Press FIZZLED = new Press(Outcome.FIZZLED, 0, 0);
+  /** What one press did: the damage before and after and the XP it spent, when it mended. */
+  public record Press(Outcome outcome, int damageBefore, int damageAfter, int xpSpent) {
+    static final Press NONE = new Press(Outcome.NONE, 0, 0, 0);
+    static final Press FIZZLED = new Press(Outcome.FIZZLED, 0, 0, 0);
   }
 
   /** Whether the event is a main-hand left click, the gesture Better Mending listens for. */
@@ -81,7 +82,7 @@ public final class XpMending {
     if (e != null) {
       e.setCancelled(true);
     }
-    return new Press(Outcome.MENDED, currentDamage, newDamage);
+    return new Press(Outcome.MENDED, currentDamage, newDamage, xpSpent);
   }
 
   private static boolean canMend(Adaptation<?> owner, ItemRef hand) {

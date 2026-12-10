@@ -15,6 +15,7 @@ import art.arcane.adapt.content.adaptation.crafting.CraftingStations;
 import art.arcane.adapt.content.adaptation.crafting.PortableStations;
 import art.arcane.adapt.content.golem.GolemAnchor;
 import art.arcane.adapt.content.golem.GolemHandle;
+import art.arcane.adapt.content.golem.GolemHomeChest;
 import art.arcane.adapt.content.golem.GolemancyRuntime;
 import art.arcane.adapt.content.mutation.pairs.PairAbility;
 import art.arcane.adapt.platform.entity.CraftingStation;
@@ -27,7 +28,6 @@ import art.arcane.adapt.platform.event.Handle;
 import art.arcane.adapt.platform.event.player.PlayerInteractEntityEvent;
 import art.arcane.adapt.platform.item.ItemRef;
 import art.arcane.adapt.platform.value.Id;
-import art.arcane.adapt.platform.world.BlockRef;
 import art.arcane.adapt.platform.world.WorldRef;
 import org.jetbrains.annotations.Nullable;
 
@@ -36,13 +36,15 @@ import art.arcane.adapt.content.adaptation.sword.FidelityKit;
 import art.arcane.adapt.content.skill.CraftingDeclarations;
 
 /**
- * Crafting leading Golemancy, third ability: sneak right-click one of your golems with an empty hand to open a station
- * kept in its home chest, wherever the golem has walked, with no Portable Tables hunger. A crafting table works from
- * level 1, stonecutters, looms and cartography tables from level 2, anvils and grindstones at level 3.
+ * Crafting leading Golemancy, third ability: sneak right-click one of your golems with an empty hand to open the
+ * highest-tier station kept in its home chest while the golem is near that chest, with no Portable Tables hunger. A
+ * crafting table works from level 1, stonecutters, looms and cartography tables from level 2, anvils and grindstones
+ * at level 3.
  */
 public final class WalkingWorkshop extends PairAbility<WalkingWorkshop.Config> {
   public WalkingWorkshop(MutationSlot slot) {
     super(slot, Config.class, Id.minecraft("fletching_table"));
+    requires(CraftingStations.ID);
   }
 
   @Override
@@ -82,22 +84,23 @@ public final class WalkingWorkshop extends PairAbility<WalkingWorkshop.Config> {
       return Outcome.MISSED;
     }
     PlayerRef player = use.player();
-    player.openStation(station);
+    PortableStations.openWindow(this, player, station);
     FidelityKit.layer(golem.entity(), CraftingDeclarations.LAYER_HELD_STATION, null, station.ordinal(), 200);
     fx(use.center(), FxPriority.TRANSITION, FxKind.FUNCTIONAL, player)
         .sound(Sounds.BLOCK_ANVIL_STEP, 0.4F, 1.4F);
     return Outcome.INSTANT;
   }
 
-  /** The first station in the chest that works at {@code level}, or null. */
+  /** The highest-tier station in the chest that works at {@code level}, the first of its tier, or null. */
   static @Nullable CraftingStation kept(InventoryRef chest, int level) {
+    CraftingStation best = null;
     for (ItemRef item : chest.contents()) {
       CraftingStation station = item == null || item.isEmpty() ? null : PortableStations.station(item.type());
-      if (station != null && opensAt(station) <= level) {
-        return station;
+      if (station != null && opensAt(station) <= level && (best == null || opensAt(station) > opensAt(best))) {
+        best = station;
       }
     }
-    return null;
+    return best;
   }
 
   /** The lowest level that opens {@code station}. */
@@ -130,8 +133,7 @@ public final class WalkingWorkshop extends PairAbility<WalkingWorkshop.Config> {
     if (dx * dx + dz * dz > reach * reach) {
       return null;
     }
-    BlockRef block = world.blockAt(anchor.x(), anchor.y(), anchor.z());
-    return block == null ? null : block.container();
+    return GolemHomeChest.inventory(golem);
   }
 
   @ConfigDescription("Sneak right-click your golem with an empty hand to open a station kept in its home chest.")

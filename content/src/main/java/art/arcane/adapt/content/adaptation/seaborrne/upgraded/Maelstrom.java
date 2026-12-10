@@ -114,7 +114,7 @@ public class Maelstrom extends SkillUpgrade<Maelstrom.Config> {
     }
     int level = getActiveLevel(player);
     PredictedMotion.sync(player, SeaborneDeclarations.Kernels.HYDRO_JET,
-        new MotionTuning(level, Map.of("speed", getJetForce(level))));
+        new MotionTuning(level, Map.of("speed", getJetForce(level), "lava", SeaborneHydroJet.lavaShare(player))));
     boolean fed = SeaborneJet.respectsFoodReserve(player.foodLevel(), player.saturation(), player.exhaustion(),
         getConfig().hungerCost, 0);
     PredictedMotion.charges(player, SeaborneDeclarations.Kernels.HYDRO_JET,
@@ -234,7 +234,7 @@ public class Maelstrom extends SkillUpgrade<Maelstrom.Config> {
     }
   }
 
-  @Handle(priority = EventPriority.MONITOR, ignoreCancelled = false)
+  @Handle(priority = EventPriority.MONITOR)
   public void on(PlayerQuitEvent e) {
     charges.forget(e.player().uuid());
     PredictedMotion.forget(e.player().uuid());

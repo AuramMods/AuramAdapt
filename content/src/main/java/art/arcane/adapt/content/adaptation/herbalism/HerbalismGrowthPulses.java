@@ -66,6 +66,11 @@ public final class HerbalismGrowthPulses {
 
     boolean grows(PlayerRef player, Id block);
 
+    /** Where a pulse for the player is centred. */
+    default Loc center(PlayerRef player) {
+      return player.location();
+    }
+
     /** Food level the hunger cost never takes the player under. */
     int foodFloor(PlayerRef player);
 
@@ -204,7 +209,7 @@ public final class HerbalismGrowthPulses {
     }
 
     ThreadLocalRandom random = ThreadLocalRandom.current();
-    Loc center = p.location();
+    Loc center = planner.center(p);
     GrowthPulse pulse = new GrowthPulse(p, sampleCount);
     for (int i = 0; i < sampleCount; i++) {
       double angle = Math.toRadians(random.nextDouble(360D));
@@ -327,8 +332,7 @@ public final class HerbalismGrowthPulses {
       BlockStateRef current = block.state();
       if (current.age() < 0
           || current.age() >= current.maxAge()
-          || !owner.payHungerCost(p, "hunger", (int) Math.ceil(mutation.foodCost),
-          () -> adaptPlayer.consumeFood(mutation.foodCost, planner.foodFloor(p)))) {
+          || !payFood(p, adaptPlayer, mutation.foodCost)) {
         break;
       }
       block.setState(current.with("age", Integer.toString(current.age() + 1)), true);
@@ -346,6 +350,12 @@ public final class HerbalismGrowthPulses {
     completeGrowthSample(mutation.pulse, grown);
   }
 
+  /** Takes one growth step's hunger; a pulse planned with no food cost grows free, with no food floor. */
+  private boolean payFood(PlayerRef p, PlayerProfile adaptPlayer, double foodCost) {
+    return foodCost <= 0D || owner.payHungerCost(p, "hunger", (int) Math.ceil(foodCost),
+        () -> adaptPlayer.consumeFood(foodCost, planner.foodFloor(p)));
+  }
+
   /** Pays for and gives random ticks to a growable block, so it grows by its own rules, modded crops included. */
   private void applyRealGrowth(GrowthMutation mutation, PlayerRef p, PlayerProfile adaptPlayer, BlockRef block) {
     BlockStateRef state = block.state();
@@ -354,8 +364,7 @@ public final class HerbalismGrowthPulses {
       return;
     }
     int paid = 0;
-    while (paid < mutation.increments && owner.payHungerCost(p, "hunger", (int) Math.ceil(mutation.foodCost),
-        () -> adaptPlayer.consumeFood(mutation.foodCost, planner.foodFloor(p)))) {
+    while (paid < mutation.increments && payFood(p, adaptPlayer, mutation.foodCost)) {
       paid++;
     }
     if (paid <= 0 || !HerbalismFidelity.grow(block, paid)) {

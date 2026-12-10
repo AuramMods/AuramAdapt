@@ -56,6 +56,7 @@ public final class ClockworkEdge extends PairAbility<ClockworkEdge.Config> {
 
   public ClockworkEdge(MutationSlot slot) {
     super(slot, Config.class, Id.minecraft("comparator"));
+    requires(ChronosAberrantTouch.ID);
     Set<Id> weapons = new LinkedHashSet<>();
     for (String material : List.of("wooden", "stone", "copper", "iron", "golden", "diamond", "netherite")) {
       for (Id weapon : List.of(Id.minecraft(material + "_sword"), Id.minecraft(material + "_axe"))) {
@@ -80,7 +81,7 @@ public final class ClockworkEdge extends PairAbility<ClockworkEdge.Config> {
     super.unregister();
   }
 
-  @Handle(priority = EventPriority.HIGH, ignoreCancelled = false)
+  @Handle(priority = EventPriority.HIGH)
   public void on(PrepareItemCraftEvent e) {
     if (RECIPE.equals(e.recipeKey())) {
       ItemRef wound = getActiveLevel(e.player()) > 0 ? wound(e.matrix()) : null;
@@ -112,7 +113,7 @@ public final class ClockworkEdge extends PairAbility<ClockworkEdge.Config> {
     }
   }
 
-  @Handle(priority = EventPriority.MONITOR, ignoreCancelled = false)
+  @Handle(priority = EventPriority.MONITOR)
   public void on(EntityRemoveEvent e) {
     hits.remove(e.entity().uuid());
   }

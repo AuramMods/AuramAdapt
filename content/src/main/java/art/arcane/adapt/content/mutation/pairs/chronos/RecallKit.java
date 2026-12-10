@@ -40,6 +40,7 @@ public abstract class RecallKit<C extends PairAbility.Config> extends PairAbilit
 
   protected RecallKit(MutationSlot slot, Class<C> config, Id icon) {
     super(slot, config, icon);
+    requires(SecondChance.ID);
   }
 
   /** Where the player stood when the recall began, the mark it takes them to, and when each was. */
@@ -107,7 +108,7 @@ public abstract class RecallKit<C extends PairAbility.Config> extends PairAbilit
     }
   }
 
-  @Handle(priority = EventPriority.MONITOR, ignoreCancelled = false)
+  @Handle(priority = EventPriority.MONITOR)
   public void recallForget(PlayerQuitEvent e) {
     ready.remove(e.player().uuid());
     forget(e.player().uuid());

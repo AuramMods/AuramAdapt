@@ -31,6 +31,7 @@ public final class WhettedPick extends PairAbility<WhettedPick.Config> {
 
   public WhettedPick(MutationSlot slot) {
     super(slot, Config.class, Id.minecraft("iron_pickaxe"));
+    requires(SwordsWhetstoneRitual.ID);
     needs(PlatformNeed.attribute(Attributes.BLOCK_BREAK_SPEED));
   }
 
@@ -39,7 +40,7 @@ public final class WhettedPick extends PairAbility<WhettedPick.Config> {
     statLore(v, Format.pc(byLevel(getConfig().speedPerStepByLevel, level), 0), 1);
   }
 
-  @Handle(priority = EventPriority.HIGH, ignoreCancelled = false)
+  @Handle(priority = EventPriority.HIGH)
   public void on(PlayerInteractEvent e) {
     PlayerRef player = e.player();
     if (getActiveLevel(player) <= 0 || !Honing.freshGrindstoneClick(e) || !ItemKinds.isPickaxe(player.inventory().mainHand())) {

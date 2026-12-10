@@ -40,6 +40,7 @@ import art.arcane.adapt.api.item.ItemKinds;
 import art.arcane.adapt.api.player.PlayerProfile;
 import art.arcane.adapt.api.text.Format;
 import art.arcane.adapt.api.text.TextFormat;
+import art.arcane.adapt.api.hud.HudGlyph;
 import art.arcane.adapt.api.hud.HudStatus;
 import art.arcane.adapt.content.skill.AxesDeclarations;
 import art.arcane.adapt.platform.advancement.AdvancementFrame;
@@ -49,6 +50,7 @@ import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.adapt.platform.event.EventPriority;
 import art.arcane.adapt.platform.event.Handle;
 import art.arcane.adapt.platform.event.block.BlockBreakEvent;
+import art.arcane.adapt.platform.event.entity.EntityDamageByEntityEvent;
 import art.arcane.adapt.platform.event.player.PlayerDeathEvent;
 import art.arcane.adapt.platform.item.ItemRef;
 import art.arcane.adapt.platform.value.Id;
@@ -71,7 +73,7 @@ public class AxeBarkHide extends SimpleAdaptation<AxeBarkHide.Config> {
         .icon(Id.minecraft("oak_wood"))
         .key("challenge_axe_bark_hide_2500")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
     registerMilestone("challenge_axe_bark_hide_2500", "axe.bark-hide.stacks-gained", 2500, 700);
   }
@@ -102,7 +104,26 @@ public class AxeBarkHide extends SimpleAdaptation<AxeBarkHide.Config> {
       return;
     }
 
-    int level = context.level();
+    layer(p, context.level(), true);
+  }
+
+  @Handle(priority = EventPriority.MONITOR)
+  public void on(EntityDamageByEntityEvent e) {
+    Adaptation.MeleeContext combat = resolveMeleeContext(e, ItemKinds::isAxe);
+    if (combat == null || !masterworked(combat.attacker())) {
+      return;
+    }
+    PlayerRef p = combat.attacker();
+    int level = combat.level();
+    AdaptApi.scheduler().runEntity(p, () -> {
+      if (p.isOnline()) {
+        layer(p, level, false);
+      }
+    });
+  }
+
+  /** Adds one bark stack; only stacks from chopping logs ({@code rewarded}) count toward stats and XP. */
+  private void layer(PlayerRef p, int level, boolean rewarded) {
     long now = System.currentTimeMillis();
     int graceTicks = getGracePeriodTicks(level);
     long graceMs = graceTicks * 50L;
@@ -117,8 +138,10 @@ public class AxeBarkHide extends SimpleAdaptation<AxeBarkHide.Config> {
     AxeFidelity.layer(p, AxesDeclarations.LAYER_BARK, next, graceTicks);
 
     if (next > current) {
-      addStat(p, "axe.bark-hide.stacks-gained", 1);
-      xp(p, getConfig().xpPerStack);
+      if (rewarded) {
+        addStat(p, "axe.bark-hide.stacks-gained", 1);
+        xp(p, getConfig().xpPerStack);
+      }
       cue(p.location().add(0D, 1D, 0D), new FxCue(AxesDeclarations.CUE_BARK_PLATE,
               FxArgs.builder().integer("stacks", next).id("block", OAK_WOOD).build()),
           FxPriority.TRANSITION, FxKind.AESTHETIC, p,
@@ -134,6 +157,25 @@ public class AxeBarkHide extends SimpleAdaptation<AxeBarkHide.Config> {
     if (refill) {
       p.setAbsorption(Math.max(p.absorption(), points));
     }
+  }
+
+  /** Ironbark: takes the bark absorption of {@code p} away and returns the whole hearts it still held. */
+  int spendHearts(PlayerRef p) {
+    UUID id = p.uuid();
+    int level = Math.max(1, getActiveLevel(p));
+    int stacks = currentStacks(states.get(id), System.currentTimeMillis(), getGracePeriodTicks(level) * 50L);
+    int hearts = (int) Math.floor(Math.min(p.absorption(), absorptionPoints(stacks)) / 2D);
+    if (hearts <= 0) {
+      return 0;
+    }
+    states.remove(id);
+    p.setAbsorption(Math.max(0D, p.absorption() - hearts * 2D));
+    if (!AxeFidelity.barkHide(p, 0, 0)) {
+      AdaptAttributeService.get().removeAll(p, getId().toString());
+    }
+    HudStatus.clear(id, this, HudGlyph.DURATION);
+    AxeFidelity.layer(p, AxesDeclarations.LAYER_BARK, 0, 1);
+    return hearts;
   }
 
   @Handle(priority = EventPriority.MONITOR)

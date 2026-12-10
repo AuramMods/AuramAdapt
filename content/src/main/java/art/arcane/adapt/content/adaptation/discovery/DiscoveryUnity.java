@@ -37,6 +37,7 @@ import art.arcane.adapt.api.player.SkillProgress;
 import art.arcane.adapt.api.text.Format;
 import art.arcane.adapt.api.text.Text;
 import art.arcane.adapt.api.text.TextFormat;
+import art.arcane.adapt.content.adaptation.discovery.upgraded.UnityPrime;
 import art.arcane.adapt.content.skill.DiscoveryDeclarations;
 import art.arcane.adapt.platform.advancement.AdvancementFrame;
 import art.arcane.adapt.platform.advancement.AdvancementVisibility;
@@ -46,7 +47,9 @@ import art.arcane.adapt.platform.event.Handle;
 import art.arcane.adapt.platform.event.player.PlayerExpChangeEvent;
 import art.arcane.adapt.platform.value.Id;
 
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -63,16 +66,26 @@ public class DiscoveryUnity extends SimpleAdaptation<DiscoveryUnity.Config> {
         .icon(Id.minecraft("experience_bottle"))
         .key("challenge_discovery_unity_5k")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("enchanting_table"))
             .key("challenge_discovery_unity_50k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_discovery_unity_5k", "discovery.unity.orbs-distributed", 5000, 400);
     registerMilestone("challenge_discovery_unity_50k", "discovery.unity.orbs-distributed", 50000, 1500);
+  }
+
+  @Override
+  public boolean scalesPastMaxLevel() {
+    return false;
+  }
+
+  /** The joint-effect values of Scholar, by placeholder. */
+  public Map<String, String> scholarValues() {
+    return Map.of("picks", Format.f((long) getConfig().scholarPicks));
   }
 
   @Override
@@ -93,14 +106,14 @@ public class DiscoveryUnity extends SimpleAdaptation<DiscoveryUnity.Config> {
     if (ap == null) {
       return;
     }
-    List<SkillProgress> skills = ap.skills();
+    List<SkillProgress> skills = Scholar.fed(this, p, ap.skills(), getConfig().scholarPicks);
     if (skills.isEmpty()) {
       return;
     }
 
     ThreadLocalRandom random = ThreadLocalRandom.current();
-    SkillProgress skill = skills.get(random.nextInt(skills.size()));
-    DiscoveryXpShare.feed(skill, getXPGained(getLevelPercent(getLevel(p)), random.nextInt(3) + 1), getId() + ":distribution");
+    SkillProgress skill = masterworked(p) ? Collections.min(skills, UnityPrime.LOWEST_FIRST) : skills.get(random.nextInt(skills.size()));
+    DiscoveryXpShare.feed(skill, getXPGained(getLevelPercent(getActiveLevel(p)), random.nextInt(3) + 1), getId() + ":distribution");
     double distributed = ap.stat("discovery.unity.orbs-distributed");
     ap.addStat("discovery.unity.orbs-distributed", 1);
 
@@ -129,6 +142,8 @@ public class DiscoveryUnity extends SimpleAdaptation<DiscoveryUnity.Config> {
   protected static class Config extends AdaptationConfig {
     @ConfigDoc(value = "Controls Xp Gained Multiplier for the Discovery Unity adaptation.", impact = "Higher values usually increase intensity, limits, or frequency; lower values reduce it.")
     double xpGainedMultiplier = 8;
+    @ConfigDoc(value = "Scholar Mastery: how many skills you can pick that Experimental Unity never feeds, at most 5.", impact = "Higher values let you steer more of Unity's XP.")
+    int scholarPicks = 5;
 
     public Config() {
       baseCost = 7;

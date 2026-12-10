@@ -48,7 +48,9 @@ import java.util.UUID;
 
 public class SeaborneBrineSkin extends SimpleAdaptation<SeaborneBrineSkin.Config> {
   public static final Id ID = Id.adapt("seaborne/brine_skin");
+  private static final Id POISON = Id.minecraft("poison");
   private final Map<UUID, Long> wetUntil = playerState();
+  private final Map<UUID, Long> wetAt = playerState();
   private final Cooldowns wetFx = cooldowns();
   private final Cooldowns reductionFx = cooldowns();
 
@@ -62,7 +64,7 @@ public class SeaborneBrineSkin extends SimpleAdaptation<SeaborneBrineSkin.Config
         .icon(Id.minecraft("kelp"))
         .key("challenge_seaborne_brine_72k")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
     registerMilestone("challenge_seaborne_brine_72k", "seaborne.brine-skin.wet-ticks", 72000, 400);
   }
@@ -92,15 +94,24 @@ public class SeaborneBrineSkin extends SimpleAdaptation<SeaborneBrineSkin.Config
         int level = getActiveLevel(player);
         if (level <= 0) {
           wetUntil.remove(id);
+          wetAt.remove(id);
           return;
         }
 
+        long at = System.currentTimeMillis();
         if (!SeaborneWet.isWet(player)) {
+          if (Tideguard.lingers(this, player, wetAt.get(id), at)) {
+            SeaborneWet.refreshRegeneration(player, getRegenAmplifier(level));
+          }
           return;
         }
 
-        wetUntil.put(id, System.currentTimeMillis() + getLingerMillis(level));
+        wetAt.put(id, at);
+        wetUntil.put(id, at + getLingerMillis(level));
         SeaborneWet.refreshRegeneration(player, getRegenAmplifier(level));
+        if (masterworked(player) && player.hasEffect(POISON)) {
+          player.removeEffect(POISON);
+        }
         addStat(player, "seaborne.brine-skin.wet-ticks", getInterval() / 50D);
         if (wetFx.isReady(id, 2000L)) {
           wetFx.mark(id);

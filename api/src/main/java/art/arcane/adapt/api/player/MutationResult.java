@@ -31,18 +31,24 @@ public interface MutationResult {
     UNMUTATED,
     /** A skill id names no registered skill. */
     UNKNOWN_SKILL,
-    /** A skill is disabled, vetoed, or has no mutation kit. */
+    /** A skill is disabled or vetoed. */
     UNAVAILABLE_SKILL,
     /** The lead and the partner are the same skill. */
     SAME_SKILL,
     /** One of the skills is already part of a mutation. */
     ALREADY_MUTATED,
+    /** One of the skills is masterworked, which rules out mutating it. */
+    MASTERWORKED,
     /** Unmutate was asked for a skill that is not part of a mutation. */
     NOT_MUTATED,
     /** One of the skills is below the level the server requires for a mutation. */
     LEVEL_TOO_LOW,
     /** The player already holds as many mutations as the server allows. */
     LIMIT_REACHED,
+    /** A skill registered no mutation kit, or its kit does not accept the other skill. */
+    INCOMPATIBLE,
+    /** The server's config denies this mutation. */
+    DENIED,
     /** A listener cancelled the event. */
     CANCELLED
   }

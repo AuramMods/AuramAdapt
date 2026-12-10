@@ -37,6 +37,8 @@ import art.arcane.adapt.api.hud.HudGlyph;
 import art.arcane.adapt.api.hud.HudStatus;
 import art.arcane.adapt.platform.advancement.AdvancementFrame;
 import art.arcane.adapt.platform.advancement.AdvancementVisibility;
+import art.arcane.adapt.platform.entity.EffectInstance;
+import art.arcane.adapt.platform.entity.LivingRef;
 import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.adapt.platform.event.EventPriority;
 import art.arcane.adapt.platform.event.Handle;
@@ -58,6 +60,7 @@ import art.arcane.adapt.content.skill.SwordsDeclarations;
 public class SwordsRiposteWindow extends SimpleAdaptation<SwordsRiposteWindow.Config> {
   public static final Id ID = Id.adapt("sword/riposte_window");
   private static final Rgb GOLD = Rgb.of(0xFFC94A);
+  private static final Id SLOWNESS = Id.minecraft("slowness");
   public final Map<UUID, Long> riposteUntil = playerState();
   private static final long CLIENT_GRACE_MILLIS = 100L;
   private static final Id EDGE_TINT = Id.adapt("screen/edge_tint");
@@ -72,12 +75,12 @@ public class SwordsRiposteWindow extends SimpleAdaptation<SwordsRiposteWindow.Co
         .icon(Id.minecraft("iron_sword"))
         .key("challenge_swords_riposte_200")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("diamond_sword"))
             .key("challenge_swords_riposte_2500")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_swords_riposte_200", "swords.riposte.ripostes-landed", 200, 400);
@@ -86,7 +89,7 @@ public class SwordsRiposteWindow extends SimpleAdaptation<SwordsRiposteWindow.Co
         .icon(Id.minecraft("shield"))
         .key("challenge_swords_riposte_3in5")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
   }
 
@@ -118,7 +121,10 @@ public class SwordsRiposteWindow extends SimpleAdaptation<SwordsRiposteWindow.Co
     }
 
     attacker = combat.attacker();
-    e.setDamage(e.damage() * (1D + getDamageBonus(combat.level())));
+    e.setDamage(e.damage() * (1D + getDamageBonus(combat.level())) * SingleCombat.riposte(this, attacker, combat.target()));
+    if (masterworked(attacker)) {
+      throwBack(attacker, combat.target());
+    }
     riposteUntil.remove(attacker.uuid());
     HudStatus.clear(attacker.uuid(), this, HudGlyph.DURATION);
     ringOf(attacker).end();
@@ -151,6 +157,18 @@ public class SwordsRiposteWindow extends SimpleAdaptation<SwordsRiposteWindow.Co
     }
   }
 
+  /** Masterwork: the riposte throws the attacker away from the player and slows it. */
+  private void throwBack(PlayerRef player, LivingRef target) {
+    Vec3 push = target.location().position().subtract(player.location().position()).withY(0D);
+    if (push.lengthSquared() < 1.0E-6D) {
+      push = player.location().direction().withY(0D);
+    }
+    Vec3 away = push.lengthSquared() < 1.0E-6D ? new Vec3(0D, 0D, 1D) : push.normalize();
+    target.setVelocity(away.multiply(getConfig().masterworkThrowSpeed).withY(getConfig().masterworkThrowLift));
+    target.addEffect(EffectInstance.of(SLOWNESS, (int) Math.max(1L, getConfig().masterworkSlowMillis / 50L),
+        getConfig().masterworkSlowAmplifier).withParticles(false));
+  }
+
   /** Whether the defender is blocking with a shield in either hand. */
   public static boolean shieldBlocking(PlayerRef defender) {
     return defender.isBlocking() && (BlockingShields.isShield(defender.inventory().offHand())
@@ -162,11 +180,23 @@ public class SwordsRiposteWindow extends SimpleAdaptation<SwordsRiposteWindow.Co
     return getActiveLevel(defender) > 0 && shieldBlocking(defender);
   }
 
-  private void armRiposte(PlayerRef defender) {
-    if (!arms(defender)) {
-      return;
-    }
+  /** Arms the riposte for a hit the defender parried with the blade alone; false when the adaptation is not learned. */
+  public boolean armParried(PlayerRef defender) {
     int level = getActiveLevel(defender);
+    if (level <= 0) {
+      return false;
+    }
+    arm(defender, level);
+    return true;
+  }
+
+  private void armRiposte(PlayerRef defender) {
+    if (arms(defender)) {
+      arm(defender, getActiveLevel(defender));
+    }
+  }
+
+  private void arm(PlayerRef defender, int level) {
 
     long now = System.currentTimeMillis();
     HudStatus.duration(defender.uuid(), this, now, getWindowMillis(level));
@@ -220,6 +250,14 @@ public class SwordsRiposteWindow extends SimpleAdaptation<SwordsRiposteWindow.Co
     double damageBonusFactor = 0.75;
     @ConfigDoc(value = "Controls Xp Per Buffed Damage for the Swords Riposte Window adaptation.", impact = "Higher values usually increase intensity, limits, or frequency; lower values reduce it.")
     double xpPerBuffedDamage = 1.8;
+    @ConfigDoc(value = "Masterwork: speed the riposte throws the attacker back with.", impact = "Higher values throw the attacker farther.")
+    double masterworkThrowSpeed = 1.05D;
+    @ConfigDoc(value = "Masterwork: upward lift of the riposte throw.", impact = "Higher values toss the attacker higher.")
+    double masterworkThrowLift = 0.35D;
+    @ConfigDoc(value = "Masterwork: how long the riposted attacker is slowed, in milliseconds.", impact = "Higher values keep it slow longer.")
+    long masterworkSlowMillis = 1500L;
+    @ConfigDoc(value = "Masterwork: slowness amplifier on the riposted attacker; 0 is Slowness I.", impact = "Higher values slow it more.")
+    int masterworkSlowAmplifier = 1;
 
     public Config() {
       baseCost = 2;

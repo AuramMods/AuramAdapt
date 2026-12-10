@@ -49,6 +49,7 @@ import art.arcane.adapt.api.motion.MotionTuning;
 import art.arcane.adapt.content.adaptation.agility.motion.AgilityMotionIds;
 import art.arcane.adapt.content.adaptation.agility.motion.MotionGrant;
 import art.arcane.adapt.content.fx.MotionRigs;
+import art.arcane.adapt.content.skill.SkillAgility;
 import art.arcane.adapt.platform.advancement.AdvancementFrame;
 import art.arcane.adapt.platform.advancement.AdvancementVisibility;
 import art.arcane.adapt.platform.entity.GameMode;
@@ -93,7 +94,7 @@ public class AgilityWallJump extends SimpleAdaptation<AgilityWallJump.Config> {
         .icon(Id.minecraft("ladder"))
         .key("challenge_agility_wall_jump_500")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
     registerAdvancement(AdaptAdvancement.builder()
         .icon(Id.minecraft("feather"))
@@ -117,10 +118,12 @@ public class AgilityWallJump extends SimpleAdaptation<AgilityWallJump.Config> {
       return;
     }
     int level = kernel.level(p.uuid());
-    int max = getMaxJumps(level);
+    int max = maxJumps(p, level);
     int used = max - Math.max(0, result.state().charges() - result.chargeSpend());
     HudStatus.charges(p.uuid(), this, max - used, max);
+    rearmOnKick(p);
     addStat(p, "agility.wall-jump.air-jumps", 1);
+    SkillAgility.flow(this, p, "wall-jump");
     if (used >= 5 && AdaptApi.settings().advancements()
         && !getPlayer(p).isGranted(getId(), "challenge_agility_parkour_master")) {
       getPlayer(p).grant(getId(), "challenge_agility_parkour_master");
@@ -131,7 +134,7 @@ public class AgilityWallJump extends SimpleAdaptation<AgilityWallJump.Config> {
     if (!p.isOnGround() || !kernel.granted(p.uuid())) {
       return;
     }
-    int max = getMaxJumps(kernel.level(p.uuid()));
+    int max = maxJumps(p, kernel.level(p.uuid()));
     if (kernel.state(p).charges() < max) {
       kernel.charge(p, max, 0);
       HudStatus.clear(p.uuid(), this, HudGlyph.CHARGES);
@@ -210,6 +213,15 @@ public class AgilityWallJump extends SimpleAdaptation<AgilityWallJump.Config> {
     return (int) (level + (level / Math.max(1D, getConfig().maxJumpsLevelBonusDivisor)));
   }
 
+  private int maxJumps(PlayerRef p, int level) {
+    return getMaxJumps(level) + Freerunner.grabs(this, p);
+  }
+
+  /** Wall grabs the Freerunner Mastery adds. */
+  public int getFreerunnerGrabs() {
+    return getConfig().freerunnerGrabs;
+  }
+
   private double getJumpHeight(int level) {
     return getConfig().jumpHeightBase + (getLevelPercent(level) * getConfig().jumpHeightBonusLevelMultiplier);
   }
@@ -273,7 +285,7 @@ public class AgilityWallJump extends SimpleAdaptation<AgilityWallJump.Config> {
 
     Double j = airjumps.get(id);
 
-    if (j != null && j - 0.25 >= getMaxJumps(level)) {
+    if (j != null && j - 0.25 >= maxJumps(p, level)) {
       if (latch.release(p)) {
         fx(p.location(), FxPriority.TRANSITION, FxKind.AESTHETIC, p)
             .burst(Particles.SMOKE, 4, 0.15D)
@@ -302,7 +314,7 @@ public class AgilityWallJump extends SimpleAdaptation<AgilityWallJump.Config> {
     }
 
     if (latch.hold(p, stickBlock)) {
-      publishJumps(id, level, airjumps.getOrDefault(id, 0D));
+      publishJumps(p, level, airjumps.getOrDefault(id, 0D));
     }
     Double vv = airjumps.get(id);
     vv = vv == null ? 0 : vv;
@@ -318,13 +330,13 @@ public class AgilityWallJump extends SimpleAdaptation<AgilityWallJump.Config> {
       stickBlock = latch.findWall(p);
     }
     double currentJumps = airjumps.getOrDefault(id, 0D);
-    if (level <= 0 || stickBlock == null || currentJumps - 0.25D >= getMaxJumps(level)) {
+    if (level <= 0 || stickBlock == null || currentJumps - 0.25D >= maxJumps(p, level)) {
       latch.release(p);
       return;
     }
 
     double nextJumps = currentJumps + 1D;
-    if (nextJumps - 0.25D > getMaxJumps(level)) {
+    if (nextJumps - 0.25D > maxJumps(p, level)) {
       latch.release(p);
       return;
     }
@@ -340,17 +352,31 @@ public class AgilityWallJump extends SimpleAdaptation<AgilityWallJump.Config> {
     }
     p.setVelocity(launch);
     airjumps.put(id, nextJumps);
-    publishJumps(id, level, nextJumps);
+    publishJumps(p, level, nextJumps);
 
     int jumpCount = (int) Math.floor(nextJumps);
-    int cloudCount = Math.max(2, Math.min(6, getMaxJumps(level) - jumpCount + 1));
+    int cloudCount = Math.max(2, Math.min(6, maxJumps(p, level) - jumpCount + 1));
     float kickPitch = (float) Math.min(2.0D, 0.8D + (jumpCount * 0.12D));
     latch.kick(p, stickBlock, cloudCount, kickPitch);
+    rearmOnKick(p);
     addStat(p, "agility.wall-jump.air-jumps", 1);
+    SkillAgility.flow(this, p, "wall-jump");
     if (nextJumps >= 5D && AdaptApi.settings().advancements()
         && !getPlayer(p).isGranted(getId(), "challenge_agility_parkour_master")) {
       getPlayer(p).grant(getId(), "challenge_agility_parkour_master");
     }
+  }
+
+  /** A masterworked kick gives back one Air Dash charge and the Agility air jump. */
+  private void rearmOnKick(PlayerRef p) {
+    if (!masterworked(p)) {
+      return;
+    }
+    if (getSkill() instanceof SkillAgility agility) {
+      agility.rearmAirJump(p);
+    }
+    AdaptApi.content().adaptation(AgilityAirDash.ID).filter(AgilityAirDash.class::isInstance)
+        .map(AgilityAirDash.class::cast).ifPresent((AgilityAirDash dash) -> dash.refundCharge(p));
   }
 
   private boolean isBackwardLaunch(PlayerRef p) {
@@ -379,9 +405,9 @@ public class AgilityWallJump extends SimpleAdaptation<AgilityWallJump.Config> {
     return !sneaking && latched;
   }
 
-  private void publishJumps(UUID id, int level, double used) {
-    int max = getMaxJumps(level);
-    HudStatus.charges(id, this, Math.max(0, (int) Math.floor(max + 0.25D - used)), max);
+  private void publishJumps(PlayerRef p, int level, double used) {
+    int max = maxJumps(p, level);
+    HudStatus.charges(p.uuid(), this, Math.max(0, (int) Math.floor(max + 0.25D - used)), max);
   }
 
   private void clearJumps(UUID id) {
@@ -419,6 +445,8 @@ public class AgilityWallJump extends SimpleAdaptation<AgilityWallJump.Config> {
     double inputMovementThreshold = 0.0025;
     @ConfigDoc(value = "Controls Input Window Ms for the Agility Wall Jump adaptation.", impact = "Higher values usually increase intensity, limits, or frequency; lower values reduce it.")
     long inputWindowMs = 450;
+    @ConfigDoc(value = "Freerunner Mastery: wall grabs added to Wall Jump's own before the player must land.", impact = "Higher values allow longer wall-jump chains.")
+    int freerunnerGrabs = 2;
 
     public Config() {
       baseCost = 3;

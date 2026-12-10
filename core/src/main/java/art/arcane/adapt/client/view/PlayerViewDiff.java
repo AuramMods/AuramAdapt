@@ -54,6 +54,8 @@ public final class PlayerViewDiff {
     cleared.sort(null);
 
     PlayerAccess access = before.access().equals(after.access()) ? null : after.access();
-    return new PlayerDelta(header, skills, levels, preferences, cleared, access);
+    return new PlayerDelta(header, skills, levels, preferences, cleared, access,
+        before.masteries().equals(after.masteries()) ? null : after.masteries(),
+        before.capstones().equals(after.capstones()) ? null : after.capstones());
   }
 }

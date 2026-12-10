@@ -67,6 +67,18 @@ public class HerbalismRootedFooting extends SimpleAdaptation<HerbalismRootedFoot
       Id.minecraft("dirt"),
       Id.minecraft("rooted_dirt")
   );
+  /** Ground a masterworked Rooted Footing also softens falls on. */
+  private static final Set<Id> MASTERWORK_GROUND = Set.of(
+      Id.minecraft("sand"),
+      Id.minecraft("red_sand"),
+      Id.minecraft("gravel"),
+      Id.minecraft("clay"),
+      Id.minecraft("mud"),
+      Id.minecraft("crimson_nylium"),
+      Id.minecraft("warped_nylium"),
+      Id.minecraft("soul_sand"),
+      Id.minecraft("soul_soil")
+  );
   public static final PlayerPreference<CommonPreferences.Toggle> FARMLAND = CommonPreferences.toggle("farmland", Text.key("adapt.herbalism.preferences.herbalismrootedfooting.farmland"), CommonPreferences.Toggle.ON);
   public static final PlayerPreference<CommonPreferences.Toggle> FALL = CommonPreferences.toggle("fall-conversion", Text.key("adapt.herbalism.preferences.herbalismrootedfooting.fall-conversion"), CommonPreferences.Toggle.ON);
   public static final PlayerPreference<CommonPreferences.Toggle> FOOD_RESERVE = CommonPreferences.toggle("food-reserve", Text.key("adapt.herbalism.preferences.herbalismrootedfooting.food-reserve"), CommonPreferences.Toggle.OFF);
@@ -82,7 +94,7 @@ public class HerbalismRootedFooting extends SimpleAdaptation<HerbalismRootedFoot
         .icon(Id.minecraft("farmland"))
         .key("challenge_herbalism_rooted_500")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
     registerMilestone("challenge_herbalism_rooted_500", "herbalism.rooted-footing.farmland-saved", 500, 300);
   }
@@ -199,7 +211,8 @@ public class HerbalismRootedFooting extends SimpleAdaptation<HerbalismRootedFoot
   }
 
   private boolean isNatureGround(PlayerRef p) {
-    return NATURE_GROUND.contains(p.world().blockAt(p.location().add(0, -1, 0)).type());
+    Id ground = p.world().blockAt(p.location().add(0, -1, 0)).type();
+    return NATURE_GROUND.contains(ground) || (masterworked(p) && MASTERWORK_GROUND.contains(ground));
   }
 
   public double getFallAbsorb(int level) {

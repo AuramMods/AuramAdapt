@@ -1,5 +1,6 @@
 package art.arcane.adapt.content.mutation.pairs.excavation;
 
+import art.arcane.adapt.api.content.ReceiveCancelledEvents;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
 import art.arcane.adapt.api.content.StatLines;
@@ -8,6 +9,7 @@ import art.arcane.adapt.api.mutation.MutationSlot;
 import art.arcane.adapt.api.mutation.Outcome;
 import art.arcane.adapt.api.text.Format;
 import art.arcane.adapt.api.world.UseTimePort;
+import art.arcane.adapt.content.adaptation.excavation.upgraded.Landshaper;
 import art.arcane.adapt.content.adaptation.ranged.ShotFilter;
 import art.arcane.adapt.content.mutation.pairs.PairAbility;
 import art.arcane.adapt.platform.entity.LivingRef;
@@ -38,6 +40,7 @@ public final class FoxholeDraw extends PairAbility<FoxholeDraw.Config> {
 
   public FoxholeDraw(MutationSlot slot) {
     super(slot, Config.class, Id.minecraft("arrow"));
+    requires(Landshaper.ID);
   }
 
   @Override
@@ -58,11 +61,12 @@ public final class FoxholeDraw extends PairAbility<FoxholeDraw.Config> {
   }
 
   /** Drawing a bow inside the foxhole draws faster on the client and server together, where use speed is shared. */
+  @ReceiveCancelledEvents
   @Handle(priority = EventPriority.MONITOR)
   public void on(PlayerInteractEvent e) {
     PlayerRef player = e.player();
     ItemRef item = e.item();
-    if (!e.action().isRightClick() || !ShotFilter.launcher(getConfig().launchers, item) || shafts.inside(player) == null) {
+    if (!e.startsItemUse() || !ShotFilter.launcher(getConfig().launchers, item) || shafts.inside(player) == null) {
       return;
     }
     int level = getActiveLevel(player);

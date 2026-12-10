@@ -1,8 +1,10 @@
 package art.arcane.adapt.api.hud;
 
 import art.arcane.adapt.api.content.Adaptation;
+import art.arcane.adapt.api.content.Skill;
 import art.arcane.adapt.api.internal.Engine;
 import art.arcane.adapt.api.text.Text;
+import art.arcane.adapt.api.text.TextFormat;
 import art.arcane.adapt.platform.entity.PlayerRef;
 import org.jetbrains.annotations.ApiStatus;
 
@@ -29,6 +31,11 @@ public final class HudStatus {
   /** A short line above the hotbar. */
   public static void show(PlayerRef player, String message) {
     Engine.bridge().hud().actionBar(player, null, message);
+  }
+
+  /** A localized notice that keeps trusted markup available to the native client. */
+  public static void showLocalizedNotice(PlayerRef player, TextFormat style, Text message) {
+    Engine.bridge().hud().localizedNotice(player, style.toString(), message);
   }
 
   /** A low-priority line that stays until cleared or replaced, such as "Stealth: hidden". One per adaptation. */
@@ -96,6 +103,21 @@ public final class HudStatus {
   /** Removes the {@code glyph} that {@code source} shows the player. */
   public static void clear(UUID player, Adaptation<?> source, HudGlyph glyph) {
     Engine.bridge().hud().clearGlyph(player, source, glyph);
+  }
+
+  /** The cooldown of a skill's masterwork perk, started at {@code startedAtMillis}, wall time. */
+  public static boolean perkCooldown(UUID player, Skill<?> source, long startedAtMillis, long durationMillis) {
+    return Engine.bridge().hud().perkGlyph(player, source, HudGlyph.COOLDOWN, 0, 0, startedAtMillis, durationMillis);
+  }
+
+  /** What a skill's masterwork perk has stored, {@code stacks} of {@code maxStacks}, until cleared. */
+  public static boolean perkStored(UUID player, Skill<?> source, int stacks, int maxStacks) {
+    return Engine.bridge().hud().perkGlyph(player, source, HudGlyph.DURATION, stacks, maxStacks, 0L, 0L);
+  }
+
+  /** Removes the {@code glyph} that the masterwork perk of {@code source} shows the player. */
+  public static void clearPerk(UUID player, Skill<?> source, HudGlyph glyph) {
+    Engine.bridge().hud().clearPerkGlyph(player, source, glyph);
   }
 
   /** Whether the player's client draws glyphs. */

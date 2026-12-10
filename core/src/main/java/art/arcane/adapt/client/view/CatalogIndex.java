@@ -1,10 +1,12 @@
 package art.arcane.adapt.client.view;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Lookups over one {@link CatalogView}, and what the chest menus would show a player as the server reported it in
@@ -45,6 +47,7 @@ public final class CatalogIndex {
     return skills.get(id);
   }
 
+  /** The adaptation with that id; null when the catalog does not know it. */
   public AdaptationView adaptation(String id) {
     return adaptations.get(id);
   }
@@ -54,13 +57,18 @@ public final class CatalogIndex {
     return shown.get(id);
   }
 
+  /** Whether the page of the adaptation's skill shows it to the player. */
+  public boolean shows(PlayerView player, AdaptationView entry) {
+    return access(player).shows(entry.skillId(), entry.id());
+  }
+
   public List<AdaptationView> adaptations() {
     return List.copyOf(adaptations.values());
   }
 
   /** Display name of an adaptation, or its id when the catalog does not know it. */
   public String adaptationName(String id) {
-    AdaptationView adaptation = adaptations.get(id);
+    AdaptationView adaptation = adaptation(id);
     return adaptation == null ? id : adaptation.name();
   }
 
@@ -125,15 +133,42 @@ public final class CatalogIndex {
     return level == null ? 0 : Math.max(0, level);
   }
 
-  /** How many of a skill's adaptations the player holds: the power that skill uses, one per adaptation. */
+  /**
+   * The level {@code adaptation} acts at for a player holding it at {@code level}: raised by the masterwork bonus of its
+   * skill as the server raises it, past the max level only when its bonus counts there. Setting choices unlock at it and
+   * masterwork bonus pips run up to it; costs, refunds and learned pips keep reading {@code level}.
+   */
+  public int effectLevel(PlayerView player, AdaptationView adaptation, int level) {
+    SkillLineView line = line(player, adaptation.skillId());
+    if (level <= 0 || line == null || !line.masterwork().masterworked()) {
+      return level;
+    }
+    MasterworkView rules = catalog.masterwork();
+    MasterworkView.Entry entry = rules.entry(adaptation.skillId());
+    MasterworkView.Gain gain = entry == null ? null : entry.gain(adaptation.id());
+    return gain != null && gain.pastMax() ? level + rules.bonusLevels() : rules.boostedLevel(level, adaptation.maxLevel());
+  }
+
+  /** Whether the player bought the Mastery {@code masteryId}. */
+  public static boolean bought(PlayerView player, String masteryId) {
+    return player != null && player.masteries().contains(masteryId);
+  }
+
+  /** Whether the player bought the capstone of {@code skillId}. */
+  public static boolean capstone(PlayerView player, String skillId) {
+    return player != null && player.capstones().contains(skillId);
+  }
+
+  /** The power a skill uses: one per held adaptation, and one per bought Mastery however many of its members are held. */
   public static int powerUsed(PlayerView player, SkillView skill) {
-    int held = 0;
+    Set<String> slots = new HashSet<>();
     for (AdaptationView adaptation : skill.adaptations()) {
       if (level(player, adaptation.id()) > 0) {
-        held++;
+        MasteryView mastery = skill.masteryOf(adaptation.id());
+        slots.add(mastery != null && bought(player, mastery.id()) ? mastery.id() : adaptation.id());
       }
     }
-    return held;
+    return slots.size();
   }
 
   /** The value a preference resolves to for the player, or its default when the player view does not list it. */

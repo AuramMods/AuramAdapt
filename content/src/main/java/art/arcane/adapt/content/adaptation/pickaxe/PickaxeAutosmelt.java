@@ -68,12 +68,12 @@ public class PickaxeAutosmelt extends SimpleAdaptation<PickaxeAutosmelt.Config> 
         .icon(Id.minecraft("furnace"))
         .key("challenge_pickaxe_autosmelt_1k")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("blast_furnace"))
             .key("challenge_pickaxe_autosmelt_25k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_pickaxe_autosmelt_1k", "pickaxe.autosmelt.ores-smelted", 1000, 400);
@@ -170,6 +170,11 @@ public class PickaxeAutosmelt extends SimpleAdaptation<PickaxeAutosmelt.Config> 
   }
 
   @Override
+  public boolean scalesPastMaxLevel() {
+    return false;
+  }
+
+  @Override
   public void addStats(int level, StatLines v) {
     v.addLore(TextFormat.GREEN + Text.key("adapt.pickaxe.auto_smelt.lore1").resolve());
     statLore(v, TextFormat.GREEN, "", level * 1.25, 2);
@@ -202,6 +207,11 @@ public class PickaxeAutosmelt extends SimpleAdaptation<PickaxeAutosmelt.Config> 
 
     if (!replaceRawDrops(e, ore, this, context.level())) {
       return;
+    }
+    if (masterworked(p)) {
+      for (ItemEntityRef item : e.items()) {
+        item.setInvulnerable(true);
+      }
     }
     addStat(p, "pickaxe.autosmelt.ores-smelted", 1);
   }

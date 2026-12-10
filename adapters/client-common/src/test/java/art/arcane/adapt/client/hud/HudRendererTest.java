@@ -239,7 +239,7 @@ class HudRendererTest {
         HudRenderer renderer = new HudRenderer(model, TEXT);
         HudFakes.Draw empty = new HudFakes.Draw(640, 360, 2.0, true);
         model.player(new art.arcane.adapt.client.view.PlayerView(new art.arcane.adapt.client.view.PlayerHeader(1, 0.0, 0, 1, 0),
-                List.of(new art.arcane.adapt.client.view.SkillLineView("agility", 400, 4, 0.4, 5, 0)), java.util.Map.of(), List.of(),
+                List.of(new art.arcane.adapt.client.view.SkillLineView("agility", 400, 4, 0.4, 5, 0, art.arcane.adapt.client.view.MasterworkState.HIDDEN)), java.util.Map.of(), List.of(),
                 art.arcane.adapt.client.view.PlayerAccess.NONE));
         renderer.render(empty, HudDefaults.layout());
         assertFalse(renderer.placed("skills").drawn());
@@ -301,7 +301,7 @@ class HudRendererTest {
         HudFakes.Clock clock = new HudFakes.Clock();
         HudModel model = new HudModel(clock);
         model.player(new art.arcane.adapt.client.view.PlayerView(new art.arcane.adapt.client.view.PlayerHeader(1, 0.0, 0, 1, 0),
-                List.of(new art.arcane.adapt.client.view.SkillLineView("agility", 400, 7, 0.4, 5, 0)), java.util.Map.of(), List.of(),
+                List.of(new art.arcane.adapt.client.view.SkillLineView("agility", 400, 7, 0.4, 5, 0, art.arcane.adapt.client.view.MasterworkState.HIDDEN)), java.util.Map.of(), List.of(),
                 art.arcane.adapt.client.view.PlayerAccess.NONE));
         HudProfile profile = HudDefaults.profile("P");
         HudWidgetConfig skills = profile.widget("skills");
@@ -396,6 +396,34 @@ class HudRendererTest {
         List<String> texts = draw.texts();
         assertTrue(texts.indexOf("ambient") >= 0 && texts.indexOf("title") >= 0);
         assertEquals(NoticeWidget.LINE_HEIGHT + NoticeWidget.EMPHASIZED_HEIGHT, renderer.placed("notices").box().height(), 1e-6);
+    }
+
+    @Test
+    void richNoticeMeasuresAndDrawsTheSameResolvedTextInFullAndCompactLayouts() {
+        HudFakes.Clock clock = new HudFakes.Clock();
+        String localized = "§bActive: Swiftness (1/3)";
+        HudModel rich = new HudModel(clock, ignored -> localized);
+        HudModel plain = new HudModel(clock);
+        rich.publish(new ServerFrame.HudPublish("adapt:notice", 90, 5000L, List.of(),
+                "§bActive: item.minecraft.potion.effect.swiftness (1/3)", "{\"translate\":\"potion\"}"));
+        plain.publish(new ServerFrame.HudPublish("adapt:notice", 90, 5000L, List.of(), localized));
+        clock.advance(500L);
+
+        for (boolean compact : List.of(false, true)) {
+            int width = compact ? 350 : 640;
+            int height = compact ? 210 : 360;
+            HudRenderer actual = new HudRenderer(rich, TEXT);
+            HudRenderer expected = new HudRenderer(plain, TEXT);
+            HudFakes.Draw actualDraw = new HudFakes.Draw(width, height, 2.0, true);
+            HudFakes.Draw expectedDraw = new HudFakes.Draw(width, height, 2.0, true);
+            actual.render(actualDraw, HudDefaults.layout());
+            expected.render(expectedDraw, HudDefaults.layout());
+            assertTrue(actual.placed("notices").drawn());
+            assertEquals(compact, actual.placed("notices").compact());
+            assertEquals(expected.placed("notices").box().width(), actual.placed("notices").box().width());
+            assertEquals(expectedDraw.texts(), actualDraw.texts());
+            assertTrue(actualDraw.texts().stream().anyMatch(text -> text.contains("Swiftness")));
+        }
     }
 
     @Test

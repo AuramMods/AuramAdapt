@@ -45,6 +45,7 @@ public final class DissectedGear extends PairAbility<DissectedGear.Config> {
 
   public DissectedGear(MutationSlot slot) {
     super(slot, Config.class, Id.minecraft("writable_book"));
+    requires(DiscoveryFieldNotes.ID);
   }
 
   @Override
@@ -59,7 +60,7 @@ public final class DissectedGear extends PairAbility<DissectedGear.Config> {
     super.unregister();
   }
 
-  @Handle(priority = EventPriority.MONITOR, ignoreCancelled = false)
+  @Handle(priority = EventPriority.MONITOR)
   public void on(PlayerQuitEvent e) {
     LocalDate today = LocalDate.now();
     tallies.values().removeIf((Tally tally) -> !tally.counts(today));

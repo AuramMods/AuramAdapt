@@ -20,7 +20,9 @@ package art.arcane.adapt.content.skill;
 
 import art.arcane.adapt.api.advancement.AdaptAdvancement;
 import art.arcane.adapt.api.config.ConfigDoc;
+import art.arcane.adapt.api.content.Adaptation;
 import art.arcane.adapt.api.content.Cooldowns;
+import art.arcane.adapt.api.content.Mastery;
 import art.arcane.adapt.api.content.SimpleSkill;
 import art.arcane.adapt.api.content.SkillConfig;
 import art.arcane.adapt.api.content.XpSource;
@@ -30,10 +32,13 @@ import art.arcane.adapt.api.fx.Particles;
 import art.arcane.adapt.api.fx.Sounds;
 import art.arcane.adapt.api.mutation.MutationKit;
 import art.arcane.adapt.api.mutation.SoundPalette;
+import art.arcane.adapt.api.text.Format;
 import art.arcane.adapt.api.text.Text;
 import art.arcane.adapt.api.xp.CombatXp;
 import art.arcane.adapt.api.xp.MobOrigin;
 import art.arcane.adapt.content.adaptation.chronos.ChronosInstantRecall;
+import art.arcane.adapt.content.adaptation.rift.Blinkstrider;
+import art.arcane.adapt.content.adaptation.rift.LastDoor;
 import art.arcane.adapt.content.adaptation.rift.RiftAccess;
 import art.arcane.adapt.content.adaptation.rift.RiftBlink;
 import art.arcane.adapt.content.adaptation.rift.RiftConduit;
@@ -69,7 +74,18 @@ import art.arcane.adapt.platform.event.player.PlayerTeleportEvent;
 import art.arcane.adapt.platform.value.Id;
 import art.arcane.adapt.platform.value.Rgb;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import art.arcane.adapt.api.AdaptApi;
+import art.arcane.adapt.platform.data.DataCodecs;
+import art.arcane.adapt.platform.data.DataKey;
+import art.arcane.adapt.platform.event.player.InteractAction;
+import art.arcane.adapt.platform.event.player.PlayerInteractEvent;
+import art.arcane.adapt.platform.item.ItemRef;
+import art.arcane.adapt.platform.value.Loc;
+import art.arcane.adapt.platform.world.BlockRef;
+import java.util.UUID;
+import java.util.stream.Collectors;
 import art.arcane.adapt.api.fx.FxCue;
 import art.arcane.adapt.api.fx.FxEmitter;
 import art.arcane.adapt.content.adaptation.rift.RiftCues;
@@ -85,6 +101,8 @@ public class SkillRift extends SimpleSkill<SkillRift.Config> {
   private static final Id ENDER_PEARL = Id.minecraft("ender_pearl");
   private static final Id EYE_OF_ENDER = Id.minecraft("eye_of_ender");
   private static final Id END_CRYSTAL = Id.minecraft("end_crystal");
+  /** Marks an end crystal a player placed: breaking it pays no Rift XP. */
+  private static final DataKey<Byte> PLACED_CRYSTAL = DataKey.adapt("rift_placed_crystal", DataCodecs.BYTE);
   private static final Id ENDERMAN = Id.minecraft("enderman");
   private static final Id ENDERMITE = Id.minecraft("endermite");
   private static final Id ENDER_DRAGON = Id.minecraft("ender_dragon");
@@ -129,17 +147,17 @@ public class SkillRift extends SimpleSkill<SkillRift.Config> {
         .icon(Id.minecraft("ender_pearl"))
         .key("challenge_rift_50")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("ender_eye"))
             .key("challenge_rift_500")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .child(AdaptAdvancement.builder()
                 .icon(Id.minecraft("end_crystal"))
                 .key("challenge_rift_5k")
                 .frame(AdvancementFrame.CHALLENGE)
-                .visibility(AdvancementVisibility.VANILLA)
+                .visibility(AdvancementVisibility.PARENT_GRANTED)
                 .build())
             .build())
         .build());
@@ -152,12 +170,12 @@ public class SkillRift extends SimpleSkill<SkillRift.Config> {
         .icon(Id.minecraft("ender_pearl"))
         .key("challenge_rift_pearls_50")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("ender_eye"))
             .key("challenge_rift_pearls_500")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_rift_pearls_50", "rift.ender.pearls", 50, () -> getConfig().challengeRiftReward);
@@ -168,12 +186,12 @@ public class SkillRift extends SimpleSkill<SkillRift.Config> {
         .icon(Id.minecraft("ender_pearl"))
         .key("challenge_rift_enderman_50")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("end_stone"))
             .key("challenge_rift_enderman_500")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_rift_enderman_50", "rift.enderman.kills", 50, () -> getConfig().challengeRiftReward);
@@ -184,12 +202,12 @@ public class SkillRift extends SimpleSkill<SkillRift.Config> {
         .icon(Id.minecraft("dragon_breath"))
         .key("challenge_rift_dragon_500")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("dragon_head"))
             .key("challenge_rift_dragon_5k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_rift_dragon_500", "rift.dragon.damage", 500, () -> getConfig().challengeRiftReward);
@@ -200,16 +218,20 @@ public class SkillRift extends SimpleSkill<SkillRift.Config> {
         .icon(Id.minecraft("end_crystal"))
         .key("challenge_rift_crystal_10")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("beacon"))
             .key("challenge_rift_crystal_100")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_rift_crystal_10", "rift.crystals.destroyed", 10, () -> getConfig().challengeRiftReward);
     registerMilestone("challenge_rift_crystal_100", "rift.crystals.destroyed", 100, () -> getConfig().challengeRiftReward * 3);
+    registerMastery(Blinkstrider.ID, Text.key("adapt.skill.rift.mastery.blinkstrider"), Blinkstrider.MEMBERS,
+        new Mastery.Voice(Sounds.ENTITY_ENDERMAN_TELEPORT, 0.7F));
+    registerMastery(LastDoor.ID, Text.key("adapt.skill.rift.mastery.last_door"), LastDoor.MEMBERS,
+        new Mastery.Voice(Sounds.ENTITY_ILLUSIONER_MIRROR_MOVE, 0.9F));
   }
 
   @Handle(priority = EventPriority.MONITOR)
@@ -253,10 +275,46 @@ public class SkillRift extends SimpleSkill<SkillRift.Config> {
     });
   }
 
+  /** Masterwork perk: how many Rift Blink charges a masterworked player holds. */
+  public int blinkCharges() {
+    return Math.max(1, getConfig().masterworkBlinkCharges);
+  }
+
+  /** Masterwork perk: damage a blink deals to each creature on its line. */
+  public double blinkLineDamage() {
+    return Math.max(0D, getConfig().masterworkBlinkLineDamage);
+  }
+
+  /** Masterwork perk: ticks a creature on a blink's line glows. */
+  public int blinkGlowTicks() {
+    return Math.max(0, getConfig().masterworkBlinkGlowTicks);
+  }
+
+  @Override
+  public Map<String, String> masterworkPerkValues() {
+    return Map.of("charges", String.valueOf(blinkCharges()), "damage", Format.f(blinkLineDamage(), 1),
+        "time", Format.duration(blinkGlowTicks() * 50D, 0));
+  }
+
+  @Override
+  public Map<String, String> masteryPerkValues(Id mastery) {
+    for (Adaptation<?> adaptation : getAdaptations()) {
+      if (Blinkstrider.ID.equals(mastery) && adaptation instanceof RiftResist resist) {
+        return Map.of("time", Format.duration(resist.blinkstriderResistanceTicks() * 50D, 0));
+      }
+      if (LastDoor.ID.equals(mastery) && adaptation instanceof RiftVoidSkin skin) {
+        return Map.of("time", Format.duration(skin.lastDoorInvisibleTicks() * 50D, 0));
+      }
+    }
+    return Map.of();
+  }
+
   private void handleEntityDamageByEntity(PlayerRef p, EntityDamageByEntityEvent event) {
     EntityRef entity = event.entity();
     if (entity.type().equals(END_CRYSTAL)) {
-      rewardEndCrystalDestruction(p, entity);
+      if (!entity.data().has(PLACED_CRYSTAL)) {
+        rewardEndCrystalDestruction(p, entity);
+      }
       return;
     }
 
@@ -300,6 +358,32 @@ public class SkillRift extends SimpleSkill<SkillRift.Config> {
     });
   }
 
+  /** Tags the crystal a right-click with an end crystal places, on the tick after it spawns. */
+  @Handle(priority = EventPriority.MONITOR)
+  public void on(PlayerInteractEvent e) {
+    BlockRef base = e.clickedBlock();
+    ItemRef held = e.item();
+    if (e.action() != InteractAction.RIGHT_CLICK_BLOCK || base == null || held == null
+        || !END_CRYSTAL.equals(held.type())) {
+      return;
+    }
+    Loc spot = base.location().add(0.5D, 1D, 0.5D);
+    Set<UUID> present = crystalsAt(spot).stream().map(EntityRef::uuid).collect(Collectors.toSet());
+    AdaptApi.scheduler().runAt(spot, () -> {
+      for (EntityRef crystal : crystalsAt(spot)) {
+        if (!present.contains(crystal.uuid())) {
+          crystal.data().set(PLACED_CRYSTAL, (byte) 1);
+        }
+      }
+    }, 1L);
+  }
+
+  private static List<EntityRef> crystalsAt(Loc spot) {
+    return spot.world().nearbyEntities(spot.position(), 1D, 1D, 1D).stream()
+        .filter((EntityRef entity) -> END_CRYSTAL.equals(entity.type()))
+        .toList();
+  }
+
   @Handle(priority = EventPriority.MONITOR)
   public void on(EntityDamageByEntityEvent e) {
     if (e.damager() instanceof PlayerRef p) {
@@ -309,7 +393,7 @@ public class SkillRift extends SimpleSkill<SkillRift.Config> {
     }
   }
 
-  @Handle(priority = EventPriority.MONITOR, ignoreCancelled = false)
+  @Handle(priority = EventPriority.MONITOR)
   public void on(EntityDeathEvent e) {
     LivingRef victim = e.entity();
     PlayerRef p = victim.killer();
@@ -334,6 +418,12 @@ public class SkillRift extends SimpleSkill<SkillRift.Config> {
 
 
   protected static class Config extends SkillConfig {
+    @ConfigDoc(value = "Masterwork: Rift Blink charges a masterworked player holds.", impact = "Higher values allow more blinks in a row before waiting.")
+    int masterworkBlinkCharges = 3;
+    @ConfigDoc(value = "Masterwork: damage a blink deals to each creature on its line.", impact = "Higher values make blinking through creatures hurt more.")
+    double masterworkBlinkLineDamage = 4D;
+    @ConfigDoc(value = "Masterwork: ticks a creature on a blink's line glows.", impact = "Higher values keep creatures marked longer.")
+    int masterworkBlinkGlowTicks = 60;
     @ConfigDoc(value = "Controls Destroy End Crystal XP for the Rift skill.", impact = "Higher values usually increase intensity, limits, or frequency; lower values reduce it.")
     double destroyEndCrystalXP = 250;
     @ConfigDoc(value = "Controls Damage Enderman XPMultiplier for the Rift skill.", impact = "Higher values usually increase intensity, limits, or frequency; lower values reduce it.")

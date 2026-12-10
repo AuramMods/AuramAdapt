@@ -14,6 +14,7 @@ import art.arcane.adapt.api.mutation.MutationSlot;
 import art.arcane.adapt.api.mutation.Outcome;
 import art.arcane.adapt.api.text.Format;
 import art.arcane.adapt.content.adaptation.enchanting.EnchantingSoulVault;
+import art.arcane.adapt.content.adaptation.axe.upgraded.Worldsplitter;
 import art.arcane.adapt.content.mutation.pairs.PairAbility;
 import art.arcane.adapt.content.skill.AxesDeclarations;
 import art.arcane.adapt.platform.entity.PlayerRef;
@@ -32,6 +33,7 @@ import art.arcane.adapt.platform.value.Loc;
 public final class LinkedThrow extends PairAbility<LinkedThrow.Config> {
   public LinkedThrow(MutationSlot slot) {
     super(slot, Config.class, Id.minecraft("echo_shard"));
+    requires(Worldsplitter.ID);
   }
 
   @Override
@@ -43,7 +45,7 @@ public final class LinkedThrow extends PairAbility<LinkedThrow.Config> {
    * A throw that broke the axe leaves the hand empty and no recovery stamp behind; the flying copy still carries the
    * axe as it was before the throw.
    */
-  @Handle(priority = EventPriority.MONITOR, ignoreCancelled = false)
+  @Handle(priority = EventPriority.MONITOR)
   public void on(PlayerInteractEvent e) {
     PlayerRef player = e.player();
     if (getActiveLevel(player) <= 0) {

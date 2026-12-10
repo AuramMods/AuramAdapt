@@ -10,6 +10,7 @@ import art.arcane.adapt.api.fx.FxArgs;
 import art.arcane.adapt.api.fx.FxAttach;
 import art.arcane.adapt.api.fx.FxCue;
 import art.arcane.adapt.api.fx.FxEmitter;
+import art.arcane.adapt.api.hud.HudStatus;
 import art.arcane.adapt.api.fx.FxKind;
 import art.arcane.adapt.api.fx.FxPriority;
 import art.arcane.adapt.api.fx.Particles;
@@ -18,11 +19,13 @@ import art.arcane.adapt.api.mutation.MutationSlot;
 import art.arcane.adapt.api.mutation.Outcome;
 import art.arcane.adapt.api.mutation.Signature;
 import art.arcane.adapt.api.text.Format;
+import art.arcane.adapt.api.text.Text;
 import art.arcane.adapt.content.adaptation.chronos.ChronosCues;
 import art.arcane.adapt.content.adaptation.chronos.ChronosFidelity;
 import art.arcane.adapt.content.adaptation.chronos.ChronosRestoration;
 import art.arcane.adapt.content.adaptation.chronos.ChronosSoundFX;
 import art.arcane.adapt.content.adaptation.chronos.ChronosTime;
+import art.arcane.adapt.content.adaptation.chronos.ChronosTimeInABottle;
 import art.arcane.adapt.content.adaptation.chronos.ChronosRewind;
 import art.arcane.adapt.content.golem.GolemHandle;
 import art.arcane.adapt.content.golem.GolemRegistry;
@@ -47,7 +50,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Chronos leading Golemancy, first ability: the clock gesture near your golems runs every one of them within reach
- * at triple speed for a while, paid with stored time from a chrono bottle.
+ * at triple speed for a while, paid with time stored in a Time in a Bottle.
  */
 public final class Overclock extends Signature<Overclock.Config> {
   private Subscription triggerHook = Subscription.NONE;
@@ -77,6 +80,7 @@ public final class Overclock extends Signature<Overclock.Config> {
     setLocalizationKey(PairMessages.signatureKey(slot));
     registerConfiguration(Config.class);
     setIcon(Id.minecraft("repeater"));
+    requires(ChronosTimeInABottle.ID);
   }
 
   @Override
@@ -127,6 +131,10 @@ public final class Overclock extends Signature<Overclock.Config> {
     PlayerRef player = use.player();
     Set<UUID> golems = golemsNear(player, player.location(), getConfig().golemRadius);
     if (golems.isEmpty() || !ChronosRestoration.spendCharge(player.inventory(), getConfig().bottleSeconds)) {
+      HudStatus.show(player, golems.isEmpty()
+          ? Text.key(PairMessages.signatureKey(getSlot()) + ".no_golems").resolve(player)
+          : Text.key(PairMessages.signatureKey(getSlot()) + ".no_time")
+              .with("seconds", Format.f(getConfig().bottleSeconds, 0)).resolve(player));
       ChronosSoundFX.playClockReject(this, player);
       SignatureKit.refuse(player);
       return Outcome.MISSED;

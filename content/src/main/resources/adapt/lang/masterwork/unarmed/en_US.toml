@@ -1,0 +1,52 @@
+# Masterwork text of unarmed: [skill.unarmed] masterwork_perk and masterwork_capstone, the names of its Masteries
+# ([skill.unarmed.mastery_perk] <mastery> is a Mastery's joint effect), and [unarmed.<adaptation>] masterwork
+
+[skill.unarmed]
+masterwork_perk = "Iron Body: sneaking bare-handed blocks {block} of damage from the front. A sneak within {window} before a projectile lands deflects it and adds {stacks} Combo Chain stacks."
+masterwork_capstone = "A projectile you deflect flies back at the shooter."
+
+[skill.unarmed.mastery]
+heavy_hands = "Heavy Hands"
+rushdown = "Rushdown"
+wrestler = "Wrestler"
+
+[skill.unarmed.mastery_perk]
+heavy_hands = "Glass Cannon ignores leather and chainmail armor and an elytra."
+rushdown = "A sprinting first punch starts your combo at {stacks} stacks."
+wrestler = "Grabbed players have Weakness while held; grabbed mobs are disarmed. Throws land with a shockwave."
+
+[unarmed.glass_cannon]
+masterwork = "A kill with no armor on shatters outward, hitting and pushing back every enemy nearby."
+
+[unarmed.power]
+masterwork = "Bare-handed swings also recharge faster."
+
+[unarmed.sucker_punch]
+masterwork = "A sprint punch on a player raising a shield knocks the shield down for a moment."
+
+[unarmed.battering_charge]
+masterwork = "Killing the target of a charge within 2 seconds resets the charge cooldown."
+
+[unarmed.combo_chain]
+masterwork = "Taking a hit refreshes your combo window."
+
+[unarmed.disarm]
+masterwork = "A hit at full Combo Chain stacks always disarms. Needs Combo Chain."
+
+[unarmed.pressure_point]
+masterwork = "When a pressured target dies, its slowness and weakness jump to the nearest enemy."
+
+[unarmed.shockwave_clap]
+masterwork = "The clap lightly damages everything it pushes."
+
+[unarmed.iron_fists]
+masterwork = "Punching a soft block breaks it instantly."
+
+[unarmed.grapple]
+masterwork = "A hurled target lands with a small shockwave."
+
+[unarmed.second_wind]
+masterwork = "A bare-hand kill holds your Combo Chain window open 2 seconds longer, until your next hit. Needs Combo Chain."
+
+[unarmed.meditation]
+masterwork = "Meditation starts again 2 seconds after a fight and tolerates a little drift."

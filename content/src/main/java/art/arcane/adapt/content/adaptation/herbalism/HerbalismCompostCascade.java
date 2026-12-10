@@ -57,7 +57,6 @@ import art.arcane.adapt.platform.event.EventPriority;
 import art.arcane.adapt.platform.event.Handle;
 import art.arcane.adapt.platform.event.player.InteractAction;
 import art.arcane.adapt.platform.event.player.PlayerInteractEvent;
-import art.arcane.adapt.platform.event.player.UseResult;
 import art.arcane.adapt.platform.item.ItemRef;
 import art.arcane.adapt.platform.value.Id;
 import art.arcane.adapt.platform.value.Loc;
@@ -126,12 +125,12 @@ public class HerbalismCompostCascade extends SimpleAdaptation<HerbalismCompostCa
         .icon(Id.minecraft("composter"))
         .key("challenge_herbalism_compost_1k")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("bone_meal"))
             .key("challenge_herbalism_compost_25k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_herbalism_compost_1k", "herbalism.compost-cascade.items-composted", 1000, 300);
@@ -143,6 +142,11 @@ public class HerbalismCompostCascade extends SimpleAdaptation<HerbalismCompostCa
   @Override
   public List<PlayerPreference<?>> getPlayerPreferences() {
     return List.of(CommonPreferences.ENABLED, MATERIALS, LEAVES, DROPS, INVENTORY, RESERVE);
+  }
+
+  @Override
+  public boolean scalesPastMaxLevel() {
+    return false;
   }
 
   @Override
@@ -159,11 +163,6 @@ public class HerbalismCompostCascade extends SimpleAdaptation<HerbalismCompostCa
     if ((action != InteractAction.RIGHT_CLICK_BLOCK && action != InteractAction.RIGHT_CLICK_AIR) || e.hand() != Hand.MAIN_HAND) {
       return;
     }
-    if (e.isCancelled()
-        || (action == InteractAction.RIGHT_CLICK_BLOCK && e.useBlock() == UseResult.DENY)) {
-      return;
-    }
-
     PlayerRef p = e.player();
     if (!p.isSneaking()) {
       return;
@@ -201,7 +200,7 @@ public class HerbalismCompostCascade extends SimpleAdaptation<HerbalismCompostCa
     boolean lent = ownActiveLevel(p) <= 0;
     double fillChance = getFillChance(level);
     int maxItems = getMaxItems(level);
-    double radius = getRadius(level);
+    double radius = getRadius(level) + FieldHand.cascadeReach(this, p);
     Loc center = composter.center();
     WorldRef world = center.world();
     if (world == null) {
@@ -227,7 +226,9 @@ public class HerbalismCompostCascade extends SimpleAdaptation<HerbalismCompostCa
       return;
     }
 
-    int matured = matureCrops(p, center, immatureCrops, maturationAttempts(getMaturationAttempts(level), state.totalFills()));
+    int matured = masterworked(p)
+        ? matureCrops(p, center, immatureCrops, immatureCrops.size(), true)
+        : matureCrops(p, center, immatureCrops, maturationAttempts(getMaturationAttempts(level), state.totalFills()), false);
 
     boolean full = Math.max(oldLevel, state.compostLevel) >= MAX_COMPOST_LEVEL;
     int updatedLevel = full ? 0 : Math.max(oldLevel, state.compostLevel);
@@ -363,7 +364,7 @@ public class HerbalismCompostCascade extends SimpleAdaptation<HerbalismCompostCa
 
       if (consumeLeaves && !state.phaseDone() && isLeafBlock(b.type())) {
         Id expectedLeafType = b.type();
-        if (!canBlockBreak(p, b.location())
+        if (Mutations.farmed(b) || !canBlockBreak(p, b.location())
             || !ProtectionProbes.attemptBlockBreakProbe(p, b)) {
           return;
         }
@@ -461,7 +462,8 @@ public class HerbalismCompostCascade extends SimpleAdaptation<HerbalismCompostCa
     }
   }
 
-  private int matureCrops(PlayerRef p, Loc center, List<BlockRef> immatureCrops, int attempts) {
+  /** Pushes {@code attempts} crops one age step: random picks, or each tracked crop once in order when {@code inOrder}. */
+  private int matureCrops(PlayerRef p, Loc center, List<BlockRef> immatureCrops, int attempts, boolean inOrder) {
     if (attempts <= 0 || immatureCrops.isEmpty()) {
       return 0;
     }
@@ -470,7 +472,7 @@ public class HerbalismCompostCascade extends SimpleAdaptation<HerbalismCompostCa
     int matured = 0;
     int sparkles = 0;
     for (int i = 0; i < attempts; i++) {
-      BlockRef b = immatureCrops.get(random.nextInt(immatureCrops.size()));
+      BlockRef b = immatureCrops.get(inOrder ? i : random.nextInt(immatureCrops.size()));
       Id expectedCropType = b.type();
       if (currentCropData(p, b, expectedCropType, false) == null) {
         continue;

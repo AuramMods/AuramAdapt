@@ -35,6 +35,7 @@ import art.arcane.adapt.engine.notification.Notifier;
 import art.arcane.adapt.engine.notification.SoundNotification;
 import art.arcane.adapt.engine.notification.TitleNotification;
 import art.arcane.adapt.engine.player.ProgressEvents;
+import art.arcane.adapt.engine.skill.SkillHost;
 import art.arcane.adapt.engine.telemetry.AdaptRuntimeTelemetry;
 import art.arcane.adapt.engine.xp.NewtonCurve;
 import art.arcane.adapt.engine.xp.XP;
@@ -637,7 +638,7 @@ public class PlayerSkillLine {
             .group(group)
             .displayDurationMillis(displayDurationMillis)
             .title("")
-            .subtitle(skill.getDisplayName(level))
+            .subtitle(SkillHost.displayName(skill, p.getData(), level))
             .build();
         Notification knowledgeBar = ActionBarNotification.builder()
             .duration(450)
@@ -675,7 +676,7 @@ public class PlayerSkillLine {
           .duration(450)
           .displayDurationMillis(displayDurationMillis)
           .group(group)
-          .title(skill.getDisplayName(level))
+          .title(SkillHost.displayName(skill, p.getData(), level))
           .build();
       if (showPopup) {
         notifications.add(levelBar);

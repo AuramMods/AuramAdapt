@@ -73,7 +73,7 @@ public final class Brews {
    * 0 on its own for a mutated player.
    */
   public static int parentLevel(Adaptation<?> parent, PlayerRef player) {
-    return Mutations.level(parent, (Adaptation<?> held) -> held.getLevel(player));
+    return Mutations.level(parent, (Adaptation<?> held) -> held.ownerEffectLevel(player.uuid()));
   }
 
   /** The player who threw {@code potion} when they also brewed {@code item}, else null. */
@@ -90,16 +90,6 @@ public final class Brews {
       return false;
     }
     item.data().set(BREWER, brewer.toString());
-    return true;
-  }
-
-  /** Removes the stamp and the footwork mark, so the potion matches the stand's recipes again; true when one was there. */
-  static boolean unstamp(ItemRef item) {
-    if (item.isEmpty() || (!item.data().has(BREWER) && !item.data().has(FleetfootDraught.FOOTWORK))) {
-      return false;
-    }
-    item.data().remove(BREWER);
-    item.data().remove(FleetfootDraught.FOOTWORK);
     return true;
   }
 

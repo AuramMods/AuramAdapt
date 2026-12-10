@@ -9,6 +9,7 @@ import art.arcane.adapt.engine.adaptation.AdaptationRequirements;
 import art.arcane.adapt.engine.player.EnginePlayerProfile;
 import art.arcane.adapt.engine.player.EngineSkillProgress;
 import art.arcane.adapt.engine.skill.SkillHost;
+import art.arcane.adapt.engine.masterwork.Masteries;
 import art.arcane.adapt.engine.world.PlayerData;
 import art.arcane.adapt.localization.AdaptLanguage;
 import art.arcane.adapt.localization.catalog.CommandRuntimeMessages;
@@ -126,7 +127,7 @@ public class CommandSet {
       return;
     }
     int knowledgeCost = raising ? adaptation.getCostFor(targetLevel, currentLevel) : 0;
-    int powerCost = raising ? adaptation.getPowerCostFor(targetLevel, currentLevel) : 0;
+    int powerCost = raising ? Masteries.powerCost(profile.runtime().getData(), adaptation, targetLevel, currentLevel) : 0;
     CommandTargetExecutor.send(sender, FConst.error(refusal(result.status(), skill, adaptation, targetPlayer, profile,
         progress, targetLevel, knowledgeCost, powerCost)));
   }

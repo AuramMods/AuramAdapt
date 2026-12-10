@@ -265,6 +265,30 @@ class SwordDepthRuntimeTest {
   }
 
   @Test
+  void aWhetstoneBelowItsLevelNamesTheLevelItNeeds() {
+    mutate();
+    learn(TempestFlow.class, 1);
+    player.inventory().setOffHand(FakeItem.tool("iron_sword", 250));
+    player.holding(whetstone().create(new Whetstone.Data(Whetstone.Grind.KEEN)));
+    use();
+
+    assertThat(player.actionBars()).anyMatch((String bar) -> bar.contains("Tempest Flow II"));
+  }
+
+  @Test
+  void aLeftClickWithAWhetstoneGrindsNothing() {
+    mutate();
+    learn(TempestFlow.class, 2);
+    Whetstone stone = whetstone();
+    player.inventory().setOffHand(FakeItem.tool("iron_sword", 250));
+    player.holding(stone.create(new Whetstone.Data(Whetstone.Grind.KEEN)));
+    swing();
+
+    assertThat(player.inventory().offHand().damage()).isZero();
+    assertThat(stone.is(player.inventory().mainHand())).isTrue();
+  }
+
+  @Test
   void aSwordTooWornToPayIsNotGroundAndKeepsTheStone() {
     mutate();
     learn(TempestFlow.class, 2);
@@ -277,6 +301,19 @@ class SwordDepthRuntimeTest {
 
     assertThat(player.inventory().offHand().damage()).isEqualTo(241);
     assertThat(stone.is(player.inventory().mainHand())).isTrue();
+    assertThat(player.actionBars()).anyMatch((String bar) -> bar.contains("Needs 11 sword durability"));
+  }
+
+  @Test
+  void aWhetstoneWithNoOffHandSwordSaysSo() {
+    mutate();
+    learn(TempestFlow.class, 2);
+    Whetstone stone = whetstone();
+    player.holding(stone.create(new Whetstone.Data(Whetstone.Grind.KEEN)));
+    use();
+
+    assertThat(stone.is(player.inventory().mainHand())).isTrue();
+    assertThat(player.actionBars()).anyMatch((String bar) -> bar.contains("Needs a sword in your off hand"));
   }
 
   @Test
@@ -329,6 +366,7 @@ class SwordDepthRuntimeTest {
     player.holding(stone.create(new Whetstone.Data(Whetstone.Grind.SERRATED)));
     use();
     assertThat(player.inventory().offHand().damage()).isZero();
+    assertThat(player.actionBars()).anyMatch((String bar) -> bar.contains("Whetstone Ritual is running"));
     assertThat(flow.getActiveLevel(player)).isEqualTo(2);
   }
 
@@ -338,12 +376,12 @@ class SwordDepthRuntimeTest {
 
   private void use() {
     adapt.post(new PlayerInteractEvent(player, InteractAction.RIGHT_CLICK_AIR, Hand.MAIN_HAND,
-        player.inventory().mainHand(), null, BlockFace.UP, null, UseResult.DEFAULT, UseResult.DEFAULT));
+        player.inventory().mainHand(), null, BlockFace.UP, null, UseResult.DENY, UseResult.DEFAULT));
   }
 
   private void swing() {
     adapt.post(new PlayerInteractEvent(player, InteractAction.LEFT_CLICK_AIR, Hand.MAIN_HAND,
-        player.inventory().mainHand(), null, BlockFace.UP, null, UseResult.DEFAULT, UseResult.DEFAULT));
+        player.inventory().mainHand(), null, BlockFace.UP, null, UseResult.DENY, UseResult.DEFAULT));
   }
 
   private ItemRef awaken(FakeItem sword) {

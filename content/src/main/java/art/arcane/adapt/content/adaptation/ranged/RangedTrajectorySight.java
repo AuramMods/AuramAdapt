@@ -132,7 +132,7 @@ public class RangedTrajectorySight extends SimpleAdaptation<RangedTrajectorySigh
         .icon(Id.minecraft("spyglass"))
         .key("challenge_ranged_trajectory_100")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
     registerMilestone("challenge_ranged_trajectory_100", "ranged.trajectory-sight.kills-while-aiming", 100, 400);
   }
@@ -148,17 +148,17 @@ public class RangedTrajectorySight extends SimpleAdaptation<RangedTrajectorySigh
     statLore(v, Format.f(getSegments(level)), 2);
   }
 
-  @Handle(priority = EventPriority.MONITOR, ignoreCancelled = false)
+  @Handle(priority = EventPriority.MONITOR)
   public void on(PlayerQuitEvent e) {
     stopAimingSession(e.player());
   }
 
-  @Handle(priority = EventPriority.MONITOR, ignoreCancelled = false)
+  @Handle(priority = EventPriority.MONITOR)
   public void on(PlayerChangedWorldEvent e) {
     stopAimingSession(e.player());
   }
 
-  @Handle(priority = EventPriority.MONITOR, ignoreCancelled = false)
+  @Handle(priority = EventPriority.MONITOR)
   public void on(PlayerDeathEvent e) {
     if (e.platformCancelled()) {
       return;
@@ -176,7 +176,7 @@ public class RangedTrajectorySight extends SimpleAdaptation<RangedTrajectorySigh
    * the release still counts as aimed, and a bow lowered without a shot still ends the preview. A client arc stays
    * only while the sight binding keeps a preview up.
    */
-  @Handle(priority = EventPriority.MONITOR, ignoreCancelled = false)
+  @Handle(priority = EventPriority.MONITOR)
   public void on(PlayerStopUsingItemEvent e) {
     PlayerRef p = e.player();
     AimingSession released = activeSessions.get(p.uuid());
@@ -246,7 +246,7 @@ public class RangedTrajectorySight extends SimpleAdaptation<RangedTrajectorySigh
     restartAfterItemChange(p);
   }
 
-  @Handle(priority = EventPriority.MONITOR, ignoreCancelled = false)
+  @Handle(priority = EventPriority.MONITOR)
   public void on(PlayerToggleSneakEvent e) {
     PlayerRef p = e.player();
     if (!BindingRoute.vanilla(p, RangedDeclarations.BIND_TRAJECTORY_SIGHT)) {
@@ -318,7 +318,7 @@ public class RangedTrajectorySight extends SimpleAdaptation<RangedTrajectorySigh
     return activeSessions.containsKey(p.uuid()) || clientSights.containsKey(p.uuid());
   }
 
-  @Handle(priority = EventPriority.NORMAL, ignoreCancelled = false)
+  @Handle(priority = EventPriority.NORMAL)
   public void on(EntityDeathEvent e) {
     if (!e.platformCancelled() && e.entity().killer() instanceof PlayerRef p && hasActiveAdaptation(p)) {
       LastDamage lastDamage = e.entity().lastDamage();
@@ -565,6 +565,12 @@ public class RangedTrajectorySight extends SimpleAdaptation<RangedTrajectorySigh
 
     EntityRef predictedHit = renderTrajectory(p, getRenderSegments(level), shot);
     updatePreviewGlow(p, predictedHit);
+    if (predictedHit instanceof LivingRef predicted && masterworked(p)) {
+      RangedHeartseeker heartseeker = getHeartseekerAdaptation();
+      if (heartseeker != null) {
+        heartseeker.lockPredicted(p, predicted);
+      }
+    }
     previewState.put(id, PreviewState.capture(now, level, context, p.eyeLocation()));
     return true;
   }
@@ -982,7 +988,7 @@ public class RangedTrajectorySight extends SimpleAdaptation<RangedTrajectorySigh
       return 1D;
     }
 
-    double levelPercent = Math.min(1D, Math.max(0D, (double) level / (double) Math.max(1, force.getMaxLevel())));
+    double levelPercent = force.getLevelPercent(level);
     double speedBonus = levelPercent * force.getConfig().speedFactor;
     return Math.max(0.1D, 1D + speedBonus);
   }
@@ -999,8 +1005,8 @@ public class RangedTrajectorySight extends SimpleAdaptation<RangedTrajectorySigh
     }
 
     RangedRicochetBolt.Config cfg = ricochet.getConfig();
-    double levelPercent = Math.min(1D, Math.max(0D, (double) level / (double) Math.max(1, ricochet.getMaxLevel())));
-    int maxRicochets = Math.max(1, (int) Math.round(cfg.maxRicochetsBase + (levelPercent * cfg.maxRicochetsFactor)));
+    double levelPercent = ricochet.getLevelPercent(level);
+    int maxRicochets = ricochet.previewBounces(p, weapon);
     double speedBonus = Math.min(cfg.maxSpeedBonusPerRicochet,
         cfg.speedBonusPerRicochetBase + (levelPercent * cfg.speedBonusPerRicochetFactor));
     return new RicochetPreview(

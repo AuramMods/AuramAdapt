@@ -25,6 +25,24 @@ public final class LearnRules {
     return sum(adaptation.powerCosts(), from, to);
   }
 
+  /**
+   * Power the move takes for the player: nothing while another held member of the adaptation's bought Mastery keeps
+   * their shared slot.
+   */
+  public static int powerCost(CatalogIndex catalog, PlayerView player, AdaptationView adaptation, int from, int to) {
+    int cost = powerCost(adaptation, from, to);
+    SkillView skill = cost == 0 ? null : catalog.skill(adaptation.skillId());
+    MasteryView mastery = skill == null ? null : skill.masteryOf(adaptation.id());
+    if (mastery != null && CatalogIndex.bought(player, mastery.id())) {
+      for (String member : mastery.members()) {
+        if (!member.equals(adaptation.id()) && CatalogIndex.level(player, member) > 0) {
+          return 0;
+        }
+      }
+    }
+    return cost;
+  }
+
   /** Knowledge given back when going down from {@code from} to {@code to}. */
   public static int refund(AdaptationView adaptation, int to, int from) {
     return sum(adaptation.refunds(), to, from);
@@ -68,12 +86,12 @@ public final class LearnRules {
     long knowledge = knowledge(player, line(adaptation, keptBy));
     int freePower = freePower(player);
     int cost = free ? 0 : knowledgeCost(adaptation, from, to);
-    int power = powerCost(adaptation, from - kept, to - kept);
+    int power = powerCost(catalog, player, adaptation, from - kept, to - kept);
     List<RequirementView> missing = missing(player, adaptation);
     LearnBlock block;
     if (!enabled(catalog, adaptation)) {
       block = LearnBlock.DISABLED;
-    } else if (kept <= 0 && !CatalogIndex.access(player).shows(adaptation.skillId(), adaptation.id())) {
+    } else if (kept <= 0 && !catalog.shows(player, adaptation)) {
       block = LearnBlock.DENIED;
     } else if (to <= from) {
       block = LearnBlock.LEARNED;
@@ -109,7 +127,7 @@ public final class LearnRules {
     UnlearnBlock block;
     if (!enabled(catalog, adaptation)) {
       block = UnlearnBlock.DISABLED;
-    } else if (kept <= 0 && !access.shows(adaptation.skillId(), adaptation.id())) {
+    } else if (kept <= 0 && !catalog.shows(player, adaptation)) {
       block = UnlearnBlock.DENIED;
     } else if (to >= from) {
       block = UnlearnBlock.NOT_LEARNED;
@@ -131,7 +149,7 @@ public final class LearnRules {
         continue;
       }
       for (RequirementView requirement : other.requirements()) {
-        if (requirement.adaptationId().equals(adaptation.id()) && requirement.level() > target) {
+        if (adaptation.id().equals(requirement.adaptationId()) && requirement.level() > target) {
           broken.add(other);
           break;
         }

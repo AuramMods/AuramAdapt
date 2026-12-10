@@ -46,6 +46,7 @@ import art.arcane.adapt.platform.event.EventPriority;
 import art.arcane.adapt.platform.event.Handle;
 import art.arcane.adapt.platform.event.block.BlockBreakEvent;
 import art.arcane.adapt.platform.event.player.PlayerQuitEvent;
+import art.arcane.adapt.platform.value.BlockPos;
 import art.arcane.adapt.platform.value.Id;
 import art.arcane.adapt.platform.value.Loc;
 import art.arcane.adapt.platform.value.Rgb;
@@ -58,6 +59,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public class ExcavationSeismicPing extends SimpleAdaptation<ExcavationSeismicPing.Config> {
   public static final Id ID = Id.adapt("excavation/seismic_ping");
@@ -68,6 +70,7 @@ public class ExcavationSeismicPing extends SimpleAdaptation<ExcavationSeismicPin
   static final int GLOW_DURATION_TICKS = 40;
   private static final int MAX_SCAN_RANGE = 32;
   private static final int MAX_BLOCK_CHECKS_PER_ACTIVATION = 2048;
+  private static final int MAX_MASTERWORK_ORES = 8;
   private final Cooldowns cooldowns = cooldowns();
   private final Map<UUID, UUID> activeScans = new ConcurrentHashMap<>();
   private final Map<UUID, UUID> activeRevealWindows = new ConcurrentHashMap<>();
@@ -83,7 +86,7 @@ public class ExcavationSeismicPing extends SimpleAdaptation<ExcavationSeismicPin
         .icon(Id.minecraft("bell"))
         .key("challenge_excavation_seismic_200")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
     registerMilestone("challenge_excavation_seismic_200", "excavation.seismic-ping.pings-triggered", 200, 400);
   }
@@ -153,7 +156,7 @@ public class ExcavationSeismicPing extends SimpleAdaptation<ExcavationSeismicPin
     ExcavationPreferences.Ores ores = preference(p, ORES);
     int checks = Math.min(MAX_BLOCK_CHECKS_PER_ACTIVATION, Math.max(1, getConfig().maxBlockChecks));
     BlockScan request = ExcavationOreScan.request(origin,
-        new ExcavationOreScan.Limits(scanRange, getConfig().denseScanRadius, checks, 1), ores::allows,
+        new ExcavationOreScan.Limits(scanRange, getConfig().denseScanRadius, checks, oresPerPing(p)), ores::allows,
         (BlockScan.Result result) -> completeScan(p, origin, scanRange, result));
     synchronized (revealLifecycleLock) {
       UUID playerId = p.uuid();
@@ -177,7 +180,7 @@ public class ExcavationSeismicPing extends SimpleAdaptation<ExcavationSeismicPin
     if (!scheduled) {
       synchronized (revealLifecycleLock) {
         if (acceptingReveals.get() && activeScans.remove(playerId, result.scan())) {
-          cooldowns.mark(playerId, pingCooldownMillis(p, getLevel(p)));
+          cooldowns.mark(playerId, pingCooldownMillis(p, getActiveLevel(p)));
         }
       }
     }
@@ -195,7 +198,7 @@ public class ExcavationSeismicPing extends SimpleAdaptation<ExcavationSeismicPin
       if (matches.isEmpty()) {
         fx(blockLocation.add(0.5, 0.5, 0.5), FxPriority.TRANSITION, FxKind.FUNCTIONAL, p)
             .sound(Sounds.BLOCK_NOTE_BLOCK_HAT, 0.3f, 0.5f);
-        cooldowns.mark(playerId, pingCooldownMillis(p, getLevel(p)));
+        cooldowns.mark(playerId, pingCooldownMillis(p, getActiveLevel(p)));
         return;
       }
 
@@ -204,17 +207,24 @@ public class ExcavationSeismicPing extends SimpleAdaptation<ExcavationSeismicPin
       Loc playerOrigin = p.eyeLocation();
       UUID revealId = UUID.randomUUID();
       activeRevealWindows.put(playerId, revealId);
-      double reach = blockLocation.position().distance(targetCenter.position());
-      int delay = ExcavationFidelity.marks(p)
-          ? ExcavationMotion.shellDelay(reach, ExcavationFidelity.SONAR_BLOCKS_PER_TICK) : 0;
-      ExcavationFidelity.cue(this, blockLocation.add(0.5, 0.5, 0.5), "seismic_ping", FxArgs.builder()
-              .vector("target", targetCenter.position()).number("speed", ExcavationFidelity.SONAR_BLOCKS_PER_TICK)
-              .color("color", preference(p, COLOR).color(oreTint(target.block()))).build(),
-          FxPriority.GAMEPLAY, FxKind.AESTHETIC, p, (FxEmitter ignored) -> {
-          });
-      if (delay <= 0 || !AdaptApi.scheduler().runEntity(p, () -> showOreMarker(p, result.world(), target, revealId),
-          delay)) {
-        showOreMarker(p, result.world(), target, revealId);
+      List<BlockScan.Match> shown = matches.subList(0, Math.min(matches.size(), oresPerPing(p)));
+      AtomicInteger markersLeft = new AtomicInteger(shown.size());
+      int glowTicks = Dowser.glowTicks(this, p);
+      for (BlockScan.Match match : shown) {
+        Loc matchCenter = match.center(result.world());
+        double reach = blockLocation.position().distance(matchCenter.position());
+        int delay = ExcavationFidelity.marks(p)
+            ? ExcavationMotion.shellDelay(reach, ExcavationFidelity.SONAR_BLOCKS_PER_TICK) : 0;
+        ExcavationFidelity.cue(this, blockLocation.add(0.5, 0.5, 0.5), "seismic_ping", FxArgs.builder()
+                .vector("target", matchCenter.position()).number("speed", ExcavationFidelity.SONAR_BLOCKS_PER_TICK)
+                .color("color", preference(p, COLOR).color(oreTint(match.block()))).build(),
+            FxPriority.GAMEPLAY, FxKind.AESTHETIC, p, (FxEmitter ignored) -> {
+            });
+        boolean nearest = match == target;
+        if (delay <= 0 || !AdaptApi.scheduler().runEntity(p,
+            () -> showOreMarker(p, result.world(), match, nearest, glowTicks, revealId, markersLeft), delay)) {
+          showOreMarker(p, result.world(), match, nearest, glowTicks, revealId, markersLeft);
+        }
       }
       playPingSound(p, playerOrigin.position().distance(targetCenter.position()), scanRange);
       addStat(p, "excavation.seismic-ping.pings-triggered", 1);
@@ -249,22 +259,26 @@ public class ExcavationSeismicPing extends SimpleAdaptation<ExcavationSeismicPin
     return new Rgb(110, 230, 255);
   }
 
-  private void showOreMarker(PlayerRef player, WorldRef world, BlockScan.Match target, UUID revealId) {
+  /** Lights one found ore for {@code glowTicks}; with Dowser the {@code nearest} one also outlines its vein. */
+  private void showOreMarker(PlayerRef player, WorldRef world, BlockScan.Match target, boolean nearest, int glowTicks,
+                             UUID revealId, AtomicInteger markersLeft) {
     Loc location = new Loc(world, target.x(), target.y(), target.z(), 0F, 0F);
-    String markerKey = markerKey(target);
-    if (!AdaptApi.scheduler().runAt(location, () -> showOreMarkerAtRegion(player, world, target, location, revealId, markerKey))) {
-      completeRevealWindow(player, revealId, markerKey);
+    String markerKey = markerKey(target.x(), target.y(), target.z());
+    if (!AdaptApi.scheduler().runAt(location, () -> showOreMarkerAtRegion(player, world, target, location, nearest,
+        glowTicks, revealId, markerKey, markersLeft))) {
+      completeRevealWindow(player, revealId, markerKey, markersLeft);
     }
   }
 
-  private void showOreMarkerAtRegion(PlayerRef player, WorldRef world, BlockScan.Match target,
-                                     Loc location, UUID revealId, String markerKey) {
+  private void showOreMarkerAtRegion(PlayerRef player, WorldRef world, BlockScan.Match target, Loc location,
+                                     boolean nearest, int glowTicks, UUID revealId, String markerKey,
+                                     AtomicInteger markersLeft) {
     if (!world.isChunkLoaded(target.x() >> 4, target.z() >> 4)) {
-      completeRevealWindow(player, revealId, markerKey);
+      completeRevealWindow(player, revealId, markerKey, markersLeft);
       return;
     }
     if (!target.supplied() && !world.blockAt(target.x(), target.y(), target.z()).type().equals(target.block())) {
-      completeRevealWindow(player, revealId, markerKey);
+      completeRevealWindow(player, revealId, markerKey, markersLeft);
       return;
     }
 
@@ -276,40 +290,51 @@ public class ExcavationSeismicPing extends SimpleAdaptation<ExcavationSeismicPin
         return;
       }
       BlockStateRef block = AdaptApi.platform().host().items().blockState(target.block());
-      boolean shown = block != null && displays().showBlock(
-          getId().toString(),
-          markerKey,
-          player,
-          location,
-          block,
-          preference(player, COLOR).color(oreTint(target.block())),
-          GLOW_DURATION_TICKS
-      );
+      Rgb color = preference(player, COLOR).color(oreTint(target.block()));
+      boolean shown = block != null && displays().showBlock(getId().toString(), markerKey, player, location, block,
+          color, glowTicks);
       if (!shown) {
-        completeRevealWindow(player, revealId, markerKey);
+        completeRevealWindow(player, revealId, markerKey, markersLeft);
         return;
       }
+      if (nearest) {
+        for (BlockPos vein : Dowser.vein(this, player, world, new BlockPos(target.x(), target.y(), target.z()),
+            target.block())) {
+          displays().showBlock(getId().toString(), markerKey(vein.x(), vein.y(), vein.z()), player,
+              new Loc(world, vein.x(), vein.y(), vein.z(), 0F, 0F), block, color, glowTicks);
+        }
+      }
       if (!AdaptApi.scheduler().runEntity(player,
-          () -> completeRevealWindow(player, revealId, markerKey), GLOW_DURATION_TICKS)) {
+          () -> completeRevealWindow(player, revealId, markerKey, markersLeft), glowTicks)) {
         displays().clearViewerKey(getId().toString(), markerKey, playerId);
-        completeRevealWindow(player, revealId, markerKey);
+        completeRevealWindow(player, revealId, markerKey, markersLeft);
       }
     }
   }
 
-  private static String markerKey(BlockScan.Match target) {
-    return "ore-" + target.x() + ":" + target.y() + ":" + target.z();
+  private static String markerKey(int x, int y, int z) {
+    return "ore-" + x + ":" + y + ":" + z;
   }
 
-  private void completeRevealWindow(PlayerRef player, UUID revealId, String markerKey) {
+  /** Ends one marker of a reveal; the window closes and the cooldown starts once its last marker is done. */
+  private void completeRevealWindow(PlayerRef player, UUID revealId, String markerKey, AtomicInteger markersLeft) {
     synchronized (revealLifecycleLock) {
       UUID playerId = player.uuid();
-      if (!retireRevealWindow(activeRevealWindows, playerId, revealId, acceptingReveals.get())) {
+      if (!acceptingReveals.get() || !revealId.equals(activeRevealWindows.get(playerId))) {
         return;
       }
       displays().clearViewerKey(getId().toString(), markerKey, playerId);
-      cooldowns.mark(playerId, pingCooldownMillis(player, getLevel(player)));
+      if (markersLeft.decrementAndGet() > 0
+          || !retireRevealWindow(activeRevealWindows, playerId, revealId, acceptingReveals.get())) {
+        return;
+      }
+      cooldowns.mark(playerId, pingCooldownMillis(player, getActiveLevel(player)));
     }
+  }
+
+  /** Ores one ping lights: the nearest only, or the masterwork count. */
+  private int oresPerPing(PlayerRef player) {
+    return masterworked(player) ? Math.max(1, Math.min(MAX_MASTERWORK_ORES, getConfig().masterworkOresPerPing)) : 1;
   }
 
   static boolean pingInProgress(UUID scanId, UUID revealId) {
@@ -328,13 +353,12 @@ public class ExcavationSeismicPing extends SimpleAdaptation<ExcavationSeismicPin
         .chord(Sounds.BLOCK_AMETHYST_BLOCK_CHIME, 0.9f, pitch, Sounds.BLOCK_NOTE_BLOCK_BIT, 0.65f, (float) Math.min(2.0, pitch + 0.2));
   }
 
-  @Handle(ignoreCancelled = false)
+  @Handle
   public void on(PlayerQuitEvent e) {
     UUID playerId = e.player().uuid();
     synchronized (revealLifecycleLock) {
       activeScans.remove(playerId);
       activeRevealWindows.remove(playerId);
-      cooldowns.clear(playerId);
       BlockScan.cancel(this, playerId);
       displays().clearViewer(getId().toString(), playerId);
     }
@@ -397,6 +421,8 @@ public class ExcavationSeismicPing extends SimpleAdaptation<ExcavationSeismicPin
     double xpPerPing = 8;
     @ConfigDoc(value = "Controls Target Value Xp Multiplier for the Excavation Seismic Ping adaptation.", impact = "Higher values usually increase intensity, limits, or frequency; lower values reduce it.")
     double targetValueXpMultiplier = 0.5;
+    @ConfigDoc(value = "Nearest ores one ping lights while the skill is masterworked, capped at 8.", impact = "Higher values reveal more ore per ping.")
+    int masterworkOresPerPing = 3;
 
     public Config() {
       baseCost = 3;

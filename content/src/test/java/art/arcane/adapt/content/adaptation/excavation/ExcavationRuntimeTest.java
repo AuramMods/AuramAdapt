@@ -1,9 +1,16 @@
 package art.arcane.adapt.content.adaptation.excavation;
 
+import art.arcane.adapt.AdaptConfig;
 import art.arcane.adapt.AdaptCore;
+import art.arcane.adapt.AdaptPorts;
+import art.arcane.adapt.api.AdaptApi;
 
 import art.arcane.adapt.api.content.Adaptation;
 import art.arcane.adapt.api.content.Skill;
+import art.arcane.adapt.api.motion.MotionPort;
+import art.arcane.adapt.api.motion.MotionTuning;
+import art.arcane.adapt.api.player.PlayerProfile;
+import art.arcane.adapt.engine.data.WorldDataPort;
 import art.arcane.adapt.engine.skill.SkillRegistry;
 import art.arcane.adapt.engine.world.AdaptPlayer;
 import art.arcane.adapt.engine.xp.XpProvenance;
@@ -26,6 +33,7 @@ import art.arcane.adapt.platform.event.player.PlayerDropItemEvent;
 import art.arcane.adapt.platform.event.player.PlayerInteractEvent;
 import art.arcane.adapt.platform.event.player.UseResult;
 import art.arcane.adapt.platform.entity.Hand;
+import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.adapt.platform.value.BlockFace;
 import art.arcane.adapt.platform.item.ItemRef;
 import art.arcane.adapt.platform.menu.ClickKind;
@@ -33,6 +41,8 @@ import art.arcane.adapt.platform.value.Id;
 import art.arcane.adapt.platform.world.BlockRef;
 import art.arcane.adapt.testkit.FakeBlockState;
 import art.arcane.adapt.testkit.FakeItem;
+import art.arcane.adapt.testkit.FakeItemEntity;
+import art.arcane.adapt.testkit.FakePlacements;
 import art.arcane.adapt.testkit.FakePlayer;
 import art.arcane.adapt.testkit.FakeWorld;
 import art.arcane.adapt.testkit.TestAdapt;
@@ -149,6 +159,34 @@ class ExcavationRuntimeTest {
     assertThat(caught).isTrue();
   }
 
+  private double dropToInventoryXp(boolean placed) {
+    learn(ExcavationDropToInventory.class, 1);
+    AdaptPorts.install(WorldDataPort.class, new FakePlacements());
+    BlockRef dirt = world.set(0, 60, 0, "dirt").blockAt(0, 60, 0);
+    if (placed) {
+      XpProvenance.recordPlacement(dirt);
+    }
+    List<ItemEntityRef> entities = new ArrayList<>();
+    entities.add(world.createItemEntity(dirt.center().position(), FakeItem.of("dirt")));
+    double before = profile.getData().getSkillLine("excavation").getXp();
+
+    adapt.post(new BlockDropItemEvent(player, dirt, FakeBlockState.of("dirt"), entities));
+    profile.getData().getSkillLine("excavation").flushXpPool(null);
+
+    assertThat(stat("excavation.drop-to-inv.items-caught")).isEqualTo(1D);
+    return profile.getData().getSkillLine("excavation").getXp() - before;
+  }
+
+  @Test
+  void dropToInventoryPaysNoXpForAPlacedBlock() {
+    assertThat(dropToInventoryXp(true)).isZero();
+  }
+
+  @Test
+  void dropToInventoryPaysXpForNaturalGround() {
+    assertThat(dropToInventoryXp(false)).isPositive();
+  }
+
   @Test
   void softFallReducesFallDamageOnSoftGround() {
     learn(ExcavationSoftFall.class, 1);
@@ -225,6 +263,28 @@ class ExcavationRuntimeTest {
     assertThat(world.items()).hasSize(2);
   }
 
+  @Test
+  void omniToolSplitsASneakDropNotYetInTheWorld() {
+    learn(ExcavationOmniTool.class, 3);
+    FakeItemEntity entity = (FakeItemEntity) world.createItemEntity(player.location().position(),
+        omniTool("iron_pickaxe", "iron_shovel"));
+    entity.setValid(false);
+
+    adapt.post(sneakDrop(entity));
+
+    assertThat(world.items()).hasSize(2);
+  }
+
+  @Test
+  void omniToolSplitsForAHolderWithoutTheAdaptationSoItIsNeverStuck() {
+    PlayerDropItemEvent drop = sneakDrop(world.createItemEntity(player.location().position(),
+        omniTool("iron_pickaxe", "iron_shovel")));
+
+    adapt.post(drop);
+
+    assertThat(world.items()).hasSize(2);
+  }
+
   private InventoryClickEvent shiftClick(InventoryKind clicked, SlotKind slotKind, ItemRef current, ItemRef cursor) {
     return new InventoryClickEvent(player, InventoryKind.CHEST, clicked, 0, 0, slotKind, ClickKind.SHIFT_LEFT,
         InventoryAction.MOVE_TO_OTHER_INVENTORY, -1, current, cursor);
@@ -273,6 +333,30 @@ class ExcavationRuntimeTest {
 
     assertThat(click.isCancelled()).isTrue();
     assertThat(new OmniTool().isMultiItem(click.currentItem())).isTrue();
+  }
+
+  @Test
+  void aBreakRefusedForAHolderWithoutTheAdaptationSaysWhatItNeeds() {
+    player.holding(omniTool("iron_pickaxe", "iron_shovel"));
+
+    BlockBreakEvent dig = adapt.post(new BlockBreakEvent(player, world.set(0, 60, 0, "dirt").blockAt(0, 60, 0), true, 0));
+
+    assertThat(dig.isCancelled()).isTrue();
+    assertThat(player.actionBars()).anySatisfy((String bar) -> assertThat(bar).contains("OMNI - T.O.O.L."));
+  }
+
+  @Test
+  void aMergeOverCapacitySaysHowManyToolsFit() {
+    learn(ExcavationOmniTool.class, 1);
+    int slots = adaptation(ExcavationOmniTool.class).getSlots(1);
+    String[] parts = new String[slots];
+    for (int index = 0; index < slots; index++) {
+      parts[index] = index % 2 == 0 ? "iron_pickaxe" : "iron_shovel";
+    }
+
+    adapt.post(shiftClick(InventoryKind.PLAYER, SlotKind.CONTAINER, omniTool(parts), FakeItem.tool("iron_axe", 250)));
+
+    assertThat(player.actionBars()).anySatisfy((String bar) -> assertThat(bar).contains("At most " + slots + " tools"));
   }
 
   private double digWithFinds(String block, boolean placed, String statKey) {
@@ -328,7 +412,7 @@ class ExcavationRuntimeTest {
     player.setSneaking(true);
     player.setFoodLevel(20);
     adapt.post(new PlayerInteractEvent(player, action, Hand.MAIN_HAND, player.inventory().mainHand(), block,
-        block == null ? null : BlockFace.UP, null, UseResult.DEFAULT, UseResult.DEFAULT));
+        block == null ? null : BlockFace.UP, null, block == null ? UseResult.DENY : UseResult.DEFAULT, UseResult.DEFAULT));
   }
 
   @Test
@@ -346,6 +430,36 @@ class ExcavationRuntimeTest {
   }
 
   @Test
+  void anEarthMoverWaveRefusedForHungerSaysSo() {
+    learn(ExcavationEarthMover.class, 1);
+    player.setSneaking(true);
+    player.setFoodLevel(0);
+
+    adapt.post(new PlayerInteractEvent(player, InteractAction.RIGHT_CLICK_AIR, Hand.MAIN_HAND,
+        player.inventory().mainHand(), null, null, null, UseResult.DENY, UseResult.DEFAULT));
+
+    assertThat(stat("excavation.earth-mover.waves-unleashed")).isZero();
+    assertThat(player.actionBars()).anySatisfy((String bar) -> assertThat(bar).contains("Too hungry"));
+  }
+
+  @Test
+  void aBurrowRefusedForHungerSaysSo() {
+    learn(ExcavationBurrow.class, 1);
+    world.set(0, 59, 0, "dirt");
+    world.set(0, 58, 0, "dirt");
+    world.set(0, 57, 0, "stone");
+    BlockRef ground = world.set(0, 60, 0, "dirt").blockAt(0, 60, 0);
+    player.setSneaking(true);
+    player.setFoodLevel(0);
+
+    adapt.post(new PlayerInteractEvent(player, InteractAction.RIGHT_CLICK_BLOCK, Hand.MAIN_HAND,
+        player.inventory().mainHand(), ground, BlockFace.UP, null, UseResult.DEFAULT, UseResult.DEFAULT));
+
+    assertThat(stat("excavation.burrow.burrows-dug")).isZero();
+    assertThat(player.actionBars()).anySatisfy((String bar) -> assertThat(bar).contains("Too hungry"));
+  }
+
+  @Test
   void sneakRightClickInTheAirWavesWithoutBurrowing() {
     learn(ExcavationEarthMover.class, 1);
     learn(ExcavationBurrow.class, 1);
@@ -358,5 +472,145 @@ class ExcavationRuntimeTest {
 
     assertThat(stat("excavation.earth-mover.waves-unleashed")).isEqualTo(1D);
     assertThat(stat("excavation.burrow.burrows-dug")).isZero();
+  }
+
+  private SkillExcavation excavation() {
+    return (SkillExcavation) adaptation(ExcavationBurrow.class).getSkill();
+  }
+
+  private void masterworkExcavation() {
+    PlayerProfile owner = AdaptApi.players().require(player);
+    owner.skill(SkillExcavation.ID).setLevel(100);
+    owner.masterwork(SkillExcavation.ID);
+  }
+
+  private void dig(int blocks) {
+    for (int dug = 0; dug < blocks; dug++) {
+      adapt.post(new BlockBreakEvent(player, world.set(3, 60, 3, "gravel").blockAt(3, 60, 3), true, 0));
+    }
+  }
+
+  @Test
+  void aMasterworkedDigLoadsOneEarthUpToTheCap() {
+    masterworkExcavation();
+
+    dig(5);
+    assertThat(excavation().earth(player)).isEqualTo(5);
+
+    dig(80);
+    assertThat(excavation().earth(player)).isEqualTo(64);
+  }
+
+  @Test
+  void aDigLoadsNoEarthWithoutMasterwork() {
+    dig(20);
+
+    assertThat(excavation().earth(player)).isZero();
+    assertThat(excavation().spendEarth(player)).isFalse();
+  }
+
+  @Test
+  void aDigWithoutAShovelOrForAProtectionProbeLoadsNoEarth() {
+    masterworkExcavation();
+    player.holding(FakeItem.of("stick"));
+    dig(5);
+    assertThat(excavation().earth(player)).isZero();
+
+    player.holding(FakeItem.tool("iron_shovel", 250));
+    BlockBreakEvent probe = new BlockBreakEvent(player, world.set(3, 60, 3, "gravel").blockAt(3, 60, 3), true, 0);
+    probe.markProtectionProbe();
+    adapt.post(probe);
+
+    assertThat(excavation().earth(player)).isZero();
+  }
+
+  @Test
+  void anUnmasterworkDropsTheLoadedEarth() {
+    masterworkExcavation();
+    dig(20);
+
+    AdaptApi.players().require(player).unmasterwork(SkillExcavation.ID);
+
+    assertThat(excavation().earth(player)).isZero();
+    assertThat(excavation().spendEarth(player)).isFalse();
+  }
+
+  @Test
+  void anEarthMoverWaveOnCooldownSpendsSixteenEarthInstead() {
+    learn(ExcavationEarthMover.class, 1);
+    masterworkExcavation();
+    dig(20);
+
+    sneakRightClick(InteractAction.RIGHT_CLICK_AIR, null);
+    assertThat(stat("excavation.earth-mover.waves-unleashed")).isEqualTo(1D);
+    assertThat(excavation().earth(player)).isEqualTo(20);
+
+    sneakRightClick(InteractAction.RIGHT_CLICK_AIR, null);
+    assertThat(stat("excavation.earth-mover.waves-unleashed")).isEqualTo(2D);
+    assertThat(excavation().earth(player)).isEqualTo(4);
+
+    sneakRightClick(InteractAction.RIGHT_CLICK_AIR, null);
+    assertThat(stat("excavation.earth-mover.waves-unleashed")).isEqualTo(2D);
+    assertThat(excavation().earth(player)).isEqualTo(4);
+  }
+
+  @Test
+  void aBurrowOnCooldownSpendsSixteenEarthInstead() {
+    learn(ExcavationBurrow.class, 1);
+    masterworkExcavation();
+    dig(20);
+    for (int y = 59; y >= 50; y--) {
+      world.set(0, y, 0, "dirt");
+    }
+    sneakRightClick(InteractAction.RIGHT_CLICK_BLOCK, world.set(0, 60, 0, "dirt").blockAt(0, 60, 0));
+    assertThat(stat("excavation.burrow.burrows-dug")).isEqualTo(1D);
+    assertThat(excavation().earth(player)).isEqualTo(20);
+
+    sneakRightClick(InteractAction.RIGHT_CLICK_BLOCK, world.set(0, 60, 0, "dirt").blockAt(0, 60, 0));
+    assertThat(stat("excavation.burrow.burrows-dug")).isEqualTo(2D);
+    assertThat(excavation().earth(player)).isEqualTo(4);
+
+    sneakRightClick(InteractAction.RIGHT_CLICK_BLOCK, world.set(0, 60, 0, "dirt").blockAt(0, 60, 0));
+    assertThat(stat("excavation.burrow.burrows-dug")).isEqualTo(2D);
+  }
+
+  @Test
+  void aMasterworkedBurrowTunesItsDescentAtTheRaisedLevel() {
+    ExcavationBurrow burrow = adaptation(ExcavationBurrow.class);
+    learn(ExcavationBurrow.class, burrow.getMaxLevel());
+    PlayerProfile owner = AdaptApi.players().require(player);
+    owner.skill(SkillExcavation.ID).setLevel(100);
+    owner.masterwork(SkillExcavation.ID);
+    assertThat(burrow.masterworked(player)).isTrue();
+    world.set(0, 59, 0, "dirt");
+    world.set(0, 58, 0, "dirt");
+    world.set(0, 57, 0, "stone");
+    Descents descents = new Descents();
+    AdaptPorts.install(MotionPort.class, descents);
+    try {
+      sneakRightClick(InteractAction.RIGHT_CLICK_BLOCK, world.set(0, 60, 0, "dirt").blockAt(0, 60, 0));
+    } finally {
+      AdaptPorts.uninstall(MotionPort.class);
+    }
+
+    assertThat(descents.levels)
+        .containsExactly(burrow.getMaxLevel() + AdaptConfig.get().getMasterwork().getBonusLevels());
+  }
+
+  /** A motion port that records the level each Burrow descent is tuned at. */
+  private static final class Descents implements MotionPort {
+    private final List<Integer> levels = new ArrayList<>();
+
+    @Override
+    public boolean available() {
+      return true;
+    }
+
+    @Override
+    public void grant(PlayerRef player, Id kernel, MotionTuning tuning) {
+      if (ExcavationMotion.BURROW_DESCENT.equals(kernel)) {
+        levels.add(tuning.level());
+      }
+    }
   }
 }

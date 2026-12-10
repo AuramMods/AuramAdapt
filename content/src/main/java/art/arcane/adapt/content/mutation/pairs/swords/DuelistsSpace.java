@@ -13,6 +13,7 @@ import art.arcane.adapt.api.mutation.BlockUse;
 import art.arcane.adapt.api.mutation.MutationSlot;
 import art.arcane.adapt.api.mutation.Outcome;
 import art.arcane.adapt.api.text.Format;
+import art.arcane.adapt.content.adaptation.sword.SwordsDuelistsFocus;
 import art.arcane.adapt.content.mutation.pairs.PairAbility;
 import art.arcane.adapt.platform.entity.LivingRef;
 import art.arcane.adapt.platform.entity.PlayerRef;
@@ -35,6 +36,8 @@ import art.arcane.adapt.content.skill.SwordsDeclarations;
  * out as Dead Zone shoves, and your next sword hit on it lands harder.
  */
 public final class DuelistsSpace extends PairAbility<DuelistsSpace.Config> {
+  /** The shove lands on the attacker's next tick: a hit with knockback slows its attacker right after the damage event. */
+  private static final long SHOVE_DELAY_TICKS = 1L;
   private static final double SHOVE_DAMPING = 0.2D;
   private static final double SHOVE_LIFT = 0.25D;
 
@@ -42,6 +45,7 @@ public final class DuelistsSpace extends PairAbility<DuelistsSpace.Config> {
 
   public DuelistsSpace(MutationSlot slot) {
     super(slot, Config.class, Id.minecraft("piston"));
+    requires(SwordsDuelistsFocus.ID);
   }
 
   @Override
@@ -87,7 +91,7 @@ public final class DuelistsSpace extends PairAbility<DuelistsSpace.Config> {
       if (foe.isValid()) {
         foe.setVelocity(foe.velocity().multiply(SHOVE_DAMPING).add(shove));
       }
-    });
+    }, SHOVE_DELAY_TICKS);
     marks.put(player.uuid(), new Mark(foe.uuid(), System.currentTimeMillis() + getConfig().bonusWindowMillis));
     cue(player.location().add(0, 1, 0), new FxCue(SwordsDeclarations.CUE_DUELISTS_SPACE, FxArgs.builder().vector("direction", away).build()), FxPriority.COMBAT, FxKind.AESTHETIC, player, (FxEmitter fx) -> fx
         .particle(Particles.SWEEP_ATTACK, 1, 0, 0, 0, 0, 0)

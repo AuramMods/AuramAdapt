@@ -32,8 +32,12 @@ import art.arcane.adapt.client.view.RecipeView;
 import art.arcane.adapt.client.view.RecipeViews;
 import art.arcane.adapt.engine.component.ComponentHost;
 import art.arcane.adapt.api.mutation.SkillPair;
+import art.arcane.adapt.api.mutation.SkillUpgrade;
+import art.arcane.adapt.engine.masterwork.Masteries;
 import art.arcane.adapt.engine.mutation.upgrade.SkillUpgrades;
+import art.arcane.adapt.engine.mutation.upgrade.FuelLines;
 import art.arcane.adapt.engine.mutation.upgrade.Lending;
+import art.arcane.adapt.engine.mutation.upgrade.PairNeeds;
 import art.arcane.adapt.engine.notification.AdaptHud;
 import art.arcane.adapt.engine.preference.AestheticEffects;
 import art.arcane.adapt.engine.preference.PlayerPreferences;
@@ -57,6 +61,7 @@ import art.arcane.adapt.util.common.format.C;
 import art.arcane.adapt.util.common.inventorygui.GuiCloseSuppression;
 import art.arcane.adapt.util.common.inventorygui.GuiConfig;
 import art.arcane.adapt.engine.gui.LoreLists;
+import art.arcane.adapt.engine.gui.MasterworkGui;
 import art.arcane.adapt.engine.gui.RecipeGui;
 import art.arcane.adapt.engine.gui.SettingsMenus;
 import art.arcane.adapt.engine.gui.SkillCards;
@@ -278,7 +283,7 @@ final class AdaptationGuiSupport {
         }
       } else {
         int c = adaptation.getCostFor(lvl, mylevel);
-        int pc = debugLearning ? 0 : adaptation.getPowerCostFor(lvl - keptFloor, mylevel - keptFloor);
+        int pc = debugLearning ? 0 : Masteries.powerCost(adaptPlayer.getData(), adaptation, lvl - keptFloor, mylevel - keptFloor);
         LevelLore.State state = LevelLore.state(adaptation, adaptPlayer, mylevel, lvl, c, pc, debugLearning, keptFloor);
         element.setName(state.reachable() ? adaptation.getShortName(lvl) : C.DARK_GRAY + C.stripColor(adaptation.getShortName(lvl)))
             .setEnchanted(ownsLevel(mylevel, lvl))
@@ -306,7 +311,9 @@ final class AdaptationGuiSupport {
     if (!recipes.isEmpty()) {
       GuiFrame.footer(w, GuiFrame.Slot.LIST, recipesElement(() -> RecipeGui.open(player, adaptation.getSkill(),
           "skill/" + SkillHost.lineKey(adaptation.getSkill()) + "|" + adaptation.getId() + "|recipes",
-          header(adaptation, adaptPlayer, line, mylevel, heldState), recipes, mylevel, 0, () -> openGui(adaptation, player, currentPage))));
+          header(adaptation, adaptPlayer, line, mylevel, heldState), recipes,
+          RecipeViews.conditions(AdaptCore.get().getAdaptServer().getSkillRegistry(), player.uuid(), recipes), mylevel, 0,
+          () -> openGui(adaptation, player, currentPage))));
     }
     if (hasPreferences) {
       GuiFrame.footer(w, GuiFrame.Slot.SETTINGS, SettingsMenus.opener("adaptation-settings", () -> openSettings(adaptation, player, currentPage)));
@@ -351,10 +358,7 @@ final class AdaptationGuiSupport {
         .setModel(model)
         .setName(adaptation.getDisplayName())
         .setEnchanted(level > 0)
-        .addLore(level > 0
-            ? C.GREEN + AdaptLanguage.text(GuiMessages.PACK_LEVEL_OF, trusted("level", Form.toRoman(level)),
-                trusted("maximum", Form.toRoman(adaptation.getMaxLevel())))
-            : C.DARK_GRAY + AdaptLanguage.text(GuiMessages.PACK_NOT_LEARNED))
+        .addLore(MasterworkGui.levelLine(adaptation, adaptPlayer.getData(), level))
         .setRole(MenuRole.HEADER);
     if (heldState != null) {
       element.addLore(C.GREEN + heldState);
@@ -366,15 +370,34 @@ final class AdaptationGuiSupport {
         .addLore(" ")
         .addLore(C.GRAY + adaptation.getDescription())
         .addLore(AdaptationUsage.lore(adaptation));
-    List<String> requirements = requirementLore(adaptation, adaptPlayer.getData());
+    String overcharge = overchargeLine(adaptation, adaptPlayer.getData());
+    if (!overcharge.isEmpty()) {
+      element.addLore(C.LIGHT_PURPLE + overcharge);
+    }
+    element.addLore(MasterworkGui.enhancementLore(adaptation, adaptPlayer.getData()));
+    List<String> requirements = new ArrayList<>(requirementLore(adaptation, adaptPlayer.getData()));
+    requirements.addAll(PairNeeds.lore(adaptation, adaptPlayer.getPlayer(), adaptPlayer.getData()));
     if (!requirements.isEmpty()) {
       element.addLore(" ").addLore(requirements);
     }
     return element;
   }
 
+  /** What an upgrade's overcharge spends from the Fuel of the partner the player mutated its skill with; else empty. */
+  static String overchargeLine(Adaptation<?> adaptation, PlayerData data) {
+    if (!(adaptation instanceof SkillUpgrade<?> upgrade) || upgrade.getSkill() == null) {
+      return "";
+    }
+    SkillPair mutation = data.mutationOf(SkillHost.lineKey(upgrade.getSkill()));
+    if (mutation == null) {
+      return "";
+    }
+    return FuelLines.overcharge(upgrade, AdaptCore.get().getAdaptServer().getSkillRegistry()
+        .getSkill(mutation.other(upgrade.getSkill().getId())));
+  }
+
   /** The footer's Recipes item, opening the adaptation's recipes. */
-  private static GuiElement recipesElement(Runnable open) {
+  static GuiElement recipesElement(Runnable open) {
     return GuiTheme.element("recipes", RECIPE_BOOK, "gui", "navigation", "recipes")
         .setName(C.WHITE + AdaptLanguage.text(GuiMessages.PACK_RECIPES))
         .setRole(MenuRole.NAVIGATION)
@@ -432,8 +455,7 @@ final class AdaptationGuiSupport {
         return;
       }
       if (gate == LearnGate.CONFIRM_PERMANENT) {
-        spw.play(player.location(), Sounds.BLOCK_NOTE_BLOCK_BASS, 0.7f, 0.85f);
-        AdaptHud.guiTitle(player, " ", C.GOLD + "" + C.BOLD + AdaptLanguage.text(GuiMessages.PERMANENT_LEARN_CONFIRM));
+        askPermanentConfirmation(player, spw);
         Tasks.runEntity(player, () -> openAdaptationPage(adaptation, player, currentPage), 1);
         return;
       }
@@ -476,6 +498,12 @@ final class AdaptationGuiSupport {
   static void playUnlearned(Adaptation<?> adaptation, PlayerRef player, SoundPlayer spw) {
     MenuSounds.play(player, MenuSounds.Action.UNLEARN);
     FxPresets.failFizzle(adaptation, player);
+  }
+
+  /** The cue and title of a first click on a permanent learn, which the next click on the same level confirms. */
+  static void askPermanentConfirmation(PlayerRef player, SoundPlayer spw) {
+    spw.play(player.location(), Sounds.BLOCK_NOTE_BLOCK_BASS, 0.7f, 0.85f);
+    AdaptHud.guiTitle(player, " ", C.GOLD + "" + C.BOLD + AdaptLanguage.text(GuiMessages.PERMANENT_LEARN_CONFIRM));
   }
 
   static void playUnlearnRefused(PlayerRef player, SoundPlayer spw) {
@@ -545,6 +573,7 @@ final class AdaptationGuiSupport {
     return LearnGate.READY;
   }
 
+
   static AdaptationLearningTransaction.Result unlearn(Adaptation<?> adaptation, PlayerRef player, int lvl, boolean force) {
     boolean debugLearning = AdaptDebugMode.isActive(player);
     return AdaptationLearningTransaction.unlearn(adaptation, player, lvl - 1, force || debugLearning);
@@ -589,7 +618,7 @@ final class AdaptationGuiSupport {
     Tasks.runEntity(player, () -> reopenAdaptationPageIfReady(adaptation, player, page), reopenDelay);
   }
 
-  private static void closeCurrentAdaptationGui(PlayerRef player) {
+  static void closeCurrentAdaptationGui(PlayerRef player) {
     if (player == null || !player.isOnline()) {
       return;
     }
@@ -635,7 +664,7 @@ final class AdaptationGuiSupport {
   }
 
   /** A menu closed by Escape: unless a click replaced it, play the close sound and reopen {@code parent}. */
-  private static void onGuiClosed(PlayerRef player, Runnable parent) {
+  static void onGuiClosed(PlayerRef player, Runnable parent) {
     if (player == null || GuiCloseSuppression.consume(player)) {
       return;
     }
@@ -721,8 +750,9 @@ final class AdaptationGuiSupport {
     };
   }
 
-  private static void messagePlayer(PlayerRef player, String message) {
-    player.sendMessage(C.GRAY + "[" + C.DARK_RED + "Adapt" + C.GRAY + "]: " + message);
+  /** Tells {@code player} why a learn or unlearn was refused, on the action bar. */
+  static void messagePlayer(PlayerRef player, String message) {
+    AdaptHud.actionBar(player, C.RED + C.stripColor(message));
   }
 
   /**
@@ -738,7 +768,7 @@ final class AdaptationGuiSupport {
       int keptFloor
   ) {
     if (currentLevel >= targetLevel) {
-      int freed = -adaptation.getPowerCostFor(targetLevel - 1 - keptFloor, currentLevel - keptFloor);
+      int freed = -Masteries.powerCost(adaptPlayer.getData(), adaptation, targetLevel - 1 - keptFloor, currentLevel - keptFloor);
       if (freed <= 0 || adaptation.isPermanent() || AdaptConfig.get().isHardcoreNoRefunds()) {
         return "";
       }

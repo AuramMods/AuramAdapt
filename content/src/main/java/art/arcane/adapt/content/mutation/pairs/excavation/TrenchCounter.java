@@ -17,13 +17,13 @@ import art.arcane.adapt.api.mutation.MutationSlot;
 import art.arcane.adapt.api.mutation.Mutations;
 import art.arcane.adapt.api.mutation.Outcome;
 import art.arcane.adapt.api.text.Format;
+import art.arcane.adapt.content.adaptation.excavation.ExcavationClodHurler;
 import art.arcane.adapt.content.mutation.pairs.PairAbility;
 import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.adapt.platform.event.EventPriority;
 import art.arcane.adapt.platform.event.Handle;
 import art.arcane.adapt.platform.event.block.BlockBreakEvent;
 import art.arcane.adapt.platform.event.entity.EntityDamageByEntityEvent;
-import art.arcane.adapt.platform.event.entity.ProjectileHitEvent;
 import art.arcane.adapt.platform.event.player.PlayerQuitEvent;
 import art.arcane.adapt.platform.value.Id;
 import art.arcane.adapt.platform.value.Vec3;
@@ -43,6 +43,7 @@ public final class TrenchCounter extends PairAbility<TrenchCounter.Config> {
 
   public TrenchCounter(MutationSlot slot) {
     super(slot, Config.class, Id.minecraft("iron_shovel"));
+    requires(ExcavationClodHurler.ID);
     Clods.route(this, this::clod);
   }
 
@@ -60,11 +61,6 @@ public final class TrenchCounter extends PairAbility<TrenchCounter.Config> {
       int cap = getConfig().maxStacks * byLevel(getConfig().blocksPerStackByLevel, getActiveLevel(player));
       dug.merge(player.uuid(), 1, (Integer a, Integer b) -> Math.min(cap, a + b));
     }
-  }
-
-  @Handle(priority = EventPriority.HIGH)
-  public void on(ProjectileHitEvent e) {
-    clod(Clods.of(e));
   }
 
   private void clod(@Nullable Clods.Hit hit) {

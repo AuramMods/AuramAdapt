@@ -14,11 +14,13 @@ import art.arcane.adapt.api.fx.FxPriority;
 import art.arcane.adapt.api.fx.FxTimeline;
 import art.arcane.adapt.api.internal.ComponentHooks;
 import art.arcane.adapt.api.internal.ComponentRuntime;
+import art.arcane.adapt.api.internal.Presentation;
 import art.arcane.adapt.api.player.PlayerProfile;
 import art.arcane.adapt.engine.adaptation.PlayerStateRegistry;
 import art.arcane.adapt.engine.advancement.AdaptAdvancement;
 import art.arcane.adapt.engine.fx.Fx;
 import art.arcane.adapt.engine.fx.FxEvents;
+import art.arcane.adapt.engine.fx.WorldEmitter;
 import art.arcane.adapt.engine.player.PlayerApi;
 import art.arcane.adapt.engine.tick.TickedObject;
 import art.arcane.adapt.engine.world.AdaptPlayer;
@@ -60,6 +62,7 @@ public abstract class ComponentHost extends TickedObject implements ComponentRun
   private final AdaptCore core;
   private final String configFolder;
   private volatile Object config;
+  private volatile Object normalizing;
   private volatile boolean fixedConfig;
 
   protected ComponentHost(SimpleComponent<?> component, ComponentHooks hooks, String owner, AdaptCore core,
@@ -179,13 +182,17 @@ public abstract class ComponentHost extends TickedObject implements ComponentRun
     return type == null ? null : loadedConfig();
   }
 
-  /** The loaded config, read from disk on first use. */
+  /** The loaded config, read from disk on first use; to the thread validating a config, the config it validates. */
   public Object loadedConfig() {
     Object local = config;
-    if (local != null) {
+    if (local != null && normalizing == null) {
       return local;
     }
     synchronized (this) {
+      Object pending = normalizing;
+      if (pending != null) {
+        return pending;
+      }
       local = config;
       if (local != null) {
         return local;
@@ -342,8 +349,14 @@ public abstract class ComponentHost extends TickedObject implements ComponentRun
   }
 
   private void normalizeConfiguration(Object loaded) {
-    hooks.normalizeConfig(loaded);
-    validateConfig(loaded);
+    Object outer = normalizing;
+    normalizing = loaded;
+    try {
+      hooks.normalizeConfig(loaded);
+      validateConfig(loaded);
+    } finally {
+      normalizing = outer;
+    }
   }
 
   @Override
@@ -479,7 +492,7 @@ public abstract class ComponentHost extends TickedObject implements ComponentRun
 
   @Override
   public FxEmitter fx(Loc location, FxPriority priority, FxKind kind, @Nullable PlayerRef cause) {
-    return Fx.now(component, location, priority, kind, cause);
+    return Presentation.get(named(), () -> Fx.now(component, location, priority, kind, cause), WorldEmitter.NO_OP);
   }
 
   @Override
@@ -496,17 +509,19 @@ public abstract class ComponentHost extends TickedObject implements ComponentRun
 
   @Override
   public FxEmitter fx(EntityRef entity, FxPriority priority, FxKind kind, @Nullable PlayerRef cause) {
-    return Fx.now(component, entity, priority, kind, cause);
+    return Presentation.get(named(), () -> Fx.now(component, entity, priority, kind, cause), WorldEmitter.NO_OP);
   }
 
   @Override
   public FxTimeline timeline(Loc location, FxKind kind, @Nullable PlayerRef cause) {
-    return art.arcane.adapt.engine.fx.FxTimeline.at(component, location, kind, cause);
+    return Presentation.get(named(), () -> art.arcane.adapt.engine.fx.FxTimeline.at(component, location, kind, cause),
+        art.arcane.adapt.engine.fx.FxTimeline.dead());
   }
 
   @Override
   public FxTimeline timeline(EntityRef entity, FxKind kind, @Nullable PlayerRef cause) {
-    return art.arcane.adapt.engine.fx.FxTimeline.follow(component, entity, kind, cause);
+    return Presentation.get(named(), () -> art.arcane.adapt.engine.fx.FxTimeline.follow(component, entity, kind, cause),
+        art.arcane.adapt.engine.fx.FxTimeline.dead());
   }
 
   @Override
@@ -514,10 +529,16 @@ public abstract class ComponentHost extends TickedObject implements ComponentRun
     if (location == null || sound == null) {
       return;
     }
-    if (FxEvents.listening() && FxEvents.post(AdaptEffectEvent.sound(component, location, sound, volume, pitch, kind, cause)).isCancelled()) {
-      return;
-    }
-    Fx.open(component, location, FxPriority.GAMEPLAY, kind, cause).sound(sound, volume, pitch);
+    Presentation.run(sound.toString(), () -> {
+      if (FxEvents.listening() && FxEvents.post(AdaptEffectEvent.sound(component, location, sound, volume, pitch, kind, cause)).isCancelled()) {
+        return;
+      }
+      Fx.open(component, location, FxPriority.GAMEPLAY, kind, cause).sound(sound, volume, pitch);
+    });
+  }
+
+  private String named() {
+    return String.valueOf(component.getId());
   }
 
   static boolean overridesTick(Class<?> type) {

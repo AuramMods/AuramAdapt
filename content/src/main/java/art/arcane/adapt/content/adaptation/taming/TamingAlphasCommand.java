@@ -18,6 +18,8 @@
 
 package art.arcane.adapt.content.adaptation.taming;
 
+import art.arcane.adapt.content.skill.SkillTaming;
+import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.advancement.AdaptAdvancement;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
@@ -45,6 +47,7 @@ import art.arcane.adapt.platform.advancement.AdvancementVisibility;
 import art.arcane.adapt.platform.entity.LivingRef;
 import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.adapt.platform.event.EventPriority;
+import art.arcane.adapt.platform.event.entity.EntityDeathEvent;
 import art.arcane.adapt.platform.event.Handle;
 import art.arcane.adapt.platform.event.entity.EntityDamageByEntityEvent;
 import art.arcane.adapt.platform.event.player.PlayerInteractEvent;
@@ -59,6 +62,9 @@ public class TamingAlphasCommand extends SimpleAdaptation<TamingAlphasCommand.Co
   private final TamePackCommand pack = new TamePackCommand(this, cooldowns(), (PlayerRef p) -> {
     addStat(p, "taming.alphas-command.commands", 1);
     xp(p, getConfig().xpPerCommand);
+    if (masterworked(p) && getSkill() instanceof SkillTaming taming) {
+      taming.holdBattleBond(p, getFocusTicks(getActiveLevel(p)));
+    }
   });
 
   public TamingAlphasCommand() {
@@ -70,12 +76,12 @@ public class TamingAlphasCommand extends SimpleAdaptation<TamingAlphasCommand.Co
         .icon(Id.minecraft("bone"))
         .key("challenge_taming_command_250")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(ContentIds.itemOr(Id.minecraft("wolf_armor"), Id.minecraft("iron_horse_armor")))
             .key("challenge_taming_command_2500")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_taming_command_250", "taming.alphas-command.commands", 250, 400);
@@ -108,11 +114,15 @@ public class TamingAlphasCommand extends SimpleAdaptation<TamingAlphasCommand.Co
       return;
     }
 
-    if (!(e.entity() instanceof LivingRef target) || !pack.command(p, target, this::tuning)) {
+    if (!(e.entity() instanceof LivingRef target)) {
       return;
     }
-
-    e.setCancelled(true);
+    TamePackCommand.Result result = pack.command(p, target, (int commandLevel) -> tuning(commandLevel, masterworked(p)));
+    if (result == TamePackCommand.Result.COMMANDED) {
+      e.setCancelled(true);
+    } else {
+      result.explain(p);
+    }
   }
 
   @Handle(priority = EventPriority.HIGH)
@@ -133,7 +143,32 @@ public class TamingAlphasCommand extends SimpleAdaptation<TamingAlphasCommand.Co
       return false;
     }
     LivingRef target = pack.aim(p, getCommandRange(level));
-    return target != null && pack.command(p, target, this::tuning);
+    if (target == null) {
+      return false;
+    }
+    TamePackCommand.Result result = pack.command(p, target, (int commandLevel) -> tuning(commandLevel, masterworked(p)));
+    result.explain(p);
+    return result == TamePackCommand.Result.COMMANDED;
+  }
+
+  /** Capstone: the death of an owner's mark heals every pet of their pack. */
+  @Handle(priority = EventPriority.MONITOR)
+  public void on(EntityDeathEvent e) {
+    for (PlayerRef owner : pack.commanders(e.entity().uuid())) {
+      if (capstone(owner) && getSkill() instanceof SkillTaming taming) {
+        AdaptApi.scheduler().runEntity(owner, () -> healPack(owner, taming.packMindRange(), taming.packMindHeal()));
+      }
+    }
+  }
+
+  private void healPack(PlayerRef owner, double range, double heal) {
+    for (LivingRef pet : TamePets.near(owner, range)) {
+      AdaptApi.scheduler().runEntity(pet, () -> {
+        if (pet.isValid() && !pet.isDead()) {
+          pet.setHealth(Math.min(pet.maxHealth(), pet.health() + heal));
+        }
+      });
+    }
   }
 
   @Handle
@@ -148,9 +183,15 @@ public class TamingAlphasCommand extends SimpleAdaptation<TamingAlphasCommand.Co
     }
   }
 
-  private TamePackCommand.Tuning tuning(int level) {
-    return new TamePackCommand.Tuning(getCommandRange(level), getFocusTicks(level), getConfig().focusSpeedAmplifier,
-        getConfig().commandCooldownMillis, TamePackCommand.petLimit(getConfig().maxPets), true);
+  private TamePackCommand.Tuning tuning(int level, boolean masterwork) {
+    int amplifier = getConfig().focusSpeedAmplifier + (masterwork ? getConfig().masterworkFocusAmplifierBonus : 0);
+    SkillTaming taming = masterwork && getSkill() instanceof SkillTaming skill ? skill : null;
+    if (taming == null) {
+      return new TamePackCommand.Tuning(getCommandRange(level), getFocusTicks(level), amplifier,
+          getConfig().commandCooldownMillis, TamePackCommand.petLimit(getConfig().maxPets), !masterwork, 0D);
+    }
+    return new TamePackCommand.Tuning(Math.max(getCommandRange(level), taming.packMindRange()), getFocusTicks(level), amplifier,
+        getConfig().commandCooldownMillis, TamePackCommand.everyPet(), false, taming.packMindLeap());
   }
 
   private double getCommandRange(int level) {
@@ -193,6 +234,8 @@ public class TamingAlphasCommand extends SimpleAdaptation<TamingAlphasCommand.Co
     double focusTicksFactor = 120;
     @ConfigDoc(value = "Amplifier of the speed and strength focus buff applied to commanded pets.", impact = "Higher values give commanded pets a stronger pursuit buff.")
     int focusSpeedAmplifier = 0;
+    @ConfigDoc(value = "Masterwork: extra focus buff tiers for commanded pets; commands also spend no bone.", impact = "Higher values give masterworked commands a stronger pursuit buff.")
+    int masterworkFocusAmplifierBonus = 1;
     @ConfigDoc(value = "Cooldown in milliseconds between commands.", impact = "Higher values reduce how often the pack can be re-commanded.")
     long commandCooldownMillis = 3000;
     @ConfigDoc(value = "Xp granted each time the pack is commanded.", impact = "Higher values usually increase intensity, limits, or frequency; lower values reduce it.")

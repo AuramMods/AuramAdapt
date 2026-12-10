@@ -33,6 +33,7 @@ import art.arcane.adapt.api.fx.FxKind;
 import art.arcane.adapt.api.fx.FxPriority;
 import art.arcane.adapt.api.fx.Particles;
 import art.arcane.adapt.api.fx.Sounds;
+import art.arcane.adapt.api.hud.HudGlyph;
 import art.arcane.adapt.api.hud.HudStatus;
 import art.arcane.adapt.api.item.ItemKinds;
 import art.arcane.adapt.api.preference.CommonPreferences;
@@ -58,6 +59,9 @@ import art.arcane.adapt.platform.world.BlockRef;
 import java.util.List;
 
 public class HerbalismSeedSower extends SimpleAdaptation<HerbalismSeedSower.Config> {
+  /** The vanilla seeds {@link #cropType} knows. */
+  private static final List<String> SOWN = List.of("wheat_seeds", "carrot", "potato", "beetroot_seeds", "melon_seeds",
+      "pumpkin_seeds", "torchflower_seeds", "nether_wart");
   public static final Id ID = Id.adapt("herbalism/seed_sower");
   public static final Id AIR = Id.minecraft("air");
   public static final Id NETHER_WART = Id.minecraft("nether_wart");
@@ -77,12 +81,12 @@ public class HerbalismSeedSower extends SimpleAdaptation<HerbalismSeedSower.Conf
         .icon(Id.minecraft("wheat_seeds"))
         .key("challenge_herbalism_seed_1k")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("farmland"))
             .key("challenge_herbalism_seed_25k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_herbalism_seed_1k", "herbalism.seed-sower.seeds-planted", 1000, 300);
@@ -202,7 +206,7 @@ public class HerbalismSeedSower extends SimpleAdaptation<HerbalismSeedSower.Conf
       return HerbalismSowing.Sown.NONE;
     }
     return sowing.plant(new HerbalismSowing.Request(p, origin, HerbalismSowing.mainHand(p), seedType, cropType, radius,
-        maxCrops, preferenceEnabled(p, RESERVE) ? 8 : 0));
+        maxCrops, preferenceEnabled(p, RESERVE) ? 8 : 0, masterworked(p)));
   }
 
   private int getRadius(int level) {
@@ -218,6 +222,17 @@ public class HerbalismSeedSower extends SimpleAdaptation<HerbalismSeedSower.Conf
   }
 
   /** The crop a seed item plants, or null when it plants nothing. */
+  /** Field Hand: ends the wait on every seed this adaptation sows for {@code p}. */
+  void ready(PlayerRef p) {
+    for (String seed : SOWN) {
+      Id type = Id.minecraft(seed);
+      if (p.hasCooldown(type)) {
+        p.setCooldown(type, 0);
+      }
+    }
+    HudStatus.clear(p.uuid(), this, HudGlyph.COOLDOWN);
+  }
+
   public static Id cropType(Id seedType) {
     if (!seedType.isMinecraft()) {
       return null;

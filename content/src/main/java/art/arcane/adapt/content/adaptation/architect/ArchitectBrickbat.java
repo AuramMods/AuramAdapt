@@ -103,6 +103,9 @@ public class ArchitectBrickbat extends SimpleAdaptation<ArchitectBrickbat.Config
       if (!(target instanceof PlayerRef) && MobOrigin.paysKillReward(getSkill(), owner, target)) {
         xp(owner, target.location(), getConfig().xpPerHit, "architect:brickbat");
       }
+      if (target.isDead() && masterworked(owner)) {
+        cooldowns.clear(owner.uuid());
+      }
     }
 
     @Override
@@ -185,7 +188,7 @@ public class ArchitectBrickbat extends SimpleAdaptation<ArchitectBrickbat.Config
         .icon(Id.minecraft("bricks"))
         .key("challenge_architect_brickbat_500")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
     registerMilestone("challenge_architect_brickbat_500", "architect.brickbat.hits", 500, 600);
   }
@@ -225,12 +228,12 @@ public class ArchitectBrickbat extends SimpleAdaptation<ArchitectBrickbat.Config
     }
   }
 
-  @Handle(priority = EventPriority.MONITOR, ignoreCancelled = false)
+  @Handle(priority = EventPriority.MONITOR)
   public void onDamageSeen(EntityDamageByEntityEvent e) {
     throwing.entityDamaged(e);
   }
 
-  @Handle(priority = EventPriority.HIGHEST, ignoreCancelled = false)
+  @Handle(priority = EventPriority.HIGHEST)
   public void on(PlayerInteractEvent e) {
     if (e.action() != InteractAction.LEFT_CLICK_AIR || (e.hand() != null && e.hand() != Hand.MAIN_HAND)) {
       return;
@@ -265,29 +268,29 @@ public class ArchitectBrickbat extends SimpleAdaptation<ArchitectBrickbat.Config
     throwing.projectileHit(e);
   }
 
-  @Handle(priority = EventPriority.MONITOR, ignoreCancelled = false)
+  @Handle(priority = EventPriority.MONITOR)
   public void on(EntityRemoveEvent e) {
     throwing.entityRemoved(e);
   }
 
-  @Handle(priority = EventPriority.MONITOR, ignoreCancelled = false)
+  @Handle(priority = EventPriority.MONITOR)
   public void on(EntityDeathEvent e) {
     throwing.entityDied(e);
   }
 
-  @Handle(ignoreCancelled = false)
+  @Handle
   public void on(ChunkEntitiesEvent e) {
     if (e.phase() == ChunkEntitiesEvent.Phase.LOAD) {
       throwing.sweep(e.entities());
     }
   }
 
-  @Handle(ignoreCancelled = false)
+  @Handle
   public void on(PlayerJoinEvent event) {
     throwing.joined(event.player());
   }
 
-  @Handle(ignoreCancelled = false)
+  @Handle
   public void on(PlayerQuitEvent event) {
     throwing.quit(event.player());
   }
@@ -337,12 +340,12 @@ public class ArchitectBrickbat extends SimpleAdaptation<ArchitectBrickbat.Config
     Loc spawn = eye.add(eye.direction().normalize().multiply(0.6D));
     int ticks = BlockFling.flightTicks(distance, getConfig().throwSpeed);
     Vec3 velocity = BlockFling.launch(spawn.position(), BlockFling.aimPoint(target, ticks), ticks);
-    if (ThrownPort.current().available() && BrickbatHits.carried(p)) {
+    if (BrickbatHits.carried(p)) {
       velocity = velocity.add(p.velocity().withY(0D));
     }
     boolean keeps = taken[0] && !shatters(type);
     AxeThrow.Fling fling = new AxeThrow.Fling(carried, block, carried, velocity, damage(heft, f, getConfig()), false,
-        keeps, ticks + getConfig().flightGraceTicks);
+        keeps, ticks + getConfig().flightGraceTicks, null);
     if (!throwing.fling(p, spawn, fling, getConfig().maxInFlight)) {
       if (taken[0]) {
         giveBack(p, carried);
@@ -411,7 +414,7 @@ public class ArchitectBrickbat extends SimpleAdaptation<ArchitectBrickbat.Config
   /** Heavier blocks take longer to wind up; levels shorten every wind-up by the same share. */
   static long cooldownMillis(double heft, double levelPercent, Config config) {
     double wound = config.cooldownMillisBase + (heft * config.cooldownMillisPerHeft);
-    return (long) (wound * (1D - (levelPercent * config.cooldownLevelReduction)));
+    return (long) (wound * (1D - (Math.min(1D, levelPercent) * config.cooldownLevelReduction)));
   }
 
   static double knockback(double heft, Config config) {

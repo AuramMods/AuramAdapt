@@ -59,16 +59,21 @@ public class EnchantingAnvilSavant extends SimpleAdaptation<EnchantingAnvilSavan
         .icon(Id.minecraft("anvil"))
         .key("challenge_enchanting_anvil_200")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("anvil"))
             .key("challenge_enchanting_anvil_5k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_enchanting_anvil_200", "enchanting.anvil-savant.levels-saved", 200, 400);
     registerMilestone("challenge_enchanting_anvil_5k", "enchanting.anvil-savant.levels-saved", 5000, 1500);
+  }
+
+  @Override
+  public boolean scalesPastMaxLevel() {
+    return false;
   }
 
   @Override
@@ -94,7 +99,8 @@ public class EnchantingAnvilSavant extends SimpleAdaptation<EnchantingAnvilSavan
       return;
     }
 
-    int reduced = Math.max(getConfig().minimumCost, (int) Math.ceil(current * (1D - getCostReduction(level))));
+    // Rounding down takes a level off every small job and never saves less than the advertised share.
+    int reduced = Math.max(Math.max(1, getConfig().minimumCost), (int) Math.floor(current * (1D - getCostReduction(level))));
     e.setRepairCost(reduced);
     int saved = current - reduced;
     if (saved > 0) {

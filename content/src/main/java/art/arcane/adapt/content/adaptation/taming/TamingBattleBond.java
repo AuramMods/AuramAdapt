@@ -87,12 +87,12 @@ public class TamingBattleBond extends SimpleAdaptation<TamingBattleBond.Config> 
         .icon(Id.minecraft("diamond_sword"))
         .key("challenge_taming_bond_250")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("netherite_sword"))
             .key("challenge_taming_bond_2500")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_taming_bond_250", "taming.battle-bond.kills", 250, 400);
@@ -120,10 +120,21 @@ public class TamingBattleBond extends SimpleAdaptation<TamingBattleBond.Config> 
   public void on(EntityDeathEvent e) {
     LivingRef dead = e.entity();
     EntityRef pet = resolveKillingPet(dead.lastDamage());
-    if (pet == null) {
+    if (pet != null) {
+      AdaptApi.scheduler().runEntity(pet, () -> beginBondFromPet(pet, dead));
       return;
     }
-    AdaptApi.scheduler().runEntity(pet, () -> beginBondFromPet(pet, dead));
+    PlayerRef killer = e.killer();
+    if (killer != null && !killer.uuid().equals(dead.tameOwner()) && masterworked(killer)) {
+      AdaptApi.scheduler().runEntity(killer, () -> beginBondFromOwnKill(killer));
+    }
+  }
+
+  /** The owner's own kill sets off the bond, paying no extra XP, when one of their pets is close. */
+  private void beginBondFromOwnKill(PlayerRef owner) {
+    if (!TamePets.near(owner, Math.max(1.0, getConfig().packRadius)).isEmpty()) {
+      beginBondFromOwner(owner, false);
+    }
   }
 
   private void beginBondFromPet(EntityRef pet, LivingRef dead) {
@@ -151,6 +162,22 @@ public class TamingBattleBond extends SimpleAdaptation<TamingBattleBond.Config> 
     int duration = getBuffTicks(level);
     double radius = Math.max(1.0, getConfig().packRadius);
     bondPack(owner, amplifier, duration, radius, paysXp);
+  }
+
+  /** Bonds the owner's pack within {@code radius} for {@code ticks} with no kill and no XP; nothing unless learned. */
+  public void hold(PlayerRef owner, int ticks, double radius) {
+    int level = getActiveLevel(owner);
+    if (level > 0) {
+      bondPack(owner, getBuffTier(level), ticks, Math.max(radius, getConfig().packRadius), false);
+    }
+  }
+
+  /** Whistle Call: Battle Bond's buffs on one pet of {@code owner} for {@code ticks}, on the pet's thread; nothing unless learned. */
+  void bondPet(PlayerRef owner, LivingRef pet, int ticks) {
+    int level = getActiveLevel(owner);
+    if (level > 0 && !lifecycleCleanupStarted.get()) {
+      applyBuffs(pet, getBuffTier(level), ticks, preferenceEnabled(owner, TamingPreferences.SPEED), preferenceEnabled(owner, TamingPreferences.VISUALS));
+    }
   }
 
   private void bondPack(PlayerRef owner, int amplifier, int duration, double radius, boolean paysXp) {

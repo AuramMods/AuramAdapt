@@ -43,6 +43,7 @@ public final class ScrapSmash extends PairAbility<ScrapSmash.Config> {
 
   public ScrapSmash(MutationSlot slot) {
     super(slot, Config.class, Id.minecraft("shears"));
+    requires(KineticsBreachwright.ID, CraftingDeconstruction.ID);
   }
 
   @Override
@@ -56,7 +57,7 @@ public final class ScrapSmash extends PairAbility<ScrapSmash.Config> {
     statLore(v, Format.pc(byLevel(getConfig().yieldByLevel, level), 0), 2);
   }
 
-  @Handle(priority = EventPriority.HIGHEST, ignoreCancelled = false)
+  @Handle(priority = EventPriority.HIGHEST)
   public void on(EntityAttemptSmashAttackEvent e) {
     PlayerRef p = KineticsKit.smasher(e);
     LivingRef target = e.target();

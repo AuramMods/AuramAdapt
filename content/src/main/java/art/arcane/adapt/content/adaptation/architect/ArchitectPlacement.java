@@ -111,6 +111,7 @@ public class ArchitectPlacement extends SimpleAdaptation<ArchitectPlacement.Conf
   private final Map<UUID, Map<PreviewKey, BlockDisplayRef>> previewDisplays = new ConcurrentHashMap<>();
   private final Map<UUID, ViewportSignature> viewportSignatures = new ConcurrentHashMap<>();
   private final Map<UUID, Long> lastViewportCheck = new ConcurrentHashMap<>();
+  private final Set<UUID> pendingViewportRefresh = ConcurrentHashMap.newKeySet();
   private final Set<PreviewOwnerKey> pendingPreviewSpawns = ConcurrentHashMap.newKeySet();
   private final Map<Long, Boolean> pendingSneakPreviews = new ConcurrentHashMap<>();
   private Subscription placementKey = Subscription.NONE;
@@ -131,12 +132,12 @@ public class ArchitectPlacement extends SimpleAdaptation<ArchitectPlacement.Conf
         .icon(Id.minecraft("bricks"))
         .key("challenge_architect_placement_1k")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("bricks"))
             .key("challenge_architect_placement_25k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_architect_placement_1k", "architect.placement.blocks-placed", 1000, 300);
@@ -200,7 +201,7 @@ public class ArchitectPlacement extends SimpleAdaptation<ArchitectPlacement.Conf
   }
 
   private BlockFace getBlockFace(PlayerRef player) {
-    List<BlockRef> lastTwoTargetBlocks = player.lastTwoTargetBlocks(5);
+    List<BlockRef> lastTwoTargetBlocks = player.lastTwoTargetBlocks(aimReach(player));
     if (lastTwoTargetBlocks.size() != 2 || !items().isOccluding(lastTwoTargetBlocks.get(1).type())) {
       return null;
     }
@@ -221,9 +222,13 @@ public class ArchitectPlacement extends SimpleAdaptation<ArchitectPlacement.Conf
     return null;
   }
 
-  private static BlockRef targetBlock(PlayerRef player) {
-    List<BlockRef> blocks = player.lastTwoTargetBlocks(5);
+  private BlockRef targetBlock(PlayerRef player) {
+    List<BlockRef> blocks = player.lastTwoTargetBlocks(aimReach(player));
     return blocks.isEmpty() ? null : blocks.getLast();
+  }
+
+  private int aimReach(PlayerRef player) {
+    return masterworked(player) ? getConfig().masterworkAimReach : 5;
   }
 
 
@@ -405,26 +410,49 @@ public class ArchitectPlacement extends SimpleAdaptation<ArchitectPlacement.Conf
     long now = System.currentTimeMillis();
     Long previousCheck = lastViewportCheck.put(id, now);
     if (previousCheck != null && now - previousCheck < VIEWPORT_DEBOUNCE_MILLIS) {
+      scheduleViewportRefresh(p);
       return;
     }
 
-    withPlayerThread(p, e, () -> {
-      int level = getActiveLevel(p);
-      if (level <= 0) {
-        clearPlayerPreview(id);
+    withPlayerThread(p, e, () -> refreshViewport(p));
+  }
+
+  /** Re-reads the aim once the debounce window closes, so a move swallowed by it still lands in the preview. */
+  private void scheduleViewportRefresh(PlayerRef p) {
+    UUID id = p.uuid();
+    if (pendingViewportRefresh.add(id) && !AdaptApi.scheduler().runEntity(p, () -> runViewportRefresh(p),
+        VIEWPORT_DEBOUNCE_MILLIS / MIN_INTERVAL_MILLIS, () -> pendingViewportRefresh.remove(id))) {
+      pendingViewportRefresh.remove(id);
+    }
+  }
+
+  private void runViewportRefresh(PlayerRef p) {
+    pendingViewportRefresh.remove(p.uuid());
+    if (!isRuntimeRegistered()) {
+      return;
+    }
+    if (!buildingArmed(p) || !items().isBlock(p.inventory().mainHand().type())) {
+      clearResidualPreview(p);
+      return;
+    }
+    refreshViewport(p);
+  }
+
+  private void refreshViewport(PlayerRef p) {
+    if (getActiveLevel(p) <= 0) {
+      clearPlayerPreview(p.uuid());
+      return;
+    }
+
+    if (buildingArmed(p) && items().isBlock(p.inventory().mainHand().type())) {
+      BlockRef block = targetBlock(p);
+      Id currentHandMaterial = p.inventory().mainHand().type();
+      if (currentHandMaterial.isAir()) {
         return;
       }
-
-      if (buildingArmed(p) && items().isBlock(p.inventory().mainHand().type())) {
-        BlockRef block = targetBlock(p);
-        Id currentHandMaterial = p.inventory().mainHand().type();
-        if (currentHandMaterial.isAir()) {
-          return;
-        }
-        BlockFace viewPortBlock = getBlockFace(p);
-        runPlayerViewport(viewPortBlock, block, currentHandMaterial, p);
-      }
-    });
+      BlockFace viewPortBlock = getBlockFace(p);
+      runPlayerViewport(viewPortBlock, block, currentHandMaterial, p);
+    }
   }
 
   public void runPlayerViewport(BlockFace viewPortBlock, BlockRef block, Id handMaterial, PlayerRef p) {
@@ -479,6 +507,9 @@ public class ArchitectPlacement extends SimpleAdaptation<ArchitectPlacement.Conf
   }
 
   private int faceReach(PlayerRef p) {
+    if (masterworked(p)) {
+      return MAX_FACE_REACH;
+    }
     return Math.min(MAX_FACE_REACH, Math.max(1, (int) Mutations.strength(this, p)));
   }
 
@@ -952,6 +983,8 @@ public class ArchitectPlacement extends SimpleAdaptation<ArchitectPlacement.Conf
     boolean useDisplayEntities = true;
     @ConfigDoc(value = "View range used for wand preview display entities.", impact = "Lower values hide previews sooner; higher values keep them visible from farther away.")
     double displayEntityViewRange = 0.75;
+    @ConfigDoc(value = "How far a masterworked wand aims at a face, in blocks.", impact = "Higher values let the wand fill faces from farther away.")
+    int masterworkAimReach = 12;
 
     public Config() {
       baseCost = 5;

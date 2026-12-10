@@ -24,6 +24,7 @@ import art.arcane.adapt.api.advancement.AdaptAdvancement;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
 import art.arcane.adapt.api.content.AdaptationConfig;
+import art.arcane.adapt.api.content.Cooldowns;
 import art.arcane.adapt.api.content.SimpleAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.FxCue;
@@ -57,6 +58,8 @@ import java.util.concurrent.ThreadLocalRandom;
 
 public class RangedFloaters extends SimpleAdaptation<RangedFloaters.Config> {
   public static final Id ID = Id.adapt("ranged/floaters");
+  private static final Id LEVITATION = Id.minecraft("levitation");
+  private final Cooldowns hobbled = cooldowns();
   private final DataKey<Integer> shotLevelKey;
   private final DataKey<String> shotOwnerKey;
   private final DataKey<String> shotTargetsKey;
@@ -74,7 +77,7 @@ public class RangedFloaters extends SimpleAdaptation<RangedFloaters.Config> {
         .icon(Id.minecraft("shulker_shell"))
         .key("challenge_ranged_floaters_200")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
     registerMilestone("challenge_ranged_floaters_200", "ranged.floaters.targets-levitated", 200, 300);
   }
@@ -101,7 +104,8 @@ public class RangedFloaters extends SimpleAdaptation<RangedFloaters.Config> {
     }
 
     int level = getActiveLevel(player);
-    if (level <= 0 || (preferenceEnabled(player, RangedPreferences.SNEAK) && !player.isSneaking())) {
+    if (level <= 0 || (preferenceEnabled(player, RangedPreferences.SNEAK) && !player.isSneaking()
+        && !HobblingShots.midAir(this, player))) {
       return;
     }
 
@@ -109,6 +113,7 @@ public class RangedFloaters extends SimpleAdaptation<RangedFloaters.Config> {
     data.set(shotLevelKey, level);
     data.set(shotOwnerKey, player.uuid().toString());
     data.set(shotTargetsKey, preference(player, RangedPreferences.TARGETS).name());
+    HobblingShots.fired(this, player, projectile);
   }
 
   @Handle(priority = EventPriority.MONITOR)
@@ -129,14 +134,16 @@ public class RangedFloaters extends SimpleAdaptation<RangedFloaters.Config> {
       return;
     }
     int level = authorization.level();
-    if (ThreadLocalRandom.current().nextDouble() > getProcChance(level)) {
+    PlayerRef owner = AdaptApi.platform().host().player(authorization.ownerId());
+    boolean juggled = owner != null && target.hasEffect(LEVITATION) && masterworked(owner);
+    if (!juggled && !HobblingShots.sure(this, hobbled, owner, projectile)
+        && ThreadLocalRandom.current().nextDouble() > getProcChance(level)) {
       return;
     }
 
     RangedSnares.levitate(target, getDurationTicks(level), getAmplifier(level));
 
     int amp = getAmplifier(level);
-    PlayerRef owner = AdaptApi.platform().host().player(authorization.ownerId());
     cue(target, FxCue.of(RangedFidelity.CUE_FLOATERS), FxPriority.COMBAT, FxKind.AESTHETIC, owner,
         (FxEmitter emitter) -> {
           GearRigs.crown(this, target.location(), 0.3D, 0.7D + (amp * 0.2D), 1.2D, Id.minecraft("white_stained_glass"), 12, FxKind.AESTHETIC, owner,

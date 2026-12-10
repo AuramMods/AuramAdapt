@@ -1,6 +1,5 @@
 package art.arcane.adapt.content.mutation.pairs.hunter;
 
-import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
 import art.arcane.adapt.api.content.StatLines;
@@ -16,6 +15,7 @@ import art.arcane.adapt.api.mutation.Outcome;
 import art.arcane.adapt.api.text.Format;
 import art.arcane.adapt.content.adaptation.hunter.HunterInvis;
 import art.arcane.adapt.content.adaptation.hunter.HunterPairCues;
+import art.arcane.adapt.content.adaptation.stealth.LoseTarget;
 import art.arcane.adapt.content.mutation.pairs.PairAbility;
 import art.arcane.adapt.platform.entity.EntityRef;
 import art.arcane.adapt.platform.entity.LivingRef;
@@ -42,6 +42,7 @@ public final class AmbushInstinct extends PairAbility<AmbushInstinct.Config> {
 
   public AmbushInstinct(MutationSlot slot) {
     super(slot, Config.class, Id.minecraft("ender_eye"));
+    requires(HunterInvis.ID);
   }
 
   @Override
@@ -52,7 +53,7 @@ public final class AmbushInstinct extends PairAbility<AmbushInstinct.Config> {
   @Handle(priority = EventPriority.LOWEST)
   public void before(EntityDamageEvent e) {
     PlayerRef player = HunterKit.struck(this, e);
-    if (player != null && !player.hasEffect(HunterKit.INVISIBILITY)) {
+    if (player != null && !player.hasEffect(HunterInvis.cloak())) {
       visible.add(player.uuid());
     }
   }
@@ -60,7 +61,7 @@ public final class AmbushInstinct extends PairAbility<AmbushInstinct.Config> {
   @Handle(priority = EventPriority.MONITOR)
   public void on(EntityDamageEvent e) {
     PlayerRef player = HunterKit.struck(this, e);
-    if (player != null && visible.remove(player.uuid()) && player.hasEffect(HunterKit.INVISIBILITY)
+    if (player != null && visible.remove(player.uuid()) && player.hasEffect(HunterInvis.cloak())
         && HunterKit.level(player, HunterInvis.ID) > 0) {
       fire(player, null, null, false);
     }
@@ -79,7 +80,7 @@ public final class AmbushInstinct extends PairAbility<AmbushInstinct.Config> {
       if (entity instanceof MobRef mob) {
         LivingRef target = mob.target();
         if (target != null && target.uuid().equals(player.uuid())) {
-          AdaptApi.scheduler().runEntity(mob, () -> mob.setTarget(null));
+          LoseTarget.drop(mob);
         }
       }
     }

@@ -38,13 +38,16 @@ import art.arcane.adapt.api.fx.Particles;
 import art.arcane.adapt.api.fx.Sounds;
 import art.arcane.adapt.api.preference.CommonPreferences;
 import art.arcane.adapt.api.preference.PlayerPreference;
+import art.arcane.adapt.api.projectile.Thrown;
 import art.arcane.adapt.api.text.Text;
 import art.arcane.adapt.api.text.TextFormat;
 import art.arcane.adapt.content.fx.ElementLooks;
+import art.arcane.adapt.content.mutation.pairs.nether.SkullSteer;
 import art.arcane.adapt.content.skill.NetherDeclarations;
 import art.arcane.adapt.platform.advancement.AdvancementFrame;
 import art.arcane.adapt.platform.advancement.AdvancementVisibility;
 import art.arcane.adapt.platform.entity.EntityRef;
+import art.arcane.adapt.platform.entity.EntityTrait;
 import art.arcane.adapt.platform.entity.LastDamage;
 import art.arcane.adapt.platform.entity.LivingRef;
 import art.arcane.adapt.platform.entity.PlayerRef;
@@ -55,12 +58,18 @@ import art.arcane.adapt.platform.event.entity.EntityDamageByEntityEvent;
 import art.arcane.adapt.platform.event.entity.EntityDeathEvent;
 import art.arcane.adapt.platform.event.entity.EntityExplodeEvent;
 import art.arcane.adapt.platform.event.entity.EntityRemoveEvent;
+import art.arcane.adapt.platform.event.entity.ProjectileLaunchEvent;
 import art.arcane.adapt.platform.event.player.PlayerInteractEvent;
+import art.arcane.adapt.platform.value.Box;
 import art.arcane.adapt.platform.value.Id;
 import art.arcane.adapt.platform.value.Loc;
 import art.arcane.adapt.platform.value.Vec3;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 
 public class NetherSkullYeet extends SimpleAdaptation<NetherSkullYeet.Config> {
@@ -70,6 +79,8 @@ public class NetherSkullYeet extends SimpleAdaptation<NetherSkullYeet.Config> {
   private final NetherSkullToss toss = new NetherSkullToss(this)
       .sparing(() -> getConfig().isIgnorePassiveMobs())
       .onKill((PlayerRef thrower, LivingRef dead) -> withAdaptedPlayer(thrower, () -> skullKill(thrower, dead)));
+  /** Witherbound: the player whose skull struck each mob, by mob. */
+  private final Map<UUID, UUID> witheredBy = new ConcurrentHashMap<>();
 
   public NetherSkullYeet() {
     super(ID);
@@ -80,13 +91,13 @@ public class NetherSkullYeet extends SimpleAdaptation<NetherSkullYeet.Config> {
         .icon(Id.minecraft("wither_skeleton_skull"))
         .key("challenge_nether_skull_100")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
     registerAdvancement(AdaptAdvancement.builder()
         .icon(Id.minecraft("wither_skeleton_skull"))
         .key("challenge_nether_skull_kills_50")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
     registerAdvancement(AdaptAdvancement.builder()
         .icon(Id.minecraft("wither_skeleton_skull"))
@@ -96,6 +107,12 @@ public class NetherSkullYeet extends SimpleAdaptation<NetherSkullYeet.Config> {
         .build());
     registerMilestone("challenge_nether_skull_100", "nether.skull-yeet.skulls-thrown", 100, 300);
     registerMilestone("challenge_nether_skull_kills_50", "nether.skull-yeet.skull-kills", 50, 500);
+    NetherSkullToss.onThrow(getClass().getName(), (PlayerRef player, Thrown skull) -> seek(player, skull.entity()));
+    NetherSkullToss.onImpact(getClass().getName(), (NetherSkullToss.Impact impact) -> {
+      if (impact.owner() == this && impact.entity() instanceof LivingRef struck) {
+        Witherbound.mark(this, impact.thrower(), struck, witheredBy);
+      }
+    });
   }
 
   @Override
@@ -114,7 +131,7 @@ public class NetherSkullYeet extends SimpleAdaptation<NetherSkullYeet.Config> {
   }
 
   private int getCooldownSeconds(PlayerRef p) {
-    return cooldownSeconds(getConfig().getBaseCooldown(), getConfig().getLevelCooldown(), getLevel(p));
+    return cooldownSeconds(getConfig().getBaseCooldown(), getConfig().getLevelCooldown(), getActiveLevel(p));
   }
 
   @ReceiveCancelledEvents
@@ -131,10 +148,59 @@ public class NetherSkullYeet extends SimpleAdaptation<NetherSkullYeet.Config> {
     });
   }
 
+  @Handle(priority = EventPriority.MONITOR)
+  public void on(ProjectileLaunchEvent e) {
+    if (NetherSkullToss.thrownBy(e.projectile(), this) && e.projectile().shooter() instanceof PlayerRef p) {
+      seek(p, e.projectile());
+    }
+  }
+
+  /** Bends a skull a masterworked player threw toward the nearest hostile ahead of them. */
+  private void seek(PlayerRef p, EntityRef skull) {
+    if (!masterworked(p) || getActiveLevel(p) <= 0) {
+      return;
+    }
+    LivingRef target = hostileAhead(p, getConfig().getMasterworkSeekRange(), getConfig().getMasterworkSeekConeDegrees());
+    if (target != null) {
+      SkullSteer.steer(skull, target, getConfig().getMasterworkSeekTurn(), getConfig().getMasterworkSeekTicks());
+    }
+  }
+
+  /** The nearest untamed hostile mob within {@code range} blocks and {@code coneDegrees} of where the player looks. */
+  private @Nullable LivingRef hostileAhead(PlayerRef p, double range, double coneDegrees) {
+    Loc eye = p.eyeLocation();
+    Vec3 look = eye.direction().normalize();
+    double minimumDot = Math.cos(Math.toRadians(coneDegrees));
+    LivingRef best = null;
+    double bestDistance = range * range;
+    for (EntityRef entity : p.world().entitiesIn(Box.around(eye.position(), range, range, range),
+        (EntityRef candidate) -> candidate instanceof LivingRef && !(candidate instanceof PlayerRef))) {
+      LivingRef living = (LivingRef) entity;
+      if (living.isDead() || !living.has(EntityTrait.ENEMY) || living.tameOwner() != null || !canDamageTarget(p, living)) {
+        continue;
+      }
+      Vec3 to = living.location().position().add(0D, living.height() * 0.5D, 0D).subtract(eye.position());
+      double distance = to.lengthSquared();
+      if (distance < bestDistance && distance > 1.0E-6D && to.normalize().dot(look) >= minimumDot) {
+        best = living;
+        bestDistance = distance;
+      }
+    }
+    return best;
+  }
+
   @Handle(priority = EventPriority.LOWEST)
   public void protectPassiveMobs(EntityDamageByEntityEvent e) {
     if (NetherSkullToss.spares(this, e, getConfig().isIgnorePassiveMobs())) {
       e.setCancelled(true);
+    }
+  }
+
+  @Handle(priority = EventPriority.MONITOR)
+  public void markWithered(EntityDamageByEntityEvent e) {
+    if (e.damager() instanceof ProjectileRef skull && skull.type().equals(NetherSkullToss.WITHER_SKULL)
+        && skull.shooter() instanceof PlayerRef p && e.entity() instanceof LivingRef struck) {
+      Witherbound.mark(this, p, struck, witheredBy);
     }
   }
 
@@ -146,14 +212,16 @@ public class NetherSkullYeet extends SimpleAdaptation<NetherSkullYeet.Config> {
   @Handle(priority = EventPriority.MONITOR)
   public void forgetSkull(EntityRemoveEvent e) {
     NetherSkullToss.forget(e);
+    witheredBy.remove(e.entity().uuid());
   }
 
-  @Handle(ignoreCancelled = false)
+  @Handle
   public void onEntityDeath(EntityDeathEvent e) {
     if (e.platformCancelled()) {
       return;
     }
     LivingRef dead = e.entity();
+    Witherbound.spread(this, dead, witheredBy);
     LastDamage last = dead.lastDamage();
     if (last != null
         && last.damager() != null
@@ -231,6 +299,16 @@ public class NetherSkullYeet extends SimpleAdaptation<NetherSkullYeet.Config> {
     private int baseCooldown = 15;
     @ConfigDoc(value = "Controls Level Cooldown for the Nether Skull Yeet adaptation.", impact = "Higher values usually increase intensity, limits, or frequency; lower values reduce it.")
     private int levelCooldown = 5;
+    @ConfigDoc(value = "How far ahead a thrown skull looks for a hostile to curve toward while Nether is masterworked, in blocks.", impact = "Higher values pick targets further away.")
+    private double masterworkSeekRange = 24;
+    @ConfigDoc(value = "How wide the cone in front of you is that a seeking skull picks its target from, in degrees from your aim.", impact = "Higher values pick targets further off your aim.")
+    private double masterworkSeekConeDegrees = 30;
+    @ConfigDoc(value = "How sharply a seeking skull turns each step, from 0 to 1.", impact = "Higher values home harder; the turn is meant to stay gentle.")
+    private double masterworkSeekTurn = 0.1;
+    @ConfigDoc(value = "How long a seeking skull keeps turning, in ticks.", impact = "Higher values follow targets further.")
+    private int masterworkSeekTicks = 60;
+    @ConfigDoc(value = "Witherbound Mastery: blocks around a mob that dies withered by you that its Wither spreads to.", impact = "Higher values spread the Wither to mobs further away.")
+    private double witherboundRadius = 8;
 
     public Config() {
       baseCost = 5;
@@ -253,6 +331,26 @@ public class NetherSkullYeet extends SimpleAdaptation<NetherSkullYeet.Config> {
 
     public int getLevelCooldown() {
       return levelCooldown;
+    }
+
+    public double getMasterworkSeekRange() {
+      return masterworkSeekRange;
+    }
+
+    public double getMasterworkSeekConeDegrees() {
+      return masterworkSeekConeDegrees;
+    }
+
+    public double getMasterworkSeekTurn() {
+      return masterworkSeekTurn;
+    }
+
+    public int getMasterworkSeekTicks() {
+      return masterworkSeekTicks;
+    }
+
+    public double getWitherboundRadius() {
+      return Math.max(0D, witherboundRadius);
     }
   }
 }

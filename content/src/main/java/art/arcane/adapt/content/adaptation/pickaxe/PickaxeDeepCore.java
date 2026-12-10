@@ -74,7 +74,7 @@ public class PickaxeDeepCore extends SimpleAdaptation<PickaxeDeepCore.Config> {
         .icon(Id.minecraft("deepslate"))
         .key("challenge_pickaxe_deepcore_5k")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
     registerMilestone("challenge_pickaxe_deepcore_5k", "pickaxe.deep-core.deepslate-mined", 5000, 400);
   }
@@ -102,7 +102,9 @@ public class PickaxeDeepCore extends SimpleAdaptation<PickaxeDeepCore.Config> {
     BlockRef block = e.block();
     PlayerRef p = e.player();
     if (!DEEPSLATE_BLOCKS.contains(block.type())) {
-      haste.end(p);
+      if (!PickaxeBore.STONE.contains(block.type()) || !masterworked(p)) {
+        haste.end(p);
+      }
       return;
     }
 
@@ -121,7 +123,7 @@ public class PickaxeDeepCore extends SimpleAdaptation<PickaxeDeepCore.Config> {
     }
 
     int amplifier = getAmplifier(context.level());
-    if (haste.surge(p, hasteMultiplier(amplifier), durationTicks)) {
+    if (haste.surge(p, hasteMultiplier(amplifier), Borer.duration(this, p, durationTicks))) {
       boolean peak = amplifier >= getConfig().maxAmplifier;
       AxeFidelity.cue(this, p, PickaxesDeclarations.CUE_DEEP_CORE, FxArgs.builder().flag("peak", peak).build(),
           FxPriority.TRANSITION, FxKind.AESTHETIC, p, () -> {

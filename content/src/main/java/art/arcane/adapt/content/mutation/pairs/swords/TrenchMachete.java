@@ -13,6 +13,7 @@ import art.arcane.adapt.api.mutation.BlockUse;
 import art.arcane.adapt.api.mutation.MutationSlot;
 import art.arcane.adapt.api.mutation.Mutations;
 import art.arcane.adapt.api.mutation.Outcome;
+import art.arcane.adapt.content.adaptation.sword.SwordsMachete;
 import art.arcane.adapt.content.adaptation.sword.SwordsPairCues;
 import art.arcane.adapt.content.mutation.pairs.PairAbility;
 import art.arcane.adapt.platform.entity.PlayerRef;
@@ -34,6 +35,7 @@ public final class TrenchMachete extends PairAbility<TrenchMachete.Config> {
 
   public TrenchMachete(MutationSlot slot) {
     super(slot, Config.class, Id.minecraft("iron_shovel"));
+    requires(SwordsMachete.ID);
   }
 
   @Override
@@ -46,7 +48,7 @@ public final class TrenchMachete extends PairAbility<TrenchMachete.Config> {
     statLore(v, byLevel(getConfig().blocksByLevel, level), 1);
   }
 
-  @Handle(priority = EventPriority.LOW, ignoreCancelled = false)
+  @Handle(priority = EventPriority.LOW)
   public void on(PlayerInteractEvent e) {
     if (getActiveLevel(e.player()) <= 0) {
       return;

@@ -33,6 +33,7 @@ import art.arcane.adapt.api.fx.Sounds;
 import art.arcane.adapt.api.preference.CommonPreferences;
 import art.arcane.adapt.api.preference.PlayerPreference;
 import art.arcane.adapt.api.text.Format;
+import art.arcane.adapt.api.hud.HudStatus;
 import art.arcane.adapt.api.text.Text;
 import art.arcane.adapt.api.text.TextFormat;
 import art.arcane.adapt.content.adaptation.discovery.upgraded.UnityPrime;
@@ -67,12 +68,12 @@ public class DiscoveryBetterMending extends SimpleAdaptation<DiscoveryBetterMend
         .icon(Id.minecraft("anvil"))
         .key("challenge_discovery_mending_10k")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("enchanted_golden_apple"))
             .key("challenge_discovery_mending_100k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_discovery_mending_10k", "discovery.better-mending.durability-restored", 10000, 400);
@@ -83,6 +84,11 @@ public class DiscoveryBetterMending extends SimpleAdaptation<DiscoveryBetterMend
   @Override
   public List<PlayerPreference<?>> getPlayerPreferences() {
     return List.of(CommonPreferences.ENABLED, XP_RESERVE, REPAIR_LIMIT);
+  }
+
+  @Override
+  public boolean scalesPastMaxLevel() {
+    return false;
   }
 
   @Override
@@ -106,7 +112,8 @@ public class DiscoveryBetterMending extends SimpleAdaptation<DiscoveryBetterMend
       return;
     }
 
-    XpMending.Press press = XpMending.mend(this, p, rates(level), e);
+    XpMending.Rates rates = rates(level);
+    XpMending.Press press = XpMending.mend(this, p, rates, e);
     if (press.outcome() == XpMending.Outcome.FIZZLED) {
       FxPresets.failFizzle(this, p);
       return;
@@ -117,6 +124,10 @@ public class DiscoveryBetterMending extends SimpleAdaptation<DiscoveryBetterMend
 
     int currentDamage = press.damageBefore();
     int newDamage = press.damageAfter();
+    if (newDamage > 0 && masterworked(p)) {
+      HudStatus.show(p, TextFormat.AQUA + Text.key("adapt.discovery.better_mending.remaining")
+          .withMarkup("xp", String.valueOf((int) Math.ceil(newDamage / rates.repairPerXp()))).resolve());
+    }
     FxArgs glint = FxArgs.builder().integer("from", currentDamage).integer("to", newDamage).build();
     CueTimelines.follow(this, p, DiscoveryDeclarations.CUE_MEND_GLINT, glint, FxKind.AESTHETIC, p, 8, () -> timeline(p, FxKind.AESTHETIC, p)
         .duration(8)

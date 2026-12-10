@@ -63,12 +63,12 @@ public class UnarmedSecondWind extends SimpleAdaptation<UnarmedSecondWind.Config
         .icon(Id.minecraft("iron_ingot"))
         .key("challenge_unarmed_second_wind_100")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("diamond"))
             .key("challenge_unarmed_second_wind_1k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_unarmed_second_wind_100", "unarmed.second-wind.second-winds", 100, 400);
@@ -106,6 +106,10 @@ public class UnarmedSecondWind extends SimpleAdaptation<UnarmedSecondWind.Config
       return;
     }
 
+    if (masterworked(p)) {
+      extendCombo(p, getConfig().masterworkComboExtensionMillis);
+    }
+
     if (!secondWindCooldown.isReady(p.uuid(), getConfig().cooldownMillis) || !claim(victim)) {
       return;
     }
@@ -118,6 +122,16 @@ public class UnarmedSecondWind extends SimpleAdaptation<UnarmedSecondWind.Config
     playBloom(p);
     xp(p, getConfig().xpPerSecondWind, "second-wind");
     addStat(p, "unarmed.second-wind.second-winds", 1);
+  }
+
+  /** Holds the player's live Combo Chain open {@code extensionMillis} past its usual window, on the player's thread. */
+  private static void extendCombo(PlayerRef p, long extensionMillis) {
+    AdaptApi.scheduler().runEntity(p, () -> {
+      UnarmedComboChain chain = UnarmedComboChain.learned(p);
+      if (chain != null) {
+        chain.extend(p, extensionMillis);
+      }
+    });
   }
 
   private void playBloom(PlayerRef p) {
@@ -190,6 +204,8 @@ public class UnarmedSecondWind extends SimpleAdaptation<UnarmedSecondWind.Config
     long cooldownMillis = 3000;
     @ConfigDoc(value = "XP granted per second wind trigger.", impact = "Higher values speed up unarmed skill progression from kills.")
     double xpPerSecondWind = 18;
+    @ConfigDoc(value = "Masterwork: milliseconds a bare-hand kill holds the Combo Chain window open past its usual length, until the next hit.", impact = "Higher values give more time to reach the next target without losing the combo.")
+    long masterworkComboExtensionMillis = 2000;
 
     public Config() {
       baseCost = 2;

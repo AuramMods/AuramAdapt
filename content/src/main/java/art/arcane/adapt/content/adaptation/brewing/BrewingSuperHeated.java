@@ -54,7 +54,7 @@ import java.util.concurrent.ThreadLocalRandom;
 import org.jetbrains.annotations.Nullable;
 public class BrewingSuperHeated extends SimpleAdaptation<BrewingSuperHeated.Config> {
   public static final Id ID = Id.adapt("brewing/super_heated");
-  private final BrewingHeat heat = new BrewingHeat(this, BrewingSuperHeated::heatAmbience);
+  private final BrewingHeat heat = new BrewingHeat(this, BrewingSuperHeated::heatAmbience, this::masterworkedOwner);
 
   public BrewingSuperHeated() {
     super(ID);
@@ -65,12 +65,12 @@ public class BrewingSuperHeated extends SimpleAdaptation<BrewingSuperHeated.Conf
         .icon(Id.minecraft("blaze_powder"))
         .key("challenge_brewing_super_heated_100")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("magma_cream"))
             .key("challenge_brewing_super_heated_2500")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_brewing_super_heated_100", "brewing.super-heated.brews-accelerated", 100, 300);
@@ -127,9 +127,15 @@ public class BrewingSuperHeated extends SimpleAdaptation<BrewingSuperHeated.Conf
 
   @Override
   public void onTick() {
-    heat.tick((UUID owner) -> ownerLevel(owner),
+    heat.tick(this::ownerEffectLevel,
         (int level, double fire, double lava) -> BrewingHeat.computeWarpTicks(getInterval(),
             getFireBoost(getLevelPercent(level)), getLavaBoost(getLevelPercent(level)), fire, lava));
+  }
+
+  /** Masterwork: soul fire, lit campfires and magma touching the owner's stand count as fire. */
+  private boolean masterworkedOwner(UUID owner) {
+    PlayerRef player = AdaptApi.platform().host().player(owner);
+    return player != null && masterworked(player);
   }
 
   /** The crackle a heated stand makes while fire or lava speeds it up. */

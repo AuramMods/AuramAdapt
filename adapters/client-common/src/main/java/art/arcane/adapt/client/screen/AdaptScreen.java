@@ -390,6 +390,12 @@ public abstract class AdaptScreen extends KitScreen {
      * single page the screen heads that content itself.
      */
     protected final void setPageTitle(String text) {
+        if (pageTitle != null) {
+            if (pageTitle.label().equals(text)) {
+                return;
+            }
+            frame.remove(pageTitle);
+        }
         pageTitle = frame.add(new SectionHeading("page-title", text).unruled());
     }
 
@@ -511,6 +517,8 @@ public abstract class AdaptScreen extends KitScreen {
             case Route.Skill skill -> "skill:" + skill.skillId();
             case Route.Adaptation adaptation -> "adaptation:" + adaptation.adaptationId();
             case Route.Mutate mutate -> "mutate:" + mutate.skillId();
+            case Route.MutateLeads ignored -> "mutate-leads";
+            case Route.Masterwork masterwork -> "masterwork:" + masterwork.skillId();
             case Route.Guide guide -> guide.pageId().isEmpty() ? "guide:" + guide.skillId() : "guide:" + guide.skillId() + ":" + guide.pageId();
         };
     }

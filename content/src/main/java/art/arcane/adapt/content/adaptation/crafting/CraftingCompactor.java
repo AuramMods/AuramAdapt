@@ -73,12 +73,12 @@ public class CraftingCompactor extends SimpleAdaptation<CraftingCompactor.Config
         .icon(Id.minecraft("iron_block"))
         .key("challenge_crafting_compactor_1k")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("netherite_block"))
             .key("challenge_crafting_compactor_10k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_crafting_compactor_1k", "crafting.compactor.blocks-compacted", 1000, 400);
@@ -126,8 +126,9 @@ public class CraftingCompactor extends SimpleAdaptation<CraftingCompactor.Config
     BlockRef targetBlock = p.targetBlock(5);
     Id targetType = targetBlock == null ? AIR : targetBlock.type();
     boolean defaultInventoryView = !p.hasOpenContainer();
-    if (!isActivation(!gesture || p.isSneaking(), level, defaultInventoryView, targetType)) {
-      return false;
+    boolean sneaking = !gesture || p.isSneaking();
+    if (!isActivation(sneaking, level, defaultInventoryView, targetType)) {
+      return masterworked(p) && isActivation(sneaking, level, defaultInventoryView, CRAFTING_TABLE) && compactInHand(p);
     }
 
     int blocks = compaction.compact(p);
@@ -140,7 +141,27 @@ public class CraftingCompactor extends SimpleAdaptation<CraftingCompactor.Config
           (FxEmitter fx) -> fx
               .particle(Particles.CRIT, Math.min(12, 3 + blocks), 0, 0.2D, 0, 0.25D, 0.15D)
               .sound(Sounds.BLOCK_STONE_PLACE, 0.4F, 1.2F));
+    } else {
+      CraftingRefusals.refuse(this, p, CraftingRefusals.NOTHING_TO_COMPACT);
     }
+    return true;
+  }
+
+  /**
+   * Masterwork: compacts with no Crafting Table in sight. True only when something compacted, so an empty press away
+   * from a table leaves the vanilla hand swap alone.
+   */
+  private boolean compactInHand(PlayerRef p) {
+    int blocks = compaction.compact(p);
+    if (blocks <= 0) {
+      return false;
+    }
+    addStat(p, "crafting.compactor.blocks-compacted", blocks);
+    cue(p.location().add(0, 1, 0), new FxCue(CraftingDeclarations.CUE_COMPACT, FxArgs.builder().integer("blocks", blocks)
+            .vector("direction", p.location().direction()).flag("hand", true).build()), FxPriority.AMBIENT,
+        FxKind.AESTHETIC, p, (FxEmitter fx) -> fx
+            .particle(Particles.CRIT, Math.min(12, 3 + blocks), 0, 0.2D, 0, 0.25D, 0.15D)
+            .sound(Sounds.BLOCK_STONE_PLACE, 0.4F, 1.2F));
     return true;
   }
 

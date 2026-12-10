@@ -24,6 +24,7 @@ import art.arcane.adapt.api.attribute.AdaptAttributeService;
 import art.arcane.adapt.api.attribute.Attributes;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
+import art.arcane.adapt.api.content.Adaptation;
 import art.arcane.adapt.api.content.AdaptationConfig;
 import art.arcane.adapt.api.content.PlatformNeed;
 import art.arcane.adapt.api.content.ReceiveCancelledEvents;
@@ -53,6 +54,8 @@ import art.arcane.adapt.api.projectile.ThrownSpec;
 import art.arcane.adapt.api.text.Format;
 import art.arcane.adapt.api.text.Text;
 import art.arcane.adapt.api.text.TextFormat;
+import art.arcane.adapt.api.world.BlockClicks;
+import art.arcane.adapt.content.adaptation.chronos.upgraded.FrozenMoment;
 import art.arcane.adapt.content.declare.AdaptIds;
 import art.arcane.adapt.content.item.ChronoTimeBombItem;
 import art.arcane.adapt.platform.EngineFeature;
@@ -184,13 +187,13 @@ public class ChronosTimeBomb extends SimpleAdaptation<ChronosTimeBomb.Config> {
         .icon(Id.minecraft("ice"))
         .key("challenge_chronos_bomb_freeze_50")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
     registerAdvancement(AdaptAdvancement.builder()
         .icon(Id.minecraft("ice"))
         .key("challenge_chronos_bomb_crowd_8")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
     registerMilestone("challenge_chronos_bomb_freeze_50", "chronos.time-bomb.projectiles-frozen", 50, 500);
   }
@@ -297,6 +300,17 @@ public class ChronosTimeBomb extends SimpleAdaptation<ChronosTimeBomb.Config> {
     restoreStrandedFrozenPlayer(e.player());
   }
 
+  /** The adaptation that throws bombs for the player: Frozen Moment once their Chronos line is mutated, otherwise this. */
+  private Text needed(PlayerRef p) {
+    PlayerProfile profile = getPlayer(p);
+    String key = profile != null && profile.mutationOf(getSkill().getId()).isPresent()
+        ? AdaptApi.content().adaptation(FrozenMoment.ID)
+            .map((Adaptation<?> moment) -> moment instanceof SimpleAdaptation<?> simple ? simple.getLocalizationKey() : getLocalizationKey())
+            .orElse(getLocalizationKey())
+        : getLocalizationKey();
+    return Text.key(key + ".name");
+  }
+
   @ReceiveCancelledEvents
   @Handle(priority = EventPriority.HIGHEST)
   public void on(PlayerInteractEvent e) {
@@ -319,8 +333,14 @@ public class ChronosTimeBomb extends SimpleAdaptation<ChronosTimeBomb.Config> {
       return;
     }
 
+    if (BlockClicks.opensBlock(e)) {
+      e.setUseItem(UseResult.DENY);
+      return;
+    }
+
     if (!hasActiveAdaptation(p)) {
       e.setCancelled(true);
+      HudStatus.show(p, this, Text.key("adapt.chronos.time_bomb.needs").with("adaptation", needed(p)));
       return;
     }
 
@@ -832,7 +852,9 @@ public class ChronosTimeBomb extends SimpleAdaptation<ChronosTimeBomb.Config> {
     }
 
     if (entity instanceof PlayerRef player && player.uuid().equals(field.owner())) {
-      applyFieldDebuffs(player, getConfig().casterSlownessAmplifier);
+      if (!masterworked(player)) {
+        applyFieldDebuffs(player, getConfig().casterSlownessAmplifier);
+      }
       return;
     }
 
@@ -1325,12 +1347,24 @@ public class ChronosTimeBomb extends SimpleAdaptation<ChronosTimeBomb.Config> {
         1, HARD_MAX_ENTITIES_PER_REGION);
     int scheduled = 0;
     for (EntityRef entity : chunkEntities) {
+      if (!fieldCandidate(field, entity)) {
+        continue;
+      }
       if (scheduled >= entityLimit || !pulse.tryClaimEntity()) {
         break;
       }
       scheduled++;
       AdaptApi.scheduler().runEntity(entity, () -> evaluateFieldEntity(field, entity, pulse, System.currentTimeMillis()));
     }
+  }
+
+  /**
+   * Whether the scan spends entity budget on {@code entity}. The fallback sand dome stands dozens of displays on the
+   * centre; counting them used up the budget before the scan reached any mob.
+   */
+  private boolean fieldCandidate(TemporalField field, EntityRef entity) {
+    return field.contains(entity.location())
+        && (entity.uuid().equals(field.owner()) || !isProtectedFriendlyOwned(field.owner(), entity));
   }
 
   private void reconcileFrozenPlayers(long now) {

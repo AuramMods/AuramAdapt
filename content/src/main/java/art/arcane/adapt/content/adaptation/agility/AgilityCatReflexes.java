@@ -18,6 +18,7 @@
 
 package art.arcane.adapt.content.adaptation.agility;
 
+import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.fx.FxArgs;
 import art.arcane.adapt.api.fx.FxCue;
 import art.arcane.adapt.api.fx.FxEmitter;
@@ -55,12 +56,12 @@ public class AgilityCatReflexes extends SimpleAdaptation<AgilityCatReflexes.Conf
         .icon(Id.minecraft("rabbit_hide"))
         .key("challenge_agility_cat_reflexes_100")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("phantom_membrane"))
             .key("challenge_agility_cat_reflexes_1k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_agility_cat_reflexes_100", "agility.cat-reflexes.dodges", 100, 300);
@@ -79,7 +80,7 @@ public class AgilityCatReflexes extends SimpleAdaptation<AgilityCatReflexes.Conf
     }
 
     withAdaptedPlayer(p, e, () -> {
-      if (!p.isSprinting()) {
+      if (!p.isSprinting() && (p.isOnGround() || p.isFlying() || p.isGliding() || !masterworked(p))) {
         return;
       }
 
@@ -94,6 +95,10 @@ public class AgilityCatReflexes extends SimpleAdaptation<AgilityCatReflexes.Conf
 
       e.setCancelled(true);
       AgilityDodge.sidestep(this, p, projectile);
+      if (masterworked(p)) {
+        AdaptApi.content().adaptation(AgilityKipUp.ID).filter(AgilityKipUp.class::isInstance)
+            .map(AgilityKipUp.class::cast).ifPresent((AgilityKipUp kipUp) -> kipUp.dodged(p));
+      }
 
       addStat(p, "agility.cat-reflexes.dodges", 1);
     });

@@ -45,6 +45,7 @@ import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.adapt.platform.event.Handle;
 import art.arcane.adapt.platform.event.player.PlayerQuitEvent;
 import art.arcane.adapt.platform.value.Id;
+import art.arcane.adapt.platform.value.Loc;
 import art.arcane.adapt.platform.world.BlockRef;
 
 import java.util.ArrayList;
@@ -62,15 +63,17 @@ public class HerbalismGrowthAura extends SimpleAdaptation<HerbalismGrowthAura.Co
       new HerbalismGrowthPulses.Planner() {
         @Override
         public HerbalismGrowthPulses.Pulse plan(PlayerRef player, int level) {
-          double factor = getLevelPercent(level);
-          double radius = getRadius(factor) * preference(player, RADIUS).multiplier();
-          return new HerbalismGrowthPulses.Pulse(radius, HerbalismGrowthPulses.sampleCountForRadius(radius),
-              getStrength(level), getFoodCost(factor), getConfig().surfaceOnly || preferenceEnabled(player, SURFACE));
+          return HerbalismGrowthAura.this.plan(player, level);
         }
 
         @Override
         public boolean grows(PlayerRef player, Id block) {
           return HerbalismGrowthAura.this.grows(player, block);
+        }
+
+        @Override
+        public Loc center(PlayerRef player) {
+          return TendedGround.center(HerbalismGrowthAura.this, player);
         }
 
         @Override
@@ -89,12 +92,12 @@ public class HerbalismGrowthAura extends SimpleAdaptation<HerbalismGrowthAura.Co
         .icon(Id.minecraft("wheat"))
         .key("challenge_herbalism_growth_1k")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("hay_block"))
             .key("challenge_herbalism_growth_25k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_herbalism_growth_1k", "herbalism.growth-aura.blocks-grown", 1000, 300);
@@ -116,9 +119,23 @@ public class HerbalismGrowthAura extends SimpleAdaptation<HerbalismGrowthAura.Co
     return HerbalismGrowables.blocked(preference, AdaptApi.settings()::isGrowthBlacklisted);
   }
 
+  /** The next pulse of {@code player} at {@code level}: where it reaches, how hard it grows and what it costs. */
+  HerbalismGrowthPulses.Pulse plan(PlayerRef player, int level) {
+    double factor = getLevelPercent(level);
+    double radius = getRadius(factor) * preference(player, RADIUS).multiplier()
+        * (masterworked(player) ? getConfig().masterworkRadiusMultiplier : 1D);
+    return new HerbalismGrowthPulses.Pulse(radius, HerbalismGrowthPulses.sampleCountForRadius(radius),
+        getStrength(level), getFoodCost(factor), getConfig().surfaceOnly || preferenceEnabled(player, SURFACE));
+  }
+
   boolean grows(PlayerRef p, Id block) {
     return !AdaptApi.settings().isGrowthBlacklisted(block)
         && preferenceEnabled(p, HerbalismGrowables.of(block).preference());
+  }
+
+  @Override
+  public boolean scalesPastMaxLevel() {
+    return false;
   }
 
   @Override
@@ -199,6 +216,8 @@ public class HerbalismGrowthAura extends SimpleAdaptation<HerbalismGrowthAura.Co
     double radiusFactor = 18;
     @ConfigDoc(value = "Controls Strength Factor for the Herbalism Growth Aura adaptation.", impact = "Higher values usually increase intensity, limits, or frequency; lower values reduce it.")
     double strengthFactor = 0.75;
+    @ConfigDoc(value = "Masterwork: multiplier on the aura radius of a masterworked player.", impact = "Higher values let a masterworked aura reach crops farther away.")
+    double masterworkRadiusMultiplier = 1.25;
 
     public Config() {
       baseCost = 5;

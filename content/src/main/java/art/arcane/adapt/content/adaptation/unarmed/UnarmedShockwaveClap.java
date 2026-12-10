@@ -92,12 +92,12 @@ public class UnarmedShockwaveClap extends SimpleAdaptation<UnarmedShockwaveClap.
         .icon(Id.minecraft("iron_ingot"))
         .key("challenge_unarmed_clap_250")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("diamond"))
             .key("challenge_unarmed_clap_2500")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_unarmed_clap_250", "unarmed.shockwave-clap.mobs-clapped", 250, 400);
@@ -178,7 +178,7 @@ public class UnarmedShockwaveClap extends SimpleAdaptation<UnarmedShockwaveClap.
     Loc origin = p.location();
     int candidateLimit = UnarmedShockwave.candidateLimit(getConfig().maxCandidatesPerActivation);
     shockwave.release(new UnarmedShockwave.Wave(p, origin, origin.direction().normalize(), getRange(level),
-        getForce(level), getUpwardForce(level), 0D, getConfig().coneDotThreshold, candidateLimit,
+        getForce(level), getUpwardForce(level), masterworked(p) ? getConfig().masterworkDamage : 0D, getConfig().coneDotThreshold, candidateLimit,
         UnarmedShockwave.affectedLimit(getConfig().maxAffectedPerActivation, candidateLimit),
         UnarmedShockwave.targetFxLimit(getConfig().maxTargetFxPerActivation), Set.of(id)));
     addStat(p, "unarmed.shockwave-clap.claps", 1);
@@ -275,6 +275,8 @@ public class UnarmedShockwaveClap extends SimpleAdaptation<UnarmedShockwaveClap.
     int maxAffectedPerActivation = 12;
     @ConfigDoc(value = "Maximum knocked-back targets that receive individual cloud particles.", impact = "Lower values reduce particle dispatch while preserving the main shockwave; values are clamped to an absolute maximum of 12.")
     int maxTargetFxPerActivation = 8;
+    @ConfigDoc(value = "Damage a masterworked clap deals to every enemy it pushes.", impact = "Higher values make the clap hurt as well as push.")
+    double masterworkDamage = 2;
 
     public Config() {
       baseCost = 3;

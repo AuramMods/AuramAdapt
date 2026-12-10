@@ -42,6 +42,7 @@ import art.arcane.adapt.api.preference.PlayerPreference;
 import art.arcane.adapt.api.text.Format;
 import art.arcane.adapt.api.text.Text;
 import art.arcane.adapt.api.text.TextFormat;
+import art.arcane.adapt.content.adaptation.stealth.LoseTarget;
 import art.arcane.adapt.content.adaptation.stealth.StealthFx;
 import art.arcane.adapt.content.declare.AdaptIds;
 import art.arcane.adapt.content.fx.Looks;
@@ -93,12 +94,12 @@ public class SeaborneInkVeil extends SimpleAdaptation<SeaborneInkVeil.Config> {
         .icon(Id.minecraft("ink_sac"))
         .key("challenge_seaborne_ink_100")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("glow_ink_sac"))
             .key("challenge_seaborne_ink_1k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_seaborne_ink_100", "seaborne.ink-veil.clouds-burst", 100, 300);
@@ -153,18 +154,18 @@ public class SeaborneInkVeil extends SimpleAdaptation<SeaborneInkVeil.Config> {
   @Handle(priority = EventPriority.HIGHEST, ignoreCancelled = true)
   public void on(EntityTargetEvent e) {
     if (!(e.target() instanceof PlayerRef player)
-        || !isInkHunter(e.entity())
+        || !(isInkHunter(e.entity()) || (masterworked(player) && inked(e.entity())))
         || !isConcealed(player.uuid(), System.currentTimeMillis())) {
       return;
     }
 
     e.setCancelled(true);
     if (e.entity() instanceof MobRef mob) {
-      mob.setTarget(null);
+      LoseTarget.dropOwned(mob);
     }
   }
 
-  @Handle(priority = EventPriority.MONITOR, ignoreCancelled = false)
+  @Handle(priority = EventPriority.MONITOR)
   public void on(PlayerQuitEvent e) {
     concealedUntil.remove(e.player().uuid());
   }
@@ -183,13 +184,14 @@ public class SeaborneInkVeil extends SimpleAdaptation<SeaborneInkVeil.Config> {
     int maxAffected = getMaxAffectedHostiles();
     int affected = 0;
     int hunters = 0;
+    boolean masterwork = masterworked(p);
     for (EntityRef entity : p.world().nearbyEntities(center.position(), radius, radius, radius)) {
       if (!(entity instanceof MobRef monster) || !monster.has(EntityTrait.MONSTER)) {
         continue;
       }
 
       boolean applyBlindness = affected < maxAffected;
-      boolean clearHunter = isInkHunter(monster) && hunters < MAX_AFFECTED_HOSTILES;
+      boolean clearHunter = (isInkHunter(monster) || (masterwork && applyBlindness)) && hunters < MAX_AFFECTED_HOSTILES;
       if (!applyBlindness && !clearHunter) {
         continue;
       }
@@ -206,7 +208,7 @@ public class SeaborneInkVeil extends SimpleAdaptation<SeaborneInkVeil.Config> {
         }
         LivingRef target = monster.target();
         if (clearHunter && target != null && target.uuid().equals(p.uuid())) {
-          monster.setTarget(null);
+          LoseTarget.dropOwned(monster);
         }
       });
     }
@@ -237,7 +239,7 @@ public class SeaborneInkVeil extends SimpleAdaptation<SeaborneInkVeil.Config> {
             monster.addEffect(EffectInstance.of(BLINDNESS, blindTicks, 0));
             LivingRef target = monster.target();
             if (target != null && target.uuid().equals(p.uuid())) {
-              monster.setTarget(null);
+              LoseTarget.drop(monster);
             }
           }
         });
@@ -295,6 +297,11 @@ public class SeaborneInkVeil extends SimpleAdaptation<SeaborneInkVeil.Config> {
     }
     concealedUntil.remove(playerId, until);
     return false;
+  }
+
+  /** A blinded monster, as the ink leaves it; with Seaborne masterworked it loses a concealed player too. */
+  private static boolean inked(EntityRef entity) {
+    return entity instanceof LivingRef living && entity.has(EntityTrait.MONSTER) && living.hasEffect(BLINDNESS);
   }
 
   private static boolean isInkHunter(EntityRef entity) {

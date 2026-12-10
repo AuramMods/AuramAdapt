@@ -78,9 +78,11 @@ import art.arcane.adapt.platform.value.BlockFace;
 import art.arcane.adapt.platform.value.Id;
 import art.arcane.adapt.platform.value.Loc;
 import art.arcane.adapt.platform.value.Rgb;
+import art.arcane.adapt.platform.world.BlockHit;
 import art.arcane.adapt.platform.world.BlockRef;
 import art.arcane.adapt.platform.world.BlockStateRef;
 import art.arcane.adapt.platform.world.WorldRef;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -149,12 +151,12 @@ public class ArchitectChalkLine extends SimpleAdaptation<ArchitectChalkLine.Conf
         .icon(Id.minecraft("string"))
         .key("challenge_architect_chalk_line_50")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("string"))
             .key("challenge_architect_chalk_line_500")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_architect_chalk_line_50", "architect.chalk-line.guides-drafted", 50, 300);
@@ -183,6 +185,11 @@ public class ArchitectChalkLine extends SimpleAdaptation<ArchitectChalkLine.Conf
     for (PlayerRef player : AdaptApi.platform().host().onlinePlayers()) {
       withPlayerThread(player, () -> refreshHeldState(player));
     }
+  }
+
+  @Override
+  public boolean scalesPastMaxLevel() {
+    return false;
   }
 
   @Override
@@ -234,6 +241,10 @@ public class ArchitectChalkLine extends SimpleAdaptation<ArchitectChalkLine.Conf
   @Handle(priority = EventPriority.HIGHEST)
   public void on(PlayerInteractEvent event) {
     Hand handSlot = event.hand();
+    if (handSlot == Hand.OFF_HAND) {
+      denyOffHandHalf(event);
+      return;
+    }
     if (handSlot != null && handSlot != Hand.MAIN_HAND) {
       return;
     }
@@ -265,15 +276,23 @@ public class ArchitectChalkLine extends SimpleAdaptation<ArchitectChalkLine.Conf
       return;
     }
 
-    if (action != InteractAction.LEFT_CLICK_BLOCK && action != InteractAction.RIGHT_CLICK_BLOCK) {
+    BlockRef clicked = event.clickedBlock();
+    BlockFace face = event.clickedFace();
+    if (action == InteractAction.LEFT_CLICK_AIR || action == InteractAction.RIGHT_CLICK_AIR) {
+      BlockHit far = farHit(player);
+      if (far == null) {
+        return;
+      }
+      clicked = far.block();
+      face = far.face();
+      action = action == InteractAction.LEFT_CLICK_AIR ? InteractAction.LEFT_CLICK_BLOCK : InteractAction.RIGHT_CLICK_BLOCK;
+    } else if (action != InteractAction.LEFT_CLICK_BLOCK && action != InteractAction.RIGHT_CLICK_BLOCK) {
       return;
     }
 
     event.setUseItem(UseResult.DENY);
     event.setUseBlock(UseResult.DENY);
     event.setCancelled(true);
-    BlockRef clicked = event.clickedBlock();
-    BlockFace face = event.clickedFace();
     if (clicked == null || face == null) {
       return;
     }
@@ -319,6 +338,21 @@ public class ArchitectChalkLine extends SimpleAdaptation<ArchitectChalkLine.Conf
       addStat(player, "architect.chalk-line.guides-drafted", 1);
       Mutations.landed(this, player);
       xp(player, getConfig().xpPerGuide);
+    }
+  }
+
+  /** The client repeats a chalk click with the off hand; denying that half keeps it from placing the off-hand block. */
+  private void denyOffHandHalf(PlayerInteractEvent event) {
+    PlayerRef player = event.player();
+    ItemRef main = player.inventory().mainHand();
+    if (!ChalkWandItem.isTape(main) && ChalkWandItem.read(main) == null) {
+      return;
+    }
+    InteractAction action = event.action();
+    boolean onBlock = action == InteractAction.LEFT_CLICK_BLOCK || action == InteractAction.RIGHT_CLICK_BLOCK;
+    boolean reached = (action == InteractAction.LEFT_CLICK_AIR || action == InteractAction.RIGHT_CLICK_AIR) && farHit(player) != null;
+    if (onBlock || reached) {
+      event.setCancelled(true);
     }
   }
 
@@ -413,6 +447,7 @@ public class ArchitectChalkLine extends SimpleAdaptation<ArchitectChalkLine.Conf
       }
       return;
     }
+    BlockRef clicked = event.clickedBlock();
     if (action == InteractAction.LEFT_CLICK_AIR || action == InteractAction.RIGHT_CLICK_AIR) {
       event.setUseItem(UseResult.DENY);
       if (clearing(player)) {
@@ -422,22 +457,24 @@ public class ArchitectChalkLine extends SimpleAdaptation<ArchitectChalkLine.Conf
         HudStatus.show(player, TextFormat.GRAY + Text.key("adapt.architect.chalk_line.cleared").resolve());
         return;
       }
-      if (action == InteractAction.RIGHT_CLICK_AIR) {
-        WandData wand = plannedWand(player);
-        Text size = wand == null ? null : ArchitectChalkMeasure.guide(wand.mode(), wand.plan(), arcRadiusLimit());
-        HudStatus.show(player, size == null
-            ? TextFormat.GRAY + Text.key("adapt.architect.chalk_line.no_guide").resolve()
-            : TextFormat.AQUA + wand.mode().nameKey().resolve() + TextFormat.GRAY + "  " + size.resolve());
+      BlockHit far = farHit(player);
+      if (far == null) {
+        if (action == InteractAction.RIGHT_CLICK_AIR) {
+          WandData wand = plannedWand(player);
+          Text size = wand == null ? null : ArchitectChalkMeasure.guide(wand.mode(), wand.plan(), arcRadiusLimit());
+          HudStatus.show(player, size == null
+              ? TextFormat.GRAY + Text.key("adapt.architect.chalk_line.no_guide").resolve()
+              : TextFormat.AQUA + wand.mode().nameKey().resolve() + TextFormat.GRAY + "  " + size.resolve());
+        }
+        return;
       }
-      return;
-    }
-    if (action != InteractAction.LEFT_CLICK_BLOCK && action != InteractAction.RIGHT_CLICK_BLOCK) {
+      clicked = far.block();
+    } else if (action != InteractAction.LEFT_CLICK_BLOCK && action != InteractAction.RIGHT_CLICK_BLOCK) {
       return;
     }
     event.setUseItem(UseResult.DENY);
     event.setUseBlock(UseResult.DENY);
     event.setCancelled(true);
-    BlockRef clicked = event.clickedBlock();
     if (clicked == null) {
       return;
     }
@@ -456,6 +493,17 @@ public class ArchitectChalkLine extends SimpleAdaptation<ArchitectChalkLine.Conf
         : TextFormat.AQUA + Text.key("adapt.architect.chalk_line.tape_start").resolve());
     fx(clicked.location().add(0.5D, 0.5D, 0.5D), FxPriority.GAMEPLAY, FxKind.AESTHETIC, player)
         .sound(Sounds.BLOCK_TRIPWIRE_CLICK_ON, 0.4F, finishing ? 1.6F : 1.2F);
+  }
+
+  /** Masterwork: the block face the player aims at within the far click reach, so a click on the air picks it. */
+  private @Nullable BlockHit farHit(PlayerRef player) {
+    if (!masterworked(player)) {
+      return null;
+    }
+    Loc eye = player.eyeLocation();
+    BlockHit hit = player.world().rayTraceBlockHit(eye.position(), eye.direction().normalize(),
+        getConfig().masterworkClickReach, false);
+    return hit == null || hit.face() == null ? null : hit;
   }
 
   @Handle(priority = EventPriority.MONITOR)
@@ -1189,6 +1237,8 @@ public class ArchitectChalkLine extends SimpleAdaptation<ArchitectChalkLine.Conf
     double renderRangeBlocks = 64D;
     @ConfigDoc(value = "Adaptation xp granted whenever a complete chalk guide is drafted or extended.", impact = "Higher values speed up progression while using the chalk wand.")
     double xpPerGuide = 3D;
+    @ConfigDoc(value = "How far a masterworked Chalk Wand or Measuring Tape picks a block when the air is clicked, in blocks.", impact = "Higher values set points from farther away.")
+    double masterworkClickReach = 48D;
 
     public Config() {
       baseCost = 2;

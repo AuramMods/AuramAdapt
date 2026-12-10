@@ -24,6 +24,7 @@ import art.arcane.adapt.api.ability.AbilityRefundReason;
 import art.arcane.adapt.api.advancement.AdaptAdvancement;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
+import art.arcane.adapt.api.content.Adaptation;
 import art.arcane.adapt.api.content.AdaptationConfig;
 import art.arcane.adapt.api.content.Cooldowns;
 import art.arcane.adapt.api.content.SimpleAdaptation;
@@ -45,6 +46,7 @@ import art.arcane.adapt.platform.advancement.AdvancementFrame;
 import art.arcane.adapt.platform.advancement.AdvancementVisibility;
 import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.adapt.platform.event.Handle;
+import art.arcane.adapt.platform.event.entity.EntityDamageByEntityEvent;
 import art.arcane.adapt.platform.event.entity.EntityDamageEvent;
 import art.arcane.adapt.platform.event.player.PlayerDeathEvent;
 import art.arcane.adapt.platform.value.Id;
@@ -71,7 +73,7 @@ public class HunterStrength extends SimpleAdaptation<HunterStrength.Config> {
         .icon(Id.minecraft("blaze_powder"))
         .key("challenge_hunter_strength_200")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
     registerMilestone("challenge_hunter_strength_200", "hunter.strength.activations", 200, 300);
   }
@@ -102,11 +104,21 @@ public class HunterStrength extends SimpleAdaptation<HunterStrength.Config> {
 
   @Handle
   public void on(EntityDamageEvent e) {
-    if (!(e.entity() instanceof PlayerRef p) || !isAdaptableDamageCause(e)) {
-      return;
+    if (e.entity() instanceof PlayerRef p && isAdaptableDamageCause(e)) {
+      boon(p);
     }
+  }
 
-    int level = getActiveLevel(p);
+  @Handle
+  public void onCornered(EntityDamageByEntityEvent e) {
+    PlayerRef p = Cornered.striker(this, e);
+    if (p != null) {
+      boon(p);
+    }
+  }
+
+  private void boon(PlayerRef p) {
+    int level = HunterStruck.raised(this, p, getActiveLevel(p));
     if (level <= 0 || HunterStruck.suppressed(this, p)) {
       return;
     }
@@ -115,8 +127,8 @@ public class HunterStrength extends SimpleAdaptation<HunterStrength.Config> {
       if (p.foodLevel() == 0) {
         starvePenalty(p, level);
       } else if (applyStrengthBuff(p, level)) {
-        addPotionStacks(p, HUNGER, getConfig().baseHungerFromLevel - level,
-            getConfig().baseHungerDuration * level, getConfig().stackHungerPenalty);
+        addPotionStacks(p, HUNGER, getConfig().baseHungerFromLevel - costLevel(level),
+            getConfig().baseHungerDuration * costLevel(level), getConfig().stackHungerPenalty);
         recordActivation(p);
       }
       return;
@@ -134,6 +146,20 @@ public class HunterStrength extends SimpleAdaptation<HunterStrength.Config> {
       return;
     }
     recordActivation(p);
+  }
+
+  /** Masterwork: each melee hit while Strength runs restarts its duration. */
+  @Handle
+  public void on(EntityDamageByEntityEvent e) {
+    Adaptation.AttackContext attack = resolveAttackContext(e);
+    if (attack == null || !masterworked(attack.attacker())) {
+      return;
+    }
+    PlayerRef p = attack.attacker();
+    int level = attack.level();
+    if (strength.renew(p, level, getConfig().baseEffectbyLevel, HunterStrengthBuff.strengthDamageBonus(level))) {
+      HunterFidelity.layer(p, HunterFidelity.LAYER_EMBER_AURA, level, RAGE_RED, getConfig().baseEffectbyLevel * level);
+    }
   }
 
   private boolean activateWithConsumable(PlayerRef p, Id material, int level) {
@@ -186,7 +212,7 @@ public class HunterStrength extends SimpleAdaptation<HunterStrength.Config> {
 
   private void starvePenalty(PlayerRef p, int level) {
     if (getConfig().poisonPenalty) {
-      addPotionStacks(p, POISON, getConfig().basePoisonFromLevel - level,
+      addPotionStacks(p, POISON, getConfig().basePoisonFromLevel - costLevel(level),
           getConfig().baseHungerDuration, getConfig().stackPoisonPenalty);
     }
     starveFx(p);

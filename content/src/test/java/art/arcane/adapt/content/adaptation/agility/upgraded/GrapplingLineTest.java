@@ -99,6 +99,20 @@ class GrapplingLineTest {
   }
 
   @Test
+  void aHolderStillAirDashesWithTheLineInHand() {
+    mutate(1);
+    hold();
+    takeOff();
+    player.setVelocity(Vec3.ZERO);
+
+    PlayerInteractEvent swing = adapt.post(new PlayerInteractEvent(player, InteractAction.LEFT_CLICK_AIR, Hand.MAIN_HAND,
+        player.inventory().mainHand(), null, null, null, UseResult.DENY, UseResult.DEFAULT));
+
+    assertThat(swing.isUseDenied()).isFalse();
+    assertThat(player.velocity().lengthSquared()).isPositive();
+  }
+
+  @Test
   void anyoneWithoutSkyrunnerGetsNothingFromIt() {
     platform.world().set(0, 65, 10, "stone");
     hold();
@@ -121,6 +135,7 @@ class GrapplingLineTest {
 
     assertThat(player.velocity().lengthSquared()).isZero();
     assertThat(wear()).isZero();
+    assertThat(player.actionBars()).anySatisfy((String bar) -> assertThat(bar).contains("Out of reach"));
   }
 
   @Test
@@ -148,6 +163,7 @@ class GrapplingLineTest {
 
     assertThat(player.velocity().lengthSquared()).isZero();
     assertThat(wear()).isZero();
+    assertThat(player.actionBars()).anySatisfy((String bar) -> assertThat(bar).contains("Line blocked"));
   }
 
   @Test
@@ -162,6 +178,7 @@ class GrapplingLineTest {
 
     assertThat(player.velocity().lengthSquared()).isZero();
     assertThat(wear()).isZero();
+    assertThat(player.actionBars()).anySatisfy((String bar) -> assertThat(bar).contains("Protected"));
   }
 
   @Test
@@ -179,6 +196,7 @@ class GrapplingLineTest {
 
     assertThat(player.velocity().lengthSquared()).isZero();
     assertThat(wear()).isEqualTo(1);
+    assertThat(player.actionBars()).anySatisfy((String bar) -> assertThat(bar).contains("No charges"));
   }
 
   @Test
@@ -272,7 +290,7 @@ class GrapplingLineTest {
 
   private PlayerInteractEvent use() {
     return adapt.post(new PlayerInteractEvent(player, InteractAction.RIGHT_CLICK_AIR, Hand.MAIN_HAND,
-        player.inventory().mainHand(), null, BlockFace.UP, null, UseResult.DEFAULT, UseResult.DEFAULT));
+        player.inventory().mainHand(), null, BlockFace.UP, null, UseResult.DENY, UseResult.DEFAULT));
   }
 
   private void takeOff() {

@@ -40,10 +40,13 @@ import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.adapt.platform.entity.ProjectileRef;
 import art.arcane.adapt.platform.event.EventPriority;
 import art.arcane.adapt.platform.event.Handle;
+import art.arcane.adapt.platform.event.entity.DamageCause;
+import art.arcane.adapt.platform.event.entity.EntityDamageEvent;
 import art.arcane.adapt.platform.event.entity.ProjectileLaunchEvent;
 import art.arcane.adapt.platform.event.player.PlayerInventorySlotChangeEvent;
 import art.arcane.adapt.platform.event.player.PlayerItemHeldEvent;
 import art.arcane.adapt.platform.event.player.PlayerJoinEvent;
+import art.arcane.adapt.platform.event.player.PlayerMoveEvent;
 import art.arcane.adapt.platform.event.player.PlayerSwapHandItemsEvent;
 import art.arcane.adapt.platform.value.Id;
 import art.arcane.adapt.platform.value.Vec3;
@@ -56,6 +59,8 @@ import java.util.UUID;
 public class RangedLungeShot extends SimpleAdaptation<RangedLungeShot.Config> {
   public static final Id ID = Id.adapt("ranged/lunge_shot");
   private final Map<UUID, Long> kickedAt = playerState();
+  /** Players kicked with Skirmisher whose next landing takes no fall damage. */
+  private final Map<UUID, Boolean> skirmishing = playerState();
   public RangedLungeShot() {
     super(ID);
     MotionLedger.onReset(this, (RangedLungeShot self, PlayerRef player) -> RangedFidelity.resyncHands(player, () -> {
@@ -70,12 +75,12 @@ public class RangedLungeShot extends SimpleAdaptation<RangedLungeShot.Config> {
         .icon(Id.minecraft("arrow"))
         .key("challenge_ranged_lunge_200")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("feather"))
             .key("challenge_ranged_lunge_2500")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_ranged_lunge_200", "ranged.lunge-shot.lunges", 200, 300);
@@ -125,10 +130,10 @@ public class RangedLungeShot extends SimpleAdaptation<RangedLungeShot.Config> {
   private boolean predict(PlayerRef p) {
     int level = preferenceEnabled(p, RangedPreferences.SNEAK) ? 0 : getActiveLevel(p);
     return RangedFidelity.syncKernel(p, RangedFidelity.KERNEL_LUNGE_SHOT, level,
-        Map.of("speed", getSpeed(getLevelPercent(p))));
+        Map.of("speed", getSpeed(getLevelPercent(getActiveLevel(p)))));
   }
 
-  @Handle(priority = EventPriority.NORMAL, ignoreCancelled = false)
+  @Handle(priority = EventPriority.NORMAL)
   public void on(ProjectileLaunchEvent e) {
     ProjectileRef projectile = e.projectile();
     if (RangedHeartseeker.isSeekingProjectile(projectile) || RangedProjectiles.isCopy(projectile)) {
@@ -143,7 +148,7 @@ public class RangedLungeShot extends SimpleAdaptation<RangedLungeShot.Config> {
           if (predict(p)) {
             addStat(p, "ranged.lunge-shot.lunges", 1);
           } else {
-            Vec3 velocity = p.location().direction().normalize().multiply(getSpeed(getLevelPercent(p)));
+            Vec3 velocity = p.location().direction().normalize().multiply(getSpeed(getLevelPercent(getActiveLevel(p))));
             p.setVelocity(p.velocity().subtract(velocity));
             addStat(p, "ranged.lunge-shot.lunges", 1);
             Loc launch = p.location().add(0, 1, 0);
@@ -154,11 +159,34 @@ public class RangedLungeShot extends SimpleAdaptation<RangedLungeShot.Config> {
                 .chord(Sounds.ITEM_ARMOR_EQUIP_TURTLE, 1F, 0.75F, Sounds.ITEM_CROSSBOW_SHOOT, 1F, 1.95F)
                 .sound(Sounds.ENTITY_PLAYER_ATTACK_SWEEP, 0.5F, 0.9F);
           }
+          if (masterworked(p)) {
+            p.setFallDistance(0F);
+          }
+          if (mastery(p, Skirmisher.ID)) {
+            skirmishing.put(p.uuid(), true);
+          }
         }
       }
     }
   }
 
+
+  /** Skirmisher: the landing after a kick takes no fall damage. */
+  @Handle(priority = EventPriority.HIGH)
+  public void on(EntityDamageEvent e) {
+    if (e.cause() == DamageCause.FALL && e.entity() instanceof PlayerRef p && skirmishing.remove(p.uuid()) != null) {
+      e.setCancelled(true);
+    }
+  }
+
+  /** A kicked player who touched down without a damaging fall keeps no protection for a later one. */
+  @Handle(priority = EventPriority.MONITOR)
+  public void on(PlayerMoveEvent e) {
+    PlayerRef p = e.player();
+    if (!skirmishing.isEmpty() && p.isOnGround() && p.fallDistance() <= 0F) {
+      skirmishing.remove(p.uuid());
+    }
+  }
 
   /** One kick per shot: a Multishot volley launches all its arrows in the same tick. */
   private boolean firstThisTick(PlayerRef p) {

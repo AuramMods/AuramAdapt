@@ -33,6 +33,7 @@ import art.arcane.adapt.api.fx.FxPriority;
 import art.arcane.adapt.api.fx.Particles;
 import art.arcane.adapt.api.fx.Sounds;
 import art.arcane.adapt.api.item.ItemKinds;
+import art.arcane.adapt.api.mutation.Mutations;
 import art.arcane.adapt.api.text.Text;
 import art.arcane.adapt.api.text.TextFormat;
 import art.arcane.adapt.content.fx.Looks;
@@ -67,7 +68,7 @@ public class PickaxeStoneSkin extends SimpleAdaptation<PickaxeStoneSkin.Config> 
         .icon(Id.minecraft("stone"))
         .key("challenge_pickaxe_stoneskin_10k")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
     registerMilestone("challenge_pickaxe_stoneskin_10k", "pickaxe.stone-skin.stacks-gained", 10000, 500);
   }
@@ -90,7 +91,8 @@ public class PickaxeStoneSkin extends SimpleAdaptation<PickaxeStoneSkin.Config> 
     }
 
     PlayerRef p = e.player();
-    if (!ItemKinds.isPickaxe(p.inventory().mainHand()) || PickaxeHardening.ignores(p, block)) {
+    if (!ItemKinds.isPickaxe(p.inventory().mainHand())
+        || (masterworked(p) ? Mutations.farmed(block) : PickaxeHardening.ignores(p, block))) {
       return;
     }
 

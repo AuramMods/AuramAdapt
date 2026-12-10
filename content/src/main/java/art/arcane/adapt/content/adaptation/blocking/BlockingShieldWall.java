@@ -18,6 +18,8 @@
 
 package art.arcane.adapt.content.adaptation.blocking;
 
+import art.arcane.adapt.api.content.ReceiveCancelledEvents;
+import art.arcane.adapt.content.skill.SkillBlocking;
 import art.arcane.adapt.content.fx.GearRigs;
 import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.advancement.AdaptAdvancement;
@@ -44,13 +46,14 @@ import art.arcane.adapt.content.skill.BlockingDeclarations;
 import art.arcane.adapt.platform.TaskHandle;
 import art.arcane.adapt.platform.advancement.AdvancementFrame;
 import art.arcane.adapt.platform.advancement.AdvancementVisibility;
+import art.arcane.adapt.platform.entity.LivingRef;
 import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.adapt.platform.entity.ProjectileRef;
 import art.arcane.adapt.platform.event.EventPriority;
 import art.arcane.adapt.platform.event.Handle;
 import art.arcane.adapt.platform.event.entity.EntityDamageByEntityEvent;
-import art.arcane.adapt.platform.event.player.InteractAction;
 import art.arcane.adapt.platform.event.player.PlayerInteractEvent;
+import art.arcane.adapt.platform.event.player.PlayerVelocityEvent;
 import art.arcane.adapt.platform.value.Id;
 import art.arcane.adapt.platform.value.Loc;
 import art.arcane.adapt.platform.value.Vec3;
@@ -65,6 +68,7 @@ public class BlockingShieldWall extends SimpleAdaptation<BlockingShieldWall.Conf
   private static final double COVER_HEIGHT = 2.5D;
   private static final long WATCH_TICKS = 2L;
   private final Map<UUID, Field> covers = new ConcurrentHashMap<>();
+  private final Map<UUID, ShieldLine.Brace> braces = playerState();
 
   public BlockingShieldWall() {
     super(ID);
@@ -74,12 +78,12 @@ public class BlockingShieldWall extends SimpleAdaptation<BlockingShieldWall.Conf
         .icon(Id.minecraft("shield"))
         .key("challenge_blocking_shieldwall_500")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("netherite_ingot"))
             .key("challenge_blocking_shieldwall_5k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_blocking_shieldwall_500", "blocking.shield-wall.damage-shielded", 500, 500);
@@ -102,11 +106,11 @@ public class BlockingShieldWall extends SimpleAdaptation<BlockingShieldWall.Conf
    * Where fields exist, raising the shield opens a cover volume behind it that stops projectiles and is drawn as a
    * translucent arc for allies; it closes when the shield comes down.
    */
+  @ReceiveCancelledEvents
   @Handle(priority = EventPriority.MONITOR)
   public void on(PlayerInteractEvent e) {
     PlayerRef p = e.player();
-    if ((e.action() != InteractAction.RIGHT_CLICK_AIR && e.action() != InteractAction.RIGHT_CLICK_BLOCK)
-        || !FieldPort.current().available()) {
+    if (!e.startsItemUse() || !FieldPort.current().available()) {
       return;
     }
     Field open = covers.get(p.uuid());
@@ -157,20 +161,27 @@ public class BlockingShieldWall extends SimpleAdaptation<BlockingShieldWall.Conf
 
   @Handle(priority = EventPriority.HIGHEST)
   public void on(EntityDamageByEntityEvent e) {
-    if (!(e.entity() instanceof PlayerRef ally) || !(e.damager() instanceof ProjectileRef projectile)) {
+    if (!(e.entity() instanceof PlayerRef ally)) {
       return;
     }
 
-    Vec3 inDir = projectile.velocity();
+    boolean melee = !(e.damager() instanceof ProjectileRef);
+    if (melee && !(e.damager() instanceof LivingRef)) {
+      return;
+    }
+
+    Vec3 inDir = melee ? Vec3.ZERO : e.damager().velocity();
     if (inDir.lengthSquared() < 1.0E-6) {
-      inDir = ally.location().position().subtract(projectile.location().position());
+      inDir = ally.location().position().subtract(e.damager().location().position());
     }
     if (inDir.lengthSquared() < 1.0E-6) {
       return;
     }
     inDir = inDir.normalize();
 
-    double scanRadius = getConfig().rangeBase + getConfig().rangeFactor;
+    SkillBlocking blocking = getSkill() instanceof SkillBlocking skill ? skill : null;
+    double widest = getConfig().rangeBase + getConfig().rangeFactor;
+    double scanRadius = blocking == null ? widest : widest * Math.sqrt(blocking.wallAreaMultiplier());
     Loc allyLocation = ally.location();
     PlayerRef bestBlocker = null;
     double bestReduction = 0;
@@ -178,10 +189,13 @@ public class BlockingShieldWall extends SimpleAdaptation<BlockingShieldWall.Conf
 
     for (BlockingCover.Guard guard : BlockingCover.guards(this, ally, scanRadius, false)) {
       PlayerRef blocker = guard.blocker();
+      if (melee && !masterworked(blocker)) {
+        continue;
+      }
       int level = guard.level();
       Vec3 blockerToAlly = allyLocation.position().subtract(blocker.location().position());
       double distance = blockerToAlly.length();
-      if (distance < 0.01 || distance > getRange(level)) {
+      if (distance < 0.01 || distance > (blocking == null ? getRange(level) : blocking.wallRange(blocker, getRange(level)))) {
         continue;
       }
       blockerToAlly = blockerToAlly.multiply(1.0D / distance);
@@ -210,10 +224,21 @@ public class BlockingShieldWall extends SimpleAdaptation<BlockingShieldWall.Conf
       return;
     }
     e.setDamage(Math.max(0, before - shielded));
+    ShieldLine.brace(this, bestBlocker, ally, braces);
 
     impactCue(ally, bestBlocker);
     PlayerRef blocker = bestBlocker;
     AdaptApi.scheduler().runEntity(blocker, () -> rewardBlocker(blocker, shielded));
+  }
+
+  /** Shield Line: knockback from a hit the blocker sheltered is braced as the blocker's Bastion Stance would brace it. */
+  @Handle(priority = EventPriority.HIGH)
+  public void on(PlayerVelocityEvent e) {
+    double reduction = ShieldLine.braced(braces, e.player());
+    if (reduction > 0D) {
+      Vec3 v = e.velocity();
+      e.setVelocity(new Vec3(v.x() * (1D - reduction), v.y(), v.z() * (1D - reduction)));
+    }
   }
 
   private void rewardBlocker(PlayerRef blocker, double shielded) {

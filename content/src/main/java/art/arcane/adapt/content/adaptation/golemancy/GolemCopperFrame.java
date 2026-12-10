@@ -36,6 +36,7 @@ import art.arcane.adapt.api.viewer.LayerPort;
 import art.arcane.adapt.api.viewer.LayerSpec;
 import art.arcane.adapt.content.golem.GolemBody;
 import art.arcane.adapt.content.golem.GolemCapacity;
+import art.arcane.adapt.content.golem.GolemGroupPerks;
 import art.arcane.adapt.content.golem.GolemHandle;
 import art.arcane.adapt.content.golem.GolemStatDelta;
 import art.arcane.adapt.content.golem.GolemStatSource;
@@ -49,6 +50,7 @@ import art.arcane.adapt.platform.entity.MobRef;
 import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.adapt.platform.event.EventPriority;
 import art.arcane.adapt.platform.event.Handle;
+import art.arcane.adapt.platform.event.entity.EntityDamageByEntityEvent;
 import art.arcane.adapt.platform.event.player.PlayerQuitEvent;
 import art.arcane.adapt.platform.event.world.LightningStrikeEvent;
 import art.arcane.adapt.platform.value.Id;
@@ -61,6 +63,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 public class GolemCopperFrame extends SimpleAdaptation<GolemCopperFrame.Config> {
@@ -72,6 +75,7 @@ public class GolemCopperFrame extends SimpleAdaptation<GolemCopperFrame.Config> 
   private static final int SPEED_II_AMPLIFIER = 1;
   private static final int TICKS_PER_SECOND = 20;
   private static final long SWEEP_INTERVAL_MILLIS = 5_000L;
+  private static final long MILLIS_PER_SECOND = 1_000L;
   private static final List<PlayerPreference<?>> PREFERENCES = List.of(CommonPreferences.ENABLED, GolemancyPreferences.STATIC_OVERDRIVE);
 
   private final OwnerPreferences owners = new OwnerPreferences(this);
@@ -80,6 +84,7 @@ public class GolemCopperFrame extends SimpleAdaptation<GolemCopperFrame.Config> 
   private final GolemCapacity.Source frameCarry = new FrameCarry();
   private final GolemWorkSpeed.Source overdriveSpeed = new OverdriveSpeed();
   private final Map<UUID, CopperFrameRules.Overdrive> overdrives = new ConcurrentHashMap<>();
+  private final Map<UUID, Long> hitOverdriveReady = new ConcurrentHashMap<>();
 
   public GolemCopperFrame() {
     super(ID);
@@ -97,6 +102,7 @@ public class GolemCopperFrame extends SimpleAdaptation<GolemCopperFrame.Config> 
     GolemCapacity.unregister(frameCarry);
     GolemWorkSpeed.unregister(overdriveSpeed);
     overdrives.clear();
+    hitOverdriveReady.clear();
     super.unregister();
   }
 
@@ -111,6 +117,7 @@ public class GolemCopperFrame extends SimpleAdaptation<GolemCopperFrame.Config> 
   @Override
   protected void normalizeLoadedConfig(Config loadedConfig) {
     loadedConfig.overdriveRadius = CopperFrameRules.overdriveRadius(loadedConfig.overdriveRadius);
+    loadedConfig.masterworkApexHitCooldownSeconds = Math.max(1, loadedConfig.masterworkApexHitCooldownSeconds);
   }
 
   @Override
@@ -140,18 +147,19 @@ public class GolemCopperFrame extends SimpleAdaptation<GolemCopperFrame.Config> 
 
   @Override
   public boolean isPlayerPreferenceVisible(PlayerProfile player, PlayerPreference<?> preference) {
-    return preference != GolemancyPreferences.STATIC_OVERDRIVE || GolemancyRules.unlocked(getLevel(player), getConfig().overdriveLevel);
+    return preference != GolemancyPreferences.STATIC_OVERDRIVE || GolemancyRules.unlocked(ownerEffectLevel(player.uuid()), getConfig().overdriveLevel);
   }
 
   @Override
   public boolean hasTickDemand() {
-    return !overdrives.isEmpty();
+    return !overdrives.isEmpty() || !hitOverdriveReady.isEmpty();
   }
 
   @Override
   public void onTick() {
     long now = System.currentTimeMillis();
     overdrives.values().removeIf(overdrive -> CopperFrameRules.expired(overdrive, now));
+    hitOverdriveReady.values().removeIf(ready -> now >= ready);
   }
 
 
@@ -166,6 +174,53 @@ public class GolemCopperFrame extends SimpleAdaptation<GolemCopperFrame.Config> 
         overdrive(golem, now);
       }
     }
+  }
+
+  /** Apex Forms: with the Golems group, a copper golem's own hit starts Static Overdrive, once per golem every few seconds. */
+  @Handle(priority = EventPriority.MONITOR)
+  public void on(EntityDamageByEntityEvent e) {
+    if (e.isCancelled() || !(e.damager() instanceof MobRef golem) || !COPPER_GOLEM.equals(golem.type())) {
+      return;
+    }
+    Optional<GolemHandle> bound = GolemancyRuntime.handle(golem);
+    if (bound.isEmpty() || bound.get().isDormant()) {
+      return;
+    }
+    GolemHandle handle = bound.get();
+    if (!apexForms(handle.owner()) || !allowsOverdrive(handle.owner())) {
+      return;
+    }
+    Config config = getConfig();
+    long now = System.currentTimeMillis();
+    long cooldown = config.masterworkApexHitCooldownSeconds * MILLIS_PER_SECOND;
+    AtomicBoolean claimed = new AtomicBoolean();
+    hitOverdriveReady.compute(handle.id(), (UUID id, Long ready) -> {
+      if (ready != null && now < ready) {
+        return ready;
+      }
+      claimed.set(true);
+      return now + cooldown;
+    });
+    if (!claimed.get()) {
+      return;
+    }
+    overdrives.put(handle.id(), CopperFrameRules.overdrive(null, now, config.overdriveSeconds, 0));
+    boost(golem, overdriveSeconds(config) * TICKS_PER_SECOND);
+    GolemLoans.landed(this, handle.owner());
+  }
+
+  boolean apexForms(UUID owner) {
+    return GolemGroupPerks.active(owner, GolemGroupPerks.GOLEMS);
+  }
+
+  /** The numbers the Golems group perk text names for copper golems. */
+  public Map<String, String> apexFormsValues() {
+    return Map.of("overdrive_cooldown", Format.duration(getConfig().masterworkApexHitCooldownSeconds * MILLIS_PER_SECOND, 0));
+  }
+
+  /** The same numbers from the default config, for a game version that registers no copper frame. */
+  public static Map<String, String> apexFormsDefaults() {
+    return Map.of("overdrive_cooldown", Format.duration(new Config().masterworkApexHitCooldownSeconds * MILLIS_PER_SECOND, 0));
   }
 
   private static List<MobRef> nearbyCopperGolems(Loc center, double radius) {
@@ -184,7 +239,7 @@ public class GolemCopperFrame extends SimpleAdaptation<GolemCopperFrame.Config> 
 
   @Override
   public void onLevelChanged(PlayerRef player, int level) {
-    GolemancySupport.recordOwnerLevel(getId().toString(), player.uuid(), level);
+    GolemancySupport.recordOwnerLevel(getId().toString(), player.uuid(), ownerEffectLevel(player.uuid()));
   }
 
   @Handle(priority = EventPriority.HIGHEST)
@@ -192,7 +247,7 @@ public class GolemCopperFrame extends SimpleAdaptation<GolemCopperFrame.Config> 
     PlayerRef player = e.player();
     AdaptApi.players().find(player).ifPresent((PlayerProfile owner) -> {
       owners.remember(owner);
-      GolemancySupport.recordOwnerLevel(getId().toString(), player.uuid(), getLevel(owner));
+      GolemancySupport.recordOwnerLevel(getId().toString(), player.uuid(), ownerEffectLevel(player.uuid()));
     });
   }
 
@@ -201,7 +256,7 @@ public class GolemCopperFrame extends SimpleAdaptation<GolemCopperFrame.Config> 
     if (owner == null) {
       return handle.ownerLevel(getId().toString());
     }
-    int level = getLevel(owner);
+    int level = ownerEffectLevel(handle.owner());
     handle.recordOwnerLevel(getId().toString(), level);
     return level;
   }
@@ -241,9 +296,11 @@ public class GolemCopperFrame extends SimpleAdaptation<GolemCopperFrame.Config> 
     if (!GolemancyRules.unlocked(ownerLevel(handle), config.overdriveLevel) || !allowsOverdrive(handle.owner())) {
       return;
     }
+    boolean masterwork = GolemancySupport.ownerMasterworked(this, handle.owner());
+    int cooldownSeconds = masterwork ? 0 : config.overdriveCooldownSeconds;
     AtomicReference<CopperFrameRules.Overdrive> claimed = new AtomicReference<>();
     overdrives.compute(handle.id(), (id, current) -> {
-      CopperFrameRules.Overdrive next = CopperFrameRules.overdrive(current, now, config.overdriveSeconds, config.overdriveCooldownSeconds);
+      CopperFrameRules.Overdrive next = CopperFrameRules.overdrive(current, now, config.overdriveSeconds, cooldownSeconds);
       claimed.set(next);
       return next == null ? current : next;
     });
@@ -251,7 +308,9 @@ public class GolemCopperFrame extends SimpleAdaptation<GolemCopperFrame.Config> 
     if (started != null) {
       boost(golem, overdriveSeconds(config) * TICKS_PER_SECOND);
       GolemLoans.landed(this, handle.owner());
-      HudStatus.cooldown(handle.owner(), this, now, started.readyAt() - now);
+      if (!masterwork) {
+        HudStatus.cooldown(handle.owner(), this, now, started.readyAt() - now);
+      }
     }
   }
 
@@ -339,6 +398,8 @@ public class GolemCopperFrame extends SimpleAdaptation<GolemCopperFrame.Config> 
     int overdriveCooldownSeconds = 300;
     @ConfigDoc(value = "Multiplier on a bound copper golem's work interval while Static Overdrive lasts. 0.5 makes it work twice as fast.", impact = "Lower values make overdriven golems work faster; 1 leaves the work interval unchanged.")
     double overdriveWorkIntervalMultiplier = 0.5;
+    @ConfigDoc(value = "Masterwork: seconds after a bound copper golem's own hit starts Static Overdrive, while you have the Golems masterwork group (Apex Forms), before its hits can start it again. Values below 1 load as 1.", impact = "Lower values let copper golems restart Static Overdrive from their hits more often.")
+    int masterworkApexHitCooldownSeconds = 20;
 
     public Config() {
       costFactor = 0.6;

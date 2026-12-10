@@ -102,6 +102,51 @@ class ClientSessionsTest {
   }
 
   @Test
+  void aRepeatedHelloFromANegotiatedPlayerChangesNothing() throws ClientProtocolException {
+    byte[] hello = FrameCodec.encodeClient(new ClientFrame.Hello(ClientProtocol.VERSION, ClientProtocol.ALL, TestBuilds.CLIENT));
+    for (int index = 0; index < 10; index++) {
+      sessions.receive(PLAYER, hello);
+    }
+
+    assertThat(handler.negotiated).hasSize(1);
+    assertThat(link.decoded()).hasSize(1);
+    assertThat(handler.withdrawn).isEmpty();
+  }
+
+  @Test
+  void renegotiatingBeyondTheBudgetDropsThePlayerUntilTheWindowPasses() throws ClientProtocolException {
+    byte[] hello = FrameCodec.encodeClient(new ClientFrame.Hello(ClientProtocol.VERSION, ClientProtocol.ALL, TestBuilds.CLIENT));
+    byte[] withdraw = FrameCodec.encodeClient(new ClientFrame.Hello(0, 0, TestBuilds.CLIENT));
+    for (int index = 0; index < 10; index++) {
+      sessions.receive(PLAYER, hello);
+      sessions.receive(PLAYER, withdraw);
+    }
+    sessions.receive(PLAYER, hello);
+
+    assertThat(handler.negotiated).hasSize(FrameLimits.MAX_NEGOTIATIONS);
+    assertThat(sessions.capability(PLAYER)).isEmpty();
+
+    now += FrameLimits.NEGOTIATION_WINDOW_MILLIS;
+    sessions.receive(PLAYER, hello);
+    assertThat(handler.negotiated).hasSize(FrameLimits.MAX_NEGOTIATIONS + 1);
+    assertThat(sessions.capability(PLAYER)).isPresent();
+  }
+
+  @Test
+  void aModdedServerDisconnectsAClientThatKeepsRenegotiating() throws ClientProtocolException {
+    ClientSessions modded = modded();
+    byte[] hello = FrameCodec.encodeClient(new ClientFrame.Hello(ClientProtocol.VERSION, ClientProtocol.ALL, MODDED_BUILD));
+    byte[] fewer = FrameCodec.encodeClient(new ClientFrame.Hello(ClientProtocol.VERSION, ClientProtocol.ALL & ~ClientProtocol.TOASTS, MODDED_BUILD));
+    for (int index = 0; index < 10; index++) {
+      modded.receive(PLAYER, hello);
+      modded.receive(PLAYER, fewer);
+    }
+
+    assertThat(handler.negotiated).hasSize(FrameLimits.MAX_NEGOTIATIONS);
+    assertThat(link.refusals).extracting(ClientRefusal::kind).contains(ClientRefusal.Kind.LOST);
+  }
+
+  @Test
   void floodsBeyondTheRateAreDropped() throws ClientProtocolException {
     sessions.receive(PLAYER, FrameCodec.encodeClient(new ClientFrame.Hello(ClientProtocol.VERSION, ClientProtocol.ALL, TestBuilds.CLIENT)));
     byte[] closed = FrameCodec.encodeClient(new ClientFrame.PanelClosed(1));
@@ -144,7 +189,7 @@ class ClientSessionsTest {
     for (byte[] payload : payloads) {
       whole = assembler.accept(payload);
     }
-    assertThat(FrameCodec.decodeServer(whole)).isEqualTo(feedback);
+    assertThat(FrameCodec.decodeServer(whole, ClientProtocol.VERSION)).isEqualTo(feedback);
   }
 
   @Test
@@ -154,7 +199,7 @@ class ClientSessionsTest {
 
     sessions.send(PLAYER, clear);
 
-    assertThat(link.sent.get(link.sent.size() - 1)).isEqualTo(FrameCodec.encodeServer(clear));
+    assertThat(link.sent.get(link.sent.size() - 1)).isEqualTo(FrameCodec.encodeServer(clear, ClientProtocol.VERSION));
   }
 
   @Test
@@ -317,7 +362,7 @@ class ClientSessionsTest {
     List<ServerFrame> decoded() throws ClientProtocolException {
       List<ServerFrame> frames = new ArrayList<>();
       for (byte[] frame : sent) {
-        frames.add(FrameCodec.decodeServer(frame));
+        frames.add(FrameCodec.decodeServer(frame, ClientProtocol.VERSION));
       }
       return frames;
     }

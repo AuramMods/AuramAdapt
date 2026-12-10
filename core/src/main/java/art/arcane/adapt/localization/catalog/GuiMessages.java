@@ -62,6 +62,7 @@ public final class GuiMessages {
   public static final TextKey PACK_RECIPE_COUNT = AdaptKeys.text("gui.pack.recipe_count", "{count} recipes");
   public static final TextKey PACK_UNLOCKS_AT = AdaptKeys.text("gui.pack.unlocks_at", "Unlocks at level {level}");
   public static final TextKey PACK_RECIPES = AdaptKeys.text("gui.pack.recipes", "Recipes");
+  public static final TextKey BREW_NEEDS = AdaptKeys.text("gui.recipe.brew_needs", "Fuel {fuel} blaze powder · Ingredient by hand");
   public static final TextKey PACK_SETTINGS = AdaptKeys.text("gui.pack.settings", "Settings");
   public static final TextKey PACK_RESET = AdaptKeys.text("gui.pack.reset", "Reset");
   public static final TextKey PACK_TOOLS = AdaptKeys.text("gui.pack.tools", "Tools");
@@ -88,6 +89,8 @@ public final class GuiMessages {
   public static final TextKey PACK_CONFIRM_RESET = AdaptKeys.text("gui.pack.confirm_reset", "Confirm reset");
   public static final TextKey PACK_CONFIRM_UNMUTATE = AdaptKeys.text("gui.pack.confirm_unmutate", "Confirm unmutate");
   public static final TextKey PACK_CONFIRM_MUTATE = AdaptKeys.text("gui.pack.confirm_mutate", "Confirm mutate");
+  public static final TextKey PACK_UNMASTERWORK = AdaptKeys.text("gui.pack.unmasterwork", "Undo masterwork");
+  public static final TextKey PACK_CONFIRM_UNMASTERWORK = AdaptKeys.text("gui.pack.confirm_unmasterwork", "Confirm undo");
   public static final TextKey PACK_GET_BOOK = AdaptKeys.text("gui.pack.get_book", "Get the book menus");
 
   private GuiMessages() {
@@ -149,6 +152,7 @@ public final class GuiMessages {
     builder.add(PACK_RECIPE_COUNT);
     builder.add(PACK_UNLOCKS_AT);
     builder.add(PACK_RECIPES);
+    builder.add(BREW_NEEDS);
     builder.add(PACK_SETTINGS);
     builder.add(PACK_RESET);
     builder.add(PACK_TOOLS);
@@ -175,6 +179,8 @@ public final class GuiMessages {
     builder.add(PACK_CONFIRM_RESET);
     builder.add(PACK_CONFIRM_UNMUTATE);
     builder.add(PACK_CONFIRM_MUTATE);
+    builder.add(PACK_UNMASTERWORK);
+    builder.add(PACK_CONFIRM_UNMASTERWORK);
     builder.add(PACK_GET_BOOK);
   }
 }

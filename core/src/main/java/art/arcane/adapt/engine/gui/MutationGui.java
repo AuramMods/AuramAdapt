@@ -15,6 +15,7 @@ import art.arcane.adapt.engine.mutation.MutatedText;
 import art.arcane.adapt.engine.mutation.kit.Kits;
 import art.arcane.adapt.engine.mutation.pair.PairRegistry;
 import art.arcane.adapt.engine.mutation.sound.SoundStage;
+import art.arcane.adapt.engine.mutation.upgrade.FuelLines;
 import art.arcane.adapt.engine.mutation.upgrade.SkillUpgrades;
 import art.arcane.adapt.engine.skill.SkillHost;
 import art.arcane.adapt.engine.skill.SkillRegistry;
@@ -26,6 +27,7 @@ import art.arcane.adapt.client.server.AdaptScreens;
 import art.arcane.adapt.command.PlayerCommandSource;
 import art.arcane.adapt.localization.AdaptLanguage;
 import art.arcane.adapt.localization.catalog.CommandRuntimeMessages;
+import art.arcane.adapt.localization.catalog.MasterworkMessages;
 import art.arcane.adapt.localization.catalog.MutationMessages;
 import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.adapt.platform.menu.MenuClick;
@@ -42,6 +44,7 @@ import art.arcane.adapt.util.common.inventorygui.GuiWindow;
 import art.arcane.adapt.util.common.misc.CustomModel;
 import art.arcane.adapt.api.AdaptApi;
 
+import art.arcane.adapt.client.view.MutationCandidate;
 import art.arcane.adapt.client.view.MutationEntry;
 import art.arcane.adapt.client.view.MutationSpreadView;
 import art.arcane.adapt.client.view.MutationSpreadViews;
@@ -49,7 +52,7 @@ import art.arcane.adapt.util.common.inventorygui.GuiFrame;
 import art.arcane.adapt.util.common.misc.MenuSounds;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.IntConsumer;
 
 import static art.arcane.volmlib.util.localization.MessageArgument.trusted;
@@ -70,6 +73,8 @@ public final class MutationGui {
   private static final Id KEPT = Id.minecraft("chest");
   private static final Id TOOLS = Id.minecraft("iron_pickaxe");
   private static final Id UNMUTATE = Id.minecraft("grindstone");
+  /** Lets a player merge two of their own skills; every Mutate path checks it in {@link #merge}. */
+  public static final String PERMISSION = "adapt.mutate";
   /** Lets a player undo anyone's mutations by command, and their own from the skill page without debug mode. */
   public static final String UNMUTATE_PERMISSION = "adapt.mutate.reset";
 
@@ -79,10 +84,23 @@ public final class MutationGui {
   /** The Mutate button for a skill page, or null when the page does not offer it to this player. */
   public static GuiElement entry(Skill<?> skill, PlayerRef player, PlayerData data) {
     SkillRegistry registry = registry();
+    if (registry != null && closedByMasterwork(skill, data)) {
+      return GuiTheme.element("mutate", MUTATE, "gui", "mutation", "closed")
+          .setName(TextFormat.DARK_GRAY + AdaptLanguage.text(MutationMessages.MUTATE))
+          .addLore(TextFormat.RED + AdaptLanguage.text(MutationMessages.CLOSED))
+          .setRole(MenuRole.INFO);
+    }
     if (registry == null || !MutationOffers.offered(data, skill, registry.getSkills(), config())) {
       return null;
     }
-    return mutateButton("mutate").onLeftClick((MenuClick e) -> AdaptScreens.openMutation(player, skill));
+    return mutateButton("mutate")
+        .addLore(TextFormat.RED + AdaptLanguage.text(MasterworkMessages.ONE_PATH))
+        .onLeftClick((MenuClick e) -> AdaptScreens.openMutation(player, skill));
+  }
+
+  /** Whether the skill could have been mutated and its masterwork closed that: a masterworked skill with a kit. */
+  public static boolean closedByMasterwork(Skill<?> skill, PlayerData data) {
+    return skill != null && data != null && data.isMasterworked(skill.getId()) && Kits.mergeable(skill);
   }
 
   /** The Mutate button for the skills menu, opening the skills that can lead; null while none can. */
@@ -100,7 +118,10 @@ public final class MutationGui {
         .setRole(MenuRole.ACTION);
   }
 
-  /** Skills the player can mutate now (the pack lead picker for pack viewers); picking one opens its Mutate flow. */
+  /**
+   * Skills the player can mutate now (the client's own lead page or the pack lead picker where the viewer has one);
+   * picking one opens its Mutate flow.
+   */
   public static void openLeads(PlayerRef player) {
     openLeads(player, 0);
   }
@@ -119,12 +140,16 @@ public final class MutationGui {
     GuiElement heading = GuiTheme.element("mutation-heading", MUTATE, "gui", "mutation", "heading")
         .setName(TextFormat.LIGHT_PURPLE + AdaptLanguage.text(MutationMessages.PICK_LEAD))
         .setRole(MenuRole.HEADER);
-    skillMenu(player, "mutation/pick", heading, adaptPlayer.getData(), leads, page,
-        (Skill<?> lead) -> AdaptScreens.openMutation(player, lead), () -> AdaptScreens.openSkills(player),
-        (int target) -> openLeads(player, target));
+    PlayerData data = adaptPlayer.getData();
+    skillMenu(player, "mutation/pick", heading, leads, page,
+        (Skill<?> lead) -> pickTile(lead, data, () -> AdaptScreens.openMutation(player, lead)),
+        () -> AdaptScreens.openSkills(player), (int target) -> openLeads(player, target));
   }
 
-  /** The partners that can join {@code lead}; picking one opens the confirm step. */
+  /**
+   * Every skill that could join {@code lead}, those the rules refuse now greyed with the reason; picking an eligible
+   * one opens the confirm step.
+   */
   public static void openPartners(PlayerRef player, Skill<?> lead) {
     openPartners(player, lead, 0);
   }
@@ -140,13 +165,14 @@ public final class MutationGui {
       return;
     }
     PlayerData data = adaptPlayer.getData();
-    List<Skill<?>> partners = MutationOffers.partners(data, lead, registry.getSkills(), config());
+    List<MutationCandidate> candidates = MutationSpreadViews.candidates(registry, data, lead, config());
     GuiElement heading = skillTile("mutation-lead", lead, data)
         .setName(TextFormat.WHITE + AdaptLanguage.text(MutationMessages.LEAD, trusted("skill", lead.getLocalizedName())))
         .setRole(MenuRole.HEADER);
-    skillMenu(player, "mutation/partners", heading, data, partners, page,
-        (Skill<?> partner) -> open(player, lead, partner, false), () -> ComponentHost.of(lead).openGui(player),
-        (int target) -> openPartners(player, lead, target));
+    skillMenu(player, "mutation/partners", heading, candidates, page,
+        (MutationCandidate candidate) -> candidateTile(candidate, registry.getSkill(candidate.skillId()), data,
+            () -> open(player, lead, registry.getSkill(candidate.skillId()), false)),
+        () -> ComponentHost.of(lead).openGui(player), (int target) -> openPartners(player, lead, target));
   }
 
   /**
@@ -184,20 +210,21 @@ public final class MutationGui {
         .addLore(TextFormat.WHITE + AdaptLanguage.text(MutationMessages.LEVEL, trusted("level", preview.level())))
         .addLore(TextFormat.AQUA + AdaptLanguage.text(MutationMessages.KNOWLEDGE, trusted("knowledge", preview.knowledge())))
         .setRole(MenuRole.HEADER));
-    GuiFrame.body(window, 0, 1, skillTile("mutation-lead", lead, data)
-        .addLore(TextFormat.GRAY + AdaptLanguage.text(MutationMessages.LEAD_ROLE))
+    GuiFrame.body(window, 0, 1, fuelLore(skillTile("mutation-lead", lead, data)
+        .addLore(TextFormat.GRAY + AdaptLanguage.text(MutationMessages.LEAD_ROLE)), lead)
         .setRole(MenuRole.INFO));
     GuiFrame.body(window, 0, 2, GuiTheme.element("mutation-swap", SWAP, "gui", "mutation", "swap")
         .setName(TextFormat.WHITE + AdaptLanguage.text(MutationMessages.SWAP_LEAD))
         .setRole(MenuRole.ACTION)
         .onLeftClick((MenuClick e) -> open(player, partner, lead, false)));
-    GuiFrame.body(window, 0, 3, skillTile("mutation-partner", partner, data)
-        .addLore(TextFormat.GRAY + AdaptLanguage.text(MutationMessages.PARTNER_ROLE))
+    GuiFrame.body(window, 0, 3, fuelLore(skillTile("mutation-partner", partner, data)
+        .addLore(TextFormat.GRAY + AdaptLanguage.text(MutationMessages.PARTNER_ROLE)), partner)
         .setRole(MenuRole.INFO));
     GuiFrame.body(window, 0, 5, summaryItem("mutation-lose", LOSE, TextFormat.RED + AdaptLanguage.text(MutationMessages.YOU_LOSE),
         MutationSummary.losses(spread, registry), registry)
         .addLore(" ")
         .addLore(TextFormat.RED + AdaptLanguage.text(MutationMessages.PERMANENT))
+        .addLore(TextFormat.RED + AdaptLanguage.text(MutationMessages.NO_MASTERWORK))
         .onLeftClick((MenuClick e) -> openDetails(player, lead, partner, false)));
     GuiFrame.body(window, 0, 7, summaryItem("mutation-gain", GAIN, TextFormat.GREEN + AdaptLanguage.text(MutationMessages.YOU_GAIN),
         MutationSummary.gains(spread, registry), registry)
@@ -207,6 +234,7 @@ public final class MutationGui {
         ? GuiTheme.element("mutation-confirm", ARMED, "gui", "mutation", "armed")
             .setName(TextFormat.RED + AdaptLanguage.text(MutationMessages.CONFIRM_AGAIN))
             .addLore(TextFormat.RED + AdaptLanguage.text(MutationMessages.PERMANENT))
+            .addLore(TextFormat.RED + AdaptLanguage.text(MutationMessages.NO_MASTERWORK))
             .setHint(MenuHint.destructive(AdaptLanguage.text(MutationMessages.CONFIRM_AGAIN)))
             .setRole(MenuRole.ACTION)
             .onLeftClick((MenuClick e) -> {
@@ -215,6 +243,7 @@ public final class MutationGui {
             })
         : mutateButton("mutation-confirm")
             .addLore(TextFormat.RED + AdaptLanguage.text(MutationMessages.PERMANENT))
+            .addLore(TextFormat.RED + AdaptLanguage.text(MutationMessages.NO_MASTERWORK))
             .onLeftClick((MenuClick e) -> open(player, lead, partner, true)));
     window.setTitle(preview.name());
     window.open();
@@ -296,7 +325,7 @@ public final class MutationGui {
     return heading;
   }
 
-  private static GuiElement entryElement(MutationEntry entry) {
+  static GuiElement entryElement(MutationEntry entry) {
     Id item = Id.tryParse(entry.icon().itemId());
     Id model = entry.icon().itemModelId() == null ? null : Id.tryParse(entry.icon().itemModelId());
     GuiElement element = new GuiElement("entry-" + entry.id())
@@ -319,6 +348,12 @@ public final class MutationGui {
     PlayerSkillLine line = data.getSkillLineNullable(SkillHost.lineKey(skill));
     return SkillCards.icon(id, skill)
         .addLore(TextFormat.WHITE + AdaptLanguage.text(MutationMessages.LEVEL, trusted("level", line == null ? 0 : line.getLevel())));
+  }
+
+  /** {@code tile} with the skill's Fuel line under it, when the skill has a Fuel. */
+  private static GuiElement fuelLore(GuiElement tile, Skill<?> skill) {
+    String fuel = FuelLines.line(skill);
+    return fuel.isEmpty() ? tile : tile.addLore(TextFormat.LIGHT_PURPLE + fuel);
   }
 
   /** The knowledge each level costs, such as "15 / 14 / 18". */
@@ -355,8 +390,21 @@ public final class MutationGui {
     return result;
   }
 
-  /** Mutates with every rule checked again and plays the mutation sound when it went through. */
+  /**
+   * Mutates with every rule checked again and plays the mutation sound when it went through. Every Mutate path ends
+   * here: without {@link #PERMISSION} the merge is {@link MutationResult.Status#DENIED}, and without the use permission
+   * of either skill it is {@link MutationResult.Status#UNAVAILABLE_SKILL}.
+   */
   public static MutationResult.Status merge(PlayerRef player, AdaptPlayer adaptPlayer, Skill<?> lead, Skill<?> partner) {
+    if (lead == null || partner == null) {
+      return MutationResult.Status.UNKNOWN_SKILL;
+    }
+    if (!player.hasPermission(PERMISSION)) {
+      return MutationResult.Status.DENIED;
+    }
+    if (!lead.hasUsePermission(player) || !partner.hasUsePermission(player)) {
+      return MutationResult.Status.UNAVAILABLE_SKILL;
+    }
     MutationResult.Status result = PlayerApi.profile(adaptPlayer).mutate(lead.getId(), partner.getId()).status();
     if (result == MutationResult.Status.MUTATED) {
       SkillUpgrades.SOUNDS.mutation(Kits.of(lead).sounds(), Kits.of(partner).sounds(), SoundStage.following(lead, player));
@@ -461,7 +509,10 @@ public final class MutationGui {
       case UNKNOWN_SKILL -> AdaptLanguage.text(CommandRuntimeMessages.MUTATION_UNKNOWN_SKILL);
       case UNAVAILABLE_SKILL -> AdaptLanguage.text(CommandRuntimeMessages.MUTATION_UNAVAILABLE_SKILL);
       case SAME_SKILL -> AdaptLanguage.text(CommandRuntimeMessages.MUTATION_SAME_SKILL);
+      case INCOMPATIBLE -> AdaptLanguage.text(CommandRuntimeMessages.MUTATION_INCOMPATIBLE);
+      case DENIED -> AdaptLanguage.text(CommandRuntimeMessages.MUTATION_DENIED);
       case ALREADY_MUTATED -> AdaptLanguage.text(CommandRuntimeMessages.MUTATION_ALREADY_MUTATED);
+      case MASTERWORKED -> AdaptLanguage.text(CommandRuntimeMessages.MUTATION_MASTERWORKED);
       case LEVEL_TOO_LOW -> AdaptLanguage.text(CommandRuntimeMessages.MUTATION_LEVEL_TOO_LOW,
           trusted("level", config.getRequiredSkillLevel()));
       case LIMIT_REACHED -> AdaptLanguage.text(CommandRuntimeMessages.MUTATION_LIMIT_REACHED,
@@ -471,22 +522,36 @@ public final class MutationGui {
     };
   }
 
-  /** A picking menu of skills: the heading, the skills seven a row, Back and the pager. */
-  private static void skillMenu(PlayerRef player, String tag, GuiElement heading, PlayerData data, List<Skill<?>> skills,
-                                int page, Consumer<Skill<?>> pick, Runnable back, IntConsumer turn) {
-    GuiFrame.Layout<Skill<?>> layout = GuiFrame.grid(skills, COLUMNS);
+  private static GuiElement pickTile(Skill<?> skill, PlayerData data, Runnable pick) {
+    return skillTile("mutation-skill-" + SkillHost.lineKey(skill), skill, data)
+        .setRole(MenuRole.NAVIGATION)
+        .onLeftClick((MenuClick e) -> pick.run());
+  }
+
+  /** An eligible partner as a pick; one the rules refuse greyed, with the reason and no action. */
+  private static GuiElement candidateTile(MutationCandidate candidate, Skill<?> skill, PlayerData data, Runnable pick) {
+    if (candidate.eligible()) {
+      return pickTile(skill, data, pick);
+    }
+    return skillTile("mutation-skill-" + candidate.skillId(), skill, data)
+        .setName(TextFormat.DARK_GRAY + skill.getLocalizedName())
+        .addLore(TextFormat.RED + candidate.reason())
+        .setRole(MenuRole.INFO);
+  }
+
+  /** A picking menu of skills: the heading, one tile per item seven a row, Back and the pager. */
+  private static <T> void skillMenu(PlayerRef player, String tag, GuiElement heading, List<T> items, int page,
+                                    Function<T, GuiElement> tile, Runnable back, IntConsumer turn) {
+    GuiFrame.Layout<T> layout = GuiFrame.grid(items, COLUMNS);
     int currentPage = layout.clampedPage(page);
     MenuSounds.play(player, MenuSounds.Action.OPEN);
     GuiWindow window = new GuiWindow(player);
     GuiFrame.apply(window, tag, layout.bodyRows());
     window.setLayout(MenuLayout.GRID);
     GuiFrame.subject(window, heading);
-    GuiFrame.body(window, layout.page(currentPage), (GuiFrame.Cell<Skill<?>> cell) ->
-        skillTile("mutation-skill-" + SkillHost.lineKey(cell.item()), cell.item(), data)
-            .setRole(MenuRole.NAVIGATION)
-            .onLeftClick((MenuClick e) -> pick.accept(cell.item())));
+    GuiFrame.body(window, layout.page(currentPage), (GuiFrame.Cell<T> cell) -> tile.apply(cell.item()));
     GuiFrame.back(window, back);
-    GuiFrame.pager(window, currentPage, layout.pageCount(), skills.size(), turn);
+    GuiFrame.pager(window, currentPage, layout.pageCount(), items.size(), turn);
     window.setTitle(AdaptLanguage.text(MutationMessages.MUTATE));
     window.open();
   }

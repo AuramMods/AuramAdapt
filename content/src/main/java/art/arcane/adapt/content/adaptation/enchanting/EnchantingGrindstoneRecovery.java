@@ -71,12 +71,12 @@ public class EnchantingGrindstoneRecovery extends SimpleAdaptation<EnchantingGri
         .icon(Id.minecraft("grindstone"))
         .key("challenge_enchanting_grindstone_50")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("grindstone"))
             .key("challenge_enchanting_grindstone_500")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_enchanting_grindstone_50", "enchanting.grindstone-recovery.enchants-recovered", 50, 300);
@@ -87,6 +87,11 @@ public class EnchantingGrindstoneRecovery extends SimpleAdaptation<EnchantingGri
   @Override
   public List<PlayerPreference<?>> getPlayerPreferences() {
     return List.of(CommonPreferences.ENABLED, BOOKS, BONUS_XP);
+  }
+
+  @Override
+  public boolean scalesPastMaxLevel() {
+    return false;
   }
 
   @Override
@@ -118,7 +123,7 @@ public class EnchantingGrindstoneRecovery extends SimpleAdaptation<EnchantingGri
     Map<Id, Integer> recoverable = new LinkedHashMap<>(pull.source().enchantments());
     recoverable.keySet().removeAll(EnchantingGrindstones.libraryEnchants(pull.source()));
     recoverable.keySet().removeIf(EnchantingCurseCleansing::isCurse);
-    ItemRef recovered = makeBook(recoverable);
+    ItemRef recovered = makeBook(p, recoverable);
     if (recovered != null) {
       grindstones.commitNextTick(p, pull, (EnchantingGrindstones.Pull done) -> commitRecovery(p, done, recovered));
     }
@@ -185,13 +190,12 @@ public class EnchantingGrindstoneRecovery extends SimpleAdaptation<EnchantingGri
         .start();
   }
 
-  private ItemRef makeBook(Map<Id, Integer> source) {
+  private ItemRef makeBook(PlayerRef p, Map<Id, Integer> source) {
     if (source.isEmpty()) {
       return null;
     }
 
-    List<Map.Entry<Id, Integer>> entries = new ArrayList<>(source.entrySet());
-    Map.Entry<Id, Integer> picked = entries.get(ThreadLocalRandom.current().nextInt(entries.size()));
+    Map.Entry<Id, Integer> picked = GrindersArt.pick(this, p, new ArrayList<>(source.entrySet()));
     return EnchantingGrindstones.book(picked.getKey(), picked.getValue());
   }
 

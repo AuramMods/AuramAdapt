@@ -19,6 +19,7 @@
 package art.arcane.adapt.content.adaptation.rift;
 
 import art.arcane.adapt.api.AdaptApi;
+import art.arcane.adapt.api.world.BlockClicks;
 import art.arcane.adapt.content.item.RegisteredItems;
 import art.arcane.adapt.content.skill.RiftDeclarations;
 import art.arcane.adapt.api.ability.AbilityCharge;
@@ -46,6 +47,7 @@ import art.arcane.adapt.api.text.Format;
 import art.arcane.adapt.api.text.Text;
 import art.arcane.adapt.api.text.TextFormat;
 import art.arcane.adapt.api.world.Chunks;
+import art.arcane.adapt.api.world.UseDebounce;
 import art.arcane.adapt.platform.advancement.AdvancementFrame;
 import art.arcane.adapt.platform.advancement.AdvancementVisibility;
 import art.arcane.adapt.platform.data.DataCodecs;
@@ -57,6 +59,7 @@ import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.adapt.platform.event.EventPriority;
 import art.arcane.adapt.platform.event.Handle;
 import art.arcane.adapt.platform.event.inventory.InventoryCloseEvent;
+import art.arcane.adapt.platform.event.inventory.InventoryMoveItemEvent;
 import art.arcane.adapt.platform.event.player.InteractAction;
 import art.arcane.adapt.platform.event.player.PlayerInteractEvent;
 import art.arcane.adapt.platform.event.player.PlayerJoinEvent;
@@ -68,6 +71,7 @@ import art.arcane.adapt.platform.value.Id;
 import art.arcane.adapt.platform.value.Loc;
 import art.arcane.adapt.platform.world.BlockRef;
 import art.arcane.adapt.platform.world.WorldRef;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -96,7 +100,6 @@ public class RiftConduit extends SimpleAdaptation<RiftConduit.Config> {
   static final double HARD_MAX_RANGE = 512D;
   static final int FLOW_DELIVERY_TIMEOUT_TICKS = 100;
   static final int BIND_TIMEOUT_TICKS = 400;
-  static final long CAPTURE_FOLLOWUP_WINDOW_MILLIS = 150L;
   static final String TAGLOCK_LOC_KEY_NAME = "rift_conduit_taglock_loc";
   static final String TAGLOCK_ID_KEY_NAME = "rift_conduit_taglock_id";
 
@@ -112,9 +115,9 @@ public class RiftConduit extends SimpleAdaptation<RiftConduit.Config> {
   private final DataKey<String> taglockLocKey;
   private final DataKey<String> taglockIdKey;
   private final DataKey<byte[]> reservationKey;
-  private final Map<UUID, Long> captureFollowUpUntil = playerState();
   private final Map<UUID, BindOperation> pendingBinds = new ConcurrentHashMap<>();
   private final Set<EndpointKey> bindingEndpoints = ConcurrentHashMap.newKeySet();
+  private final Set<EndpointKey> pendingHopperFlows = ConcurrentHashMap.newKeySet();
 
   public RiftConduit() {
     super(ID);
@@ -131,12 +134,12 @@ public class RiftConduit extends SimpleAdaptation<RiftConduit.Config> {
         .icon(Id.minecraft("ender_pearl"))
         .key("challenge_rift_conduit_10")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("conduit"))
             .key("challenge_rift_conduit_10k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_rift_conduit_10", "rift.conduit.links-formed", 10, 500);
@@ -187,7 +190,11 @@ public class RiftConduit extends SimpleAdaptation<RiftConduit.Config> {
     PlayerRef p = e.player();
     if (e.hand() != Hand.MAIN_HAND) {
       if (e.hand() == Hand.OFF_HAND && isConduitTaglock(p.inventory().offHand())) {
-        e.setCancelled(true);
+        if (BlockClicks.opensBlock(e)) {
+          e.setUseItem(UseResult.DENY);
+        } else {
+          e.setCancelled(true);
+        }
       }
       return;
     }
@@ -198,7 +205,7 @@ public class RiftConduit extends SimpleAdaptation<RiftConduit.Config> {
     }
 
     boolean taglock = isConduitTaglock(hand);
-    if (taglock && isWithinCaptureFollowUp(p)) {
+    if (taglock && !UseDebounce.mayUse(e)) {
       e.setCancelled(true);
       return;
     }
@@ -213,8 +220,18 @@ public class RiftConduit extends SimpleAdaptation<RiftConduit.Config> {
         !taglock && RiftPearls.isPlainPearl(hand))) {
       case IGNORE -> {
       }
-      case CANCEL_ONLY -> e.setCancelled(true);
+      case CANCEL_ONLY -> {
+        if (BlockClicks.opensBlock(e)) {
+          e.setUseItem(UseResult.DENY);
+        } else {
+          e.setCancelled(true);
+        }
+      }
       case NEED_CONTAINER -> {
+        if (BlockClicks.opensBlock(e)) {
+          e.setUseItem(UseResult.DENY);
+          return;
+        }
         e.setCancelled(true);
         p.sendMessage(TextFormat.GRAY + Text.key("adapt.rift.conduit.msg_need_container").resolve());
         cue(p.eyeLocation(), RiftCues.fizzleAtEye(), FxPriority.TRANSITION, FxKind.FUNCTIONAL, p,
@@ -231,17 +248,17 @@ public class RiftConduit extends SimpleAdaptation<RiftConduit.Config> {
           return;
         }
         // Consuming the taglock swaps the held item inside the gesture, which
-        // breaks the client-prediction dedup and re-fires this interact. Hold
-        // the follow-up window open so the refire cannot double-act on a refund.
-        markCaptureFollowUp(p);
+        // breaks the client-prediction dedup and re-fires this interact, so the
+        // refire must not double-act on a refund.
+        UseDebounce.bound(e);
         completeBind(p, level, hand, clicked.location());
       }
       case CAPTURE -> {
         e.setCancelled(true);
         if (!blockUseDenied
             && canInteract(p, clicked.location())
-            && canAccessContainer(p, clicked)) {
-          beginCapture(p, hand, clicked.location());
+            && canAccessContainer(p, clicked) && beginCapture(p, hand, clicked.location())) {
+          UseDebounce.bound(e);
         }
       }
     }
@@ -284,7 +301,47 @@ public class RiftConduit extends SimpleAdaptation<RiftConduit.Config> {
     int throughput = getThroughput(level);
     double xpPerFlow = getConfig().xpPerFlow;
     for (Loc sourceLoc : sources) {
-      AdaptApi.scheduler().runAt(sourceLoc, () -> flowFromSource(p, sourceLoc, throughput, xpPerFlow, closingPlayerId, selection), 1);
+      AdaptApi.scheduler().runAt(sourceLoc, () -> flowFromSource(p, sourceLoc, throughput, xpPerFlow, closingPlayerId, selection, true), 1);
+    }
+  }
+
+  /**
+   * Masterworked: a hopper feeding a container linked by an online owner flows it to its partner shortly after, as a
+   * close would. Hopper flows grant no XP and no stats, and one flow per container is pending at a time.
+   */
+  @Handle(priority = EventPriority.MONITOR)
+  public void on(InventoryMoveItemEvent e) {
+    BlockRef destination = e.destinationBlock();
+    if (destination == null) {
+      return;
+    }
+    List<BlockRef> halves = destination.containerHalves();
+    for (BlockRef half : halves.isEmpty() ? List.of(destination) : halves) {
+      scheduleHopperFlow(half);
+    }
+  }
+
+  private void scheduleHopperFlow(BlockRef container) {
+    DataHolder data = container.blockEntityData();
+    String owner = data == null ? null : data.get(ownerKey);
+    UUID ownerId = owner == null ? null : parseUuid(owner);
+    PlayerRef p = ownerId == null ? null : AdaptApi.platform().host().player(ownerId);
+    if (p == null || !p.isOnline() || !masterworked(p) || !preferenceEnabled(p, FLOW)) {
+      return;
+    }
+    int level = getActiveLevel(p);
+    Loc sourceLoc = blockLocation(container.location());
+    EndpointKey key = endpointKey(sourceLoc);
+    if (level <= 0 || !pendingHopperFlows.add(key)) {
+      return;
+    }
+    int throughput = getThroughput(level);
+    Items selection = preference(p, ITEMS);
+    if (!AdaptApi.scheduler().runAt(sourceLoc, () -> {
+      pendingHopperFlows.remove(key);
+      flowFromSource(p, sourceLoc, throughput, 0D, ownerId, selection, false);
+    }, Math.max(1, getConfig().masterworkHopperFlowDelayTicks))) {
+      pendingHopperFlows.remove(key);
     }
   }
 
@@ -310,7 +367,7 @@ public class RiftConduit extends SimpleAdaptation<RiftConduit.Config> {
     return loc == null ? List.of() : List.of(blockLocation(loc));
   }
 
-  private void beginCapture(PlayerRef p, ItemRef hand, Loc clicked) {
+  private boolean beginCapture(PlayerRef p, ItemRef hand, Loc clicked) {
     Loc loc = blockLocation(clicked);
     String linkId = UUID.randomUUID().toString();
     ItemRef taglock = makeTaglock(loc, linkId);
@@ -326,11 +383,10 @@ public class RiftConduit extends SimpleAdaptation<RiftConduit.Config> {
       return true;
     })) {
       AdaptApi.log().verbose("Rift Conduit capture cost was refused for " + p.uuid() + ".");
-      return;
+      return false;
     }
 
     deliverCreatedTaglock(p, taglock, defaultConsumed.get());
-    markCaptureFollowUp(p);
 
     cue(loc.add(0.5, 0.5, 0.5), new FxCue(RiftCues.CONDUIT, RiftCues.facing(p.eyeLocation().direction())),
         FxPriority.TRANSITION, FxKind.AESTHETIC, p,
@@ -340,14 +396,7 @@ public class RiftConduit extends SimpleAdaptation<RiftConduit.Config> {
           RiftCues.ringRig(this, loc.add(0.5, 1.0, 0.5), p, 1.1D, 0.5D);
         });
     p.sendMessage(TextFormat.LIGHT_PURPLE + Text.key("adapt.rift.conduit.msg_captured").resolve());
-  }
-
-  private void markCaptureFollowUp(PlayerRef p) {
-    captureFollowUpUntil.put(p.uuid(), followUpDeadline(System.currentTimeMillis()));
-  }
-
-  private boolean isWithinCaptureFollowUp(PlayerRef p) {
-    return isWithinFollowUpWindow(System.currentTimeMillis(), captureFollowUpUntil.get(p.uuid()));
+    return true;
   }
 
   private void completeBind(PlayerRef p, int level, ItemRef taglock, Loc clicked) {
@@ -824,7 +873,6 @@ public class RiftConduit extends SimpleAdaptation<RiftConduit.Config> {
   @Handle
   public void on(PlayerQuitEvent event) {
     UUID playerId = event.player().uuid();
-    captureFollowUpUntil.remove(playerId);
     BindOperation operation = pendingBinds.get(playerId);
     if (operation != null) {
       failBindOperation(
@@ -866,7 +914,6 @@ public class RiftConduit extends SimpleAdaptation<RiftConduit.Config> {
       );
     }
     pendingBinds.clear();
-    captureFollowUpUntil.clear();
     super.unregister();
   }
 
@@ -888,7 +935,9 @@ public class RiftConduit extends SimpleAdaptation<RiftConduit.Config> {
     }
   }
 
-  private void flowFromSource(PlayerRef p, Loc sourceLoc, int throughput, double xpPerFlow, UUID closingPlayerId, Items selection) {
+  /** {@code rewarded} false moves the items without stats or XP. */
+  private void flowFromSource(PlayerRef p, Loc sourceLoc, int throughput, double xpPerFlow, UUID closingPlayerId, Items selection,
+                              boolean rewarded) {
     BlockRef source = blockAt(sourceLoc);
     InventoryRef sourceInventory = source.container();
     if (sourceInventory == null || !canUseContainer(p, source)) {
@@ -926,7 +975,7 @@ public class RiftConduit extends SimpleAdaptation<RiftConduit.Config> {
       Chunks.load(partnerLoc, () -> {
         boolean scheduled = AdaptApi.scheduler().runAt(partnerLoc, () -> {
           if (settled.compareAndSet(false, true)) {
-            depositToPartnerSafely(p, sourceLoc, partnerLoc, linkId, moving, xpPerFlow);
+            depositToPartner(p, sourceLoc, partnerLoc, linkId, moving, xpPerFlow, rewarded);
           }
         });
         if (!scheduled && settled.compareAndSet(false, true)) {
@@ -943,35 +992,36 @@ public class RiftConduit extends SimpleAdaptation<RiftConduit.Config> {
     }
   }
 
-  private void depositToPartnerSafely(PlayerRef p, Loc sourceLoc, Loc partnerLoc, String linkId,
-                                      List<ItemRef> moving, double xpPerFlow) {
+  private void depositToPartner(PlayerRef p, Loc sourceLoc, Loc partnerLoc, String linkId,
+                                List<ItemRef> moving, double xpPerFlow, boolean rewarded) {
+    List<ItemRef> leftovers;
     try {
-      depositToPartner(p, sourceLoc, partnerLoc, linkId, moving, xpPerFlow);
+      BlockRef partner = blockAt(partnerLoc);
+      InventoryRef partnerInventory = partner.container();
+      if (partnerInventory == null
+          || !linkMatches(partner, linkId, sourceLoc)
+          || !canUseContainer(p, partner)) {
+        restoreToSource(sourceLoc, moving);
+        return;
+      }
+      leftovers = RiftItemMoves.put(partnerInventory, moving);
     } catch (Throwable error) {
       AdaptApi.log().error("Rift Conduit transfer " + linkId + " failed while depositing at " + partnerLoc
           + "; returning " + RiftItemMoves.total(moving) + " items to " + sourceLoc + ".", null);
       AdaptApi.log().error("RiftConduit failed", error);
       restoreToSource(sourceLoc, moving);
-    }
-  }
-
-  private void depositToPartner(PlayerRef p, Loc sourceLoc, Loc partnerLoc, String linkId,
-                                List<ItemRef> moving, double xpPerFlow) {
-    BlockRef partner = blockAt(partnerLoc);
-    InventoryRef partnerInventory = partner.container();
-    if (partnerInventory == null
-        || !linkMatches(partner, linkId, sourceLoc)
-        || !canUseContainer(p, partner)) {
-      restoreToSource(sourceLoc, moving);
       return;
     }
-
-    List<ItemRef> leftovers = RiftItemMoves.put(partnerInventory, moving);
-    int moved = RiftItemMoves.total(moving) - RiftItemMoves.total(leftovers);
     if (!leftovers.isEmpty()) {
       restoreToSource(sourceLoc, leftovers);
     }
+    flowed(p, sourceLoc, partnerLoc, moving, leftovers, xpPerFlow, rewarded);
+  }
 
+  /** Effects, stats and XP for a deposit that already landed; a failure here must not hand the items back again. */
+  private void flowed(PlayerRef p, Loc sourceLoc, Loc partnerLoc, List<ItemRef> moving, List<ItemRef> leftovers,
+                      double xpPerFlow, boolean rewarded) {
+    int moved = RiftItemMoves.total(moving) - RiftItemMoves.total(leftovers);
     if (moved <= 0) {
       return;
     }
@@ -982,6 +1032,9 @@ public class RiftConduit extends SimpleAdaptation<RiftConduit.Config> {
         (FxEmitter cueFx) -> cueFx
         .particle(Particles.REVERSE_PORTAL, 6, 0, 0.3, 0, 0.2, 0.03)
         .sound(Sounds.BLOCK_AMETHYST_BLOCK_CHIME, 0.4f, 1.6f));
+    if (!rewarded) {
+      return;
+    }
     int delivered = moved;
     Map<Id, Integer> deliveredByType = deliveredByType(moving, leftovers);
     Map<Id, Integer> stackSizes = stackSizes(moving);
@@ -1253,6 +1306,14 @@ public class RiftConduit extends SimpleAdaptation<RiftConduit.Config> {
     return location.world().blockAt(location);
   }
 
+  private static @Nullable UUID parseUuid(String value) {
+    try {
+      return UUID.fromString(value);
+    } catch (IllegalArgumentException ignored) {
+      return null;
+    }
+  }
+
   private static Loc blockLocation(Loc location) {
     return new Loc(location.world(), location.blockX(), location.blockY(), location.blockZ());
   }
@@ -1291,14 +1352,6 @@ public class RiftConduit extends SimpleAdaptation<RiftConduit.Config> {
       return 1D;
     }
     return Math.max(1D, Math.min(HARD_MAX_RANGE, value));
-  }
-
-  static long followUpDeadline(long nowMillis) {
-    return nowMillis + CAPTURE_FOLLOWUP_WINDOW_MILLIS;
-  }
-
-  static boolean isWithinFollowUpWindow(long nowMillis, Long untilMillis) {
-    return untilMillis != null && nowMillis <= untilMillis;
   }
 
   static String encodeLocation(String worldKey, int x, int y, int z) {
@@ -1365,6 +1418,8 @@ public class RiftConduit extends SimpleAdaptation<RiftConduit.Config> {
     double xpPerFlow = 0.4;
     @ConfigDoc(value = "Milliseconds to replenish one stack of flow XP credit per material.", impact = "Higher values reduce rewards for moving the same material back and forth.")
     long transferXpWindowMillis = 600000L;
+    @ConfigDoc(value = "Ticks after a hopper feeds a linked container before it flows to its partner, for an owner who masterworked Rift.", impact = "Higher values gather more hopper input into each flow and run flows less often.")
+    int masterworkHopperFlowDelayTicks = 20;
 
     public Config() {
       baseCost = 5;

@@ -62,12 +62,12 @@ public class BlockingTemperedGuard extends SimpleAdaptation<BlockingTemperedGuar
         .icon(Id.minecraft("anvil"))
         .key("challenge_blocking_tempered_500")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("netherite_ingot"))
             .key("challenge_blocking_tempered_5k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_blocking_tempered_500", "blocking.tempered-guard.durability-repaired", 500, 500);
@@ -77,6 +77,11 @@ public class BlockingTemperedGuard extends SimpleAdaptation<BlockingTemperedGuar
   @Override
   public List<PlayerPreference<?>> getPlayerPreferences() {
     return List.of(CommonPreferences.ENABLED, BlockingPreferences.SHIELD, BlockingPreferences.ARMOR);
+  }
+
+  @Override
+  public boolean scalesPastMaxLevel() {
+    return false;
   }
 
   @Override
@@ -120,7 +125,8 @@ public class BlockingTemperedGuard extends SimpleAdaptation<BlockingTemperedGuar
     PlayerInventoryRef inventory = p.inventory();
     int repaired = preferenceEnabled(p, BlockingPreferences.SHIELD) ? BlockingTemper.repairShield(this, inventory, Math.min(amount, cap)) : 0;
     int left = Math.min(amount, cap - repaired);
-    repaired += left > 0 && preferenceEnabled(p, BlockingPreferences.ARMOR) ? BlockingTemper.repairArmor(this, inventory, left) : 0;
+    repaired += left > 0 && preferenceEnabled(p, BlockingPreferences.ARMOR) ? (masterworked(p) ? BlockingTemper.repairMostWornArmor(inventory, left)
+        : BlockingTemper.repairArmor(this, inventory, left)) : 0;
     if (repaired <= 0) {
       return;
     }

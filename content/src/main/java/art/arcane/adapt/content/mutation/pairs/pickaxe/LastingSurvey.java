@@ -38,6 +38,7 @@ public final class LastingSurvey extends PairAbility<LastingSurvey.Config> {
 
   public LastingSurvey(MutationSlot slot) {
     super(slot, Config.class, Id.minecraft("spyglass"));
+    requires(PickaxeSignals.QUARRY_SENSE);
   }
 
   @Override
@@ -64,6 +65,10 @@ public final class LastingSurvey extends PairAbility<LastingSurvey.Config> {
     PlayerRef player = e.player();
     List<Survey> known = surveys.get(player.uuid());
     if (known == null) {
+      return;
+    }
+    if (getActiveLevel(player) <= 0) {
+      surveys.remove(player.uuid());
       return;
     }
     long now = System.currentTimeMillis();

@@ -1,5 +1,6 @@
 package art.arcane.adapt.content.adaptation.blocking;
 
+import art.arcane.adapt.testkit.Clicks;
 import art.arcane.adapt.AdaptCore;
 import art.arcane.adapt.AdaptPorts;
 import art.arcane.adapt.api.attribute.Attributes;
@@ -23,6 +24,7 @@ import art.arcane.adapt.testkit.FakeProjectile;
 
 import art.arcane.adapt.api.content.Adaptation;
 import art.arcane.adapt.api.content.Skill;
+import art.arcane.adapt.engine.masterwork.SkillMasterworks;
 import art.arcane.adapt.engine.skill.SkillRegistry;
 import art.arcane.adapt.engine.world.AdaptPlayer;
 import art.arcane.adapt.content.skill.SkillBlocking;
@@ -44,6 +46,7 @@ import art.arcane.adapt.platform.menu.ClickKind;
 import art.arcane.adapt.platform.value.DyeColor;
 import art.arcane.adapt.platform.value.Id;
 import art.arcane.adapt.platform.value.Loc;
+import art.arcane.adapt.platform.value.Vec3;
 import art.arcane.adapt.testkit.FakeItem;
 import art.arcane.adapt.testkit.FakeLiving;
 import art.arcane.adapt.testkit.FakePlayer;
@@ -60,6 +63,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 class BlockingRuntimeTest {
   private static final Id NETHERITE_SHIELD = Id.adapt("blocking-phalanx-netherite-shield");
@@ -279,6 +283,7 @@ class BlockingRuntimeTest {
 
     assertThat(craft.isCancelled()).isTrue();
     assertThat(profile.getData().getStat("blocking.phalanx-crafter.items-crafted")).isZero();
+    assertThat(player.actionBars()).anySatisfy((String bar) -> assertThat(bar).contains("Needs Phalanx Crafter level 2"));
   }
 
   @Test
@@ -319,6 +324,32 @@ class BlockingRuntimeTest {
   }
 
   @Test
+  void shieldWallCoverOpensOnARaiseOnABlockWhoseUseIsDenied() {
+    try (FakeFields fields = FakeFields.install()) {
+      learn(BlockingShieldWall.class, 1);
+      player.setHandRaised(true);
+      player.setActiveItem(player.inventory().offHand());
+
+      adapt.post(Clicks.onDeniedBlock(player, Hand.OFF_HAND, UseResult.DEFAULT));
+
+      assertThat(fields.active()).hasSize(1);
+    }
+  }
+
+  @Test
+  void shieldWallCoverStaysClosedOnARaiseWhoseItemUseIsDenied() {
+    try (FakeFields fields = FakeFields.install()) {
+      learn(BlockingShieldWall.class, 1);
+      player.setHandRaised(true);
+      player.setActiveItem(player.inventory().offHand());
+
+      adapt.post(Clicks.onDeniedBlock(player, Hand.OFF_HAND, UseResult.DENY));
+
+      assertThat(fields.active()).isEmpty();
+    }
+  }
+
+  @Test
   void aParryNeedsAShieldThatCanRise() {
     learn(BlockingPerfectGuard.class, 5);
     FakeLiving zombie = zombie();
@@ -330,11 +361,278 @@ class BlockingRuntimeTest {
 
     player.setCooldown(BlockingShields.SHIELD, 0);
     adapt.post(new PlayerInteractEvent(player, InteractAction.RIGHT_CLICK_AIR, Hand.MAIN_HAND, FakeItem.of("bow"), null,
-        null, null, UseResult.DEFAULT, UseResult.DEFAULT));
+        null, null, UseResult.DENY, UseResult.DEFAULT));
     assertThat(hit(zombie).isCancelled()).isFalse();
 
     raise();
     assertThat(hit(zombie).isCancelled()).isTrue();
+  }
+
+  @Test
+  void aMasterworkedPerfectGuardParriesBackToBackWhereAnUnmasterworkedOneWaits() {
+    learn(BlockingPerfectGuard.class, 5);
+    FakeLiving zombie = zombie();
+    zombie.moveTo(player.location().add(player.location().direction().multiply(2D)));
+
+    profile.getData().addMasterwork(SkillBlocking.ID);
+    raise();
+    assertThat(hit(zombie).isCancelled()).isTrue();
+    raise();
+    assertThat(hit(zombie).isCancelled()).isTrue();
+
+    profile.getData().removeMasterwork(SkillBlocking.ID);
+    raise();
+    assertThat(hit(zombie).isCancelled()).isTrue();
+    raise();
+    assertThat(hit(zombie).isCancelled()).isFalse();
+  }
+
+  @Test
+  void aMasterworkedPerfectGuardOpensARiposte() {
+    learn(BlockingPerfectGuard.class, 5);
+    SkillBlocking blocking = (SkillBlocking) AdaptCore.get().getAdaptServer().getSkillRegistry().getSkill("blocking");
+    FakeLiving zombie = zombie();
+    zombie.moveTo(player.location().add(player.location().direction().multiply(2D)));
+    profile.getData().addMasterwork(SkillBlocking.ID);
+
+    raise();
+    hit(zombie);
+
+    assertThat(blocking.riposting(player)).isTrue();
+    assertThat(blocking.wallRange(player, 3D)).isCloseTo(3D * Math.sqrt(2D), within(1.0E-9D));
+  }
+
+  @Test
+  void aPerfectGuardOpensNoRiposteWithoutMasterwork() {
+    learn(BlockingPerfectGuard.class, 5);
+    SkillBlocking blocking = (SkillBlocking) AdaptCore.get().getAdaptServer().getSkillRegistry().getSkill("blocking");
+    FakeLiving zombie = zombie();
+    zombie.moveTo(player.location().add(player.location().direction().multiply(2D)));
+
+    raise();
+    hit(zombie);
+
+    assertThat(blocking.riposting(player)).isFalse();
+    assertThat(blocking.wallRange(player, 3D)).isEqualTo(3D);
+  }
+
+  @Test
+  void counterGuardAlwaysStrikesBackDuringARiposte() {
+    learn(BlockingPerfectGuard.class, 5);
+    BlockingCounterGuard counter = learn(BlockingCounterGuard.class, 1);
+    counter.getConfig().reflectChanceBase = 0D;
+    counter.getConfig().reflectChanceFactor = 0D;
+    FakeLiving zombie = zombie();
+    zombie.moveTo(player.location().add(player.location().direction().multiply(2D)));
+    profile.getData().addMasterwork(SkillBlocking.ID);
+    raise();
+    hit(zombie);
+    platform.scheduler().advance(2);
+    double afterParry = zombie.damageTaken();
+
+    player.setBlocking(true);
+    hit(zombie);
+    platform.scheduler().advance(2);
+
+    assertThat(zombie.damageTaken()).isGreaterThan(afterParry);
+  }
+
+  @Test
+  void aMasterworkedPerfectGuardSlowsItsAttackerWithoutWeakeningIt() {
+    learn(BlockingPerfectGuard.class, 5);
+    FakeLiving zombie = zombie();
+    zombie.moveTo(player.location().add(player.location().direction().multiply(2D)));
+    profile.getData().addMasterwork(SkillBlocking.ID);
+
+    raise();
+    hit(zombie);
+    platform.scheduler().advance(2);
+
+    assertThat(zombie.hasEffect(Id.minecraft("slowness"))).isTrue();
+    assertThat(zombie.hasEffect(Id.minecraft("weakness"))).isFalse();
+  }
+
+  @Test
+  void aPerfectGuardWeakensItsAttackerWithoutMasterwork() {
+    learn(BlockingPerfectGuard.class, 5);
+    FakeLiving zombie = zombie();
+    zombie.moveTo(player.location().add(player.location().direction().multiply(2D)));
+
+    raise();
+    hit(zombie);
+    platform.scheduler().advance(2);
+
+    assertThat(zombie.hasEffect(Id.minecraft("weakness"))).isTrue();
+  }
+
+  @Test
+  void theRiposteClosesThreeSecondsAfterTheParryAndCounterGuardGoesBackToItsChance() throws InterruptedException {
+    learn(BlockingPerfectGuard.class, 5);
+    BlockingCounterGuard counter = learn(BlockingCounterGuard.class, 1);
+    counter.getConfig().reflectChanceBase = 0D;
+    counter.getConfig().reflectChanceFactor = 0D;
+    SkillBlocking blocking = (SkillBlocking) AdaptCore.get().getAdaptServer().getSkillRegistry().getSkill("blocking");
+    FakeLiving zombie = zombie();
+    zombie.moveTo(player.location().add(player.location().direction().multiply(2D)));
+    profile.getData().addMasterwork(SkillBlocking.ID);
+    long parriedAt = System.currentTimeMillis();
+    raise();
+    hit(zombie);
+    platform.scheduler().advance(2);
+    assertThat(blocking.riposting(player)).isTrue();
+
+    long deadline = System.currentTimeMillis() + 6000L;
+    while (blocking.riposting(player)) {
+      assertThat(System.currentTimeMillis()).as("Riposte still open").isLessThan(deadline);
+      Thread.sleep(10L);
+    }
+    assertThat(System.currentTimeMillis() - parriedAt).isGreaterThan(3000L);
+    double afterRiposte = zombie.damageTaken();
+    player.setBlocking(true);
+    hit(zombie);
+    platform.scheduler().advance(2);
+
+    assertThat(zombie.damageTaken()).isEqualTo(afterRiposte);
+  }
+
+  @Test
+  void anUnmasterworkClosesAnOpenRiposte() {
+    learn(BlockingPerfectGuard.class, 5);
+    SkillBlocking blocking = (SkillBlocking) AdaptCore.get().getAdaptServer().getSkillRegistry().getSkill("blocking");
+    FakeLiving zombie = zombie();
+    zombie.moveTo(player.location().add(player.location().direction().multiply(2D)));
+    profile.getData().addMasterwork(SkillBlocking.ID);
+    raise();
+    hit(zombie);
+    assertThat(blocking.riposting(player)).isTrue();
+
+    assertThat(SkillMasterworks.unmasterwork(profile.getData(), SkillBlocking.ID)).isEqualTo(SkillMasterworks.Removal.UNMASTERWORKED);
+
+    assertThat(blocking.riposting(player)).isFalse();
+  }
+
+  @Test
+  void mirrorBlockReflectsEveryShotDuringARiposte() {
+    learn(BlockingPerfectGuard.class, 5);
+    FakeLiving zombie = zombie();
+    zombie.moveTo(player.location().add(player.location().direction().multiply(2D)));
+    profile.getData().addMasterwork(SkillBlocking.ID);
+    raise();
+    hit(zombie);
+    // Learned after the raise, so no timed raise of Mirror Block's own counts for these shots.
+    BlockingMirrorBlock mirror = learn(BlockingMirrorBlock.class, 1);
+    mirror.getConfig().reflectChanceBase = 0D;
+    mirror.getConfig().reflectChanceFactor = 0D;
+    Vec3 facing = player.location().direction();
+
+    FakeProjectile first = arrowAt(player);
+    assertThat(shoot(player, first).isCancelled()).isTrue();
+    platform.scheduler().advance(2);
+    FakeProjectile second = arrowAt(player);
+    assertThat(shoot(player, second).isCancelled()).isTrue();
+    platform.scheduler().advance(2);
+
+    assertThat(BlockingMirror.reflected(first)).isTrue();
+    assertThat(BlockingMirror.reflected(second)).isTrue();
+    assertThat(second.velocity().dot(facing)).isPositive();
+    assertThat(profile.getData().getStat("blocking.mirror-block.projectiles-reflected")).isEqualTo(2D);
+  }
+
+  @Test
+  void mirrorBlockWithNoChanceReflectsNothingOutsideARiposte() {
+    BlockingMirrorBlock mirror = learn(BlockingMirrorBlock.class, 1);
+    mirror.getConfig().reflectChanceBase = 0D;
+    mirror.getConfig().reflectChanceFactor = 0D;
+    profile.getData().addMasterwork(SkillBlocking.ID);
+    player.setBlocking(true);
+
+    FakeProjectile arrow = arrowAt(player);
+    assertThat(shoot(player, arrow).isCancelled()).isFalse();
+    platform.scheduler().advance(2);
+
+    assertThat(BlockingMirror.reflected(arrow)).isFalse();
+  }
+
+  @Test
+  void aRiposteReflectsNothingForAPlayerWithoutMirrorBlock() {
+    learn(BlockingPerfectGuard.class, 5);
+    FakeLiving zombie = zombie();
+    zombie.moveTo(player.location().add(player.location().direction().multiply(2D)));
+    profile.getData().addMasterwork(SkillBlocking.ID);
+    raise();
+    hit(zombie);
+
+    FakeProjectile arrow = arrowAt(player);
+    assertThat(shoot(player, arrow).isCancelled()).isFalse();
+    platform.scheduler().advance(2);
+
+    assertThat(BlockingMirror.reflected(arrow)).isFalse();
+  }
+
+  @Test
+  void aRiposteReflectsNothingOnceTheShieldIsPutAway() {
+    learn(BlockingPerfectGuard.class, 5);
+    FakeLiving zombie = zombie();
+    zombie.moveTo(player.location().add(player.location().direction().multiply(2D)));
+    profile.getData().addMasterwork(SkillBlocking.ID);
+    raise();
+    hit(zombie);
+    BlockingMirrorBlock mirror = learn(BlockingMirrorBlock.class, 1);
+    mirror.getConfig().reflectChanceBase = 0D;
+    mirror.getConfig().reflectChanceFactor = 0D;
+    SkillBlocking blocking = (SkillBlocking) AdaptCore.get().getAdaptServer().getSkillRegistry().getSkill("blocking");
+    assertThat(blocking.riposting(player)).isTrue();
+    player.inventory().setOffHand(FakeItem.empty());
+
+    FakeProjectile arrow = arrowAt(player);
+    assertThat(shoot(player, arrow).isCancelled()).isFalse();
+    platform.scheduler().advance(2);
+
+    assertThat(BlockingMirror.reflected(arrow)).isFalse();
+  }
+
+  @Test
+  void duringARiposteShieldWallSheltersAnAllyOnlyTheWiderAreaReaches() {
+    learn(BlockingPerfectGuard.class, 5);
+    BlockingShieldWall wall = learn(BlockingShieldWall.class, 1);
+    profile.getData().addMasterwork(SkillBlocking.ID);
+    double range = wall.getConfig().rangeBase + wall.getLevelPercent(wall.getActiveLevel(player)) * wall.getConfig().rangeFactor;
+    Vec3 facing = player.location().direction();
+    Loc behind = player.location().add(facing.multiply(-range * 1.2D));
+    FakePlayer ally = platform.player("Ally", behind.x(), behind.y(), behind.z());
+    adapt.join(ally);
+    FakeLiving zombie = zombie();
+    zombie.moveTo(player.location().add(facing.multiply(2D)));
+    player.setBlocking(true);
+
+    assertThat(shoot(ally, arrowAt(ally)).damage()).isEqualTo(4D);
+
+    raise();
+    hit(zombie);
+    player.setBlocking(true);
+
+    assertThat(shoot(ally, arrowAt(ally)).damage()).isLessThan(4D);
+  }
+
+  @Test
+  void aMasterworkedTemperedGuardRepairsTheMostWornArmorPieceFirst() {
+    BlockingTemperedGuard guard = learn(BlockingTemperedGuard.class, 5);
+    guard.getConfig().repairChanceBase = 1D;
+    guard.getConfig().maxRepairChance = 1D;
+    profile.getData().addMasterwork(SkillBlocking.ID);
+    FakeItem boots = FakeItem.tool("iron_boots", 195);
+    boots.setDamage(100);
+    player.inventory().setArmor(EquipmentSlot.FEET, boots);
+    FakeItem helmet = FakeItem.tool("iron_helmet", 165);
+    helmet.setDamage(150);
+    player.inventory().setArmor(EquipmentSlot.HEAD, helmet);
+    player.setBlocking(true);
+
+    hit(zombie());
+    wear();
+
+    assertThat(player.inventory().armor(EquipmentSlot.HEAD).damage()).isLessThan(150);
+    assertThat(player.inventory().armor(EquipmentSlot.FEET).damage()).isEqualTo(100);
   }
 
   @Test
@@ -467,7 +765,7 @@ class BlockingRuntimeTest {
     player.setHandRaised(true);
     player.setActiveItem(player.inventory().offHand());
     adapt.post(new PlayerInteractEvent(player, InteractAction.RIGHT_CLICK_AIR, Hand.OFF_HAND, player.inventory().offHand(),
-        null, null, null, UseResult.DEFAULT, UseResult.DEFAULT));
+        null, null, null, UseResult.DENY, UseResult.DEFAULT));
   }
 
   private void lower() {
@@ -478,6 +776,20 @@ class BlockingRuntimeTest {
   private EntityDamageByEntityEvent hit(FakeLiving attacker) {
     return adapt.post(new EntityDamageByEntityEvent(player, attacker, attacker, DamageCause.ENTITY_ATTACK,
         Id.minecraft("mob_attack"), 4D, false, FinalDamage.IDENTITY));
+  }
+
+  /** An arrow just in front of {@code target}, flying at it along the guard's line of sight. */
+  private FakeProjectile arrowAt(PlayerRef target) {
+    Vec3 facing = player.location().direction();
+    FakeProjectile arrow = platform.world().add(new FakeProjectile(Id.minecraft("arrow"),
+        target.location().add(facing.multiply(1.5D)).add(0D, 1D, 0D)));
+    arrow.setVelocity(facing.multiply(-1.5D));
+    return arrow;
+  }
+
+  private EntityDamageByEntityEvent shoot(PlayerRef target, FakeProjectile arrow) {
+    return adapt.post(new EntityDamageByEntityEvent(target, arrow, null, DamageCause.PROJECTILE, Id.minecraft("arrow"), 4D,
+        false, FinalDamage.IDENTITY));
   }
 
   private void wear() {

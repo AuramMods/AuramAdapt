@@ -1,0 +1,58 @@
+# Masterwork text of taming: [skill.taming] masterwork_perk and masterwork_capstone, the names of its Masteries
+# ([skill.taming.mastery_perk] <mastery> is a Mastery's joint effect), and [taming.<adaptation>] masterwork
+
+[skill.taming]
+masterwork_perk = "Pack Mind: Alpha's Command sends every combat pet within {range} blocks leaping at the mark, and the pack holds Battle Bond for as long as the command lasts."
+masterwork_capstone = "When your marked target dies, every pet in the pack heals {hearts} hearts."
+
+[skill.taming.mastery]
+pack_strength = "Pack Strength"
+whistle_call = "Whistle Call"
+oathbound = "Oathbound"
+
+[skill.taming.mastery_perk]
+pack_strength = "The leader aura passes from pet to pet within {reach} blocks of each other."
+whistle_call = "Beast Recall brings up to {pets} pets, each with {seconds} seconds of Battle Bond buffs."
+oathbound = "A pet that takes your share gains Resistance {level} for {seconds} seconds."
+
+[taming.damage]
+masterwork = "A pet that lands a kill hits harder for a few seconds."
+
+[taming.health]
+masterwork = "A pet that drops below a third of its health gets a short Resistance I burst, once a minute per pet."
+
+[taming.regeneration]
+masterwork = "Pets also heal when they bite, sharing the same cooldown."
+
+[taming.pack_leader_aura]
+masterwork = "Pets inside the aura also deal more damage."
+
+[taming.beast_recall]
+masterwork = "The recall cooldown is halved."
+
+[taming.shared_pain]
+masterwork = "When your pets soak part of a hit, they turn on whoever dealt it."
+
+[taming.mounted_tactics]
+masterwork = "Your mount takes the same mounted damage reduction you do while you ride it."
+
+[taming.fetch]
+masterwork = "Wolves fetch every eligible drop and run their trips faster."
+
+[taming.alphas_command]
+masterwork = "Commands no longer spend a bone, and the focus buff is one tier stronger."
+
+[taming.guardian_instinct]
+masterwork = "The pet that takes a shot for you then goes after the shooter."
+
+[taming.stable_hand]
+masterwork = "Animals you tamed before learning it pick up the bias the first time you right-click them."
+
+[taming.wild_empathy]
+masterwork = "Pacifiable neutral mobs never turn on you."
+
+[taming.battle_bond]
+masterwork = "Kills you land yourself also set off the bond when one of your pets is close."
+
+[taming.last_breath]
+masterwork = "The saved pet also regenerates for a few seconds."

@@ -18,6 +18,7 @@
 
 package art.arcane.adapt.content.adaptation.agility;
 
+import art.arcane.adapt.content.skill.SkillAgility;
 import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.fx.FxArgs;
 import art.arcane.adapt.api.fx.FxCue;
@@ -80,12 +81,12 @@ public class AgilityKipUp extends SimpleAdaptation<AgilityKipUp.Config> {
         .icon(Id.minecraft("shield"))
         .key("challenge_agility_kip_up_100")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("netherite_scrap"))
             .key("challenge_agility_kip_up_1k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_agility_kip_up_100", "agility.kip-up.recoveries", 100, 300);
@@ -103,7 +104,7 @@ public class AgilityKipUp extends SimpleAdaptation<AgilityKipUp.Config> {
   private void grantKernel(PlayerRef p) {
     kernel.sync(p, ID, new MotionTuning(getActiveLevel(p), Map.of(
         "push", getConfig().recoverySpeed,
-        "cooldown", (double) Math.max(1L, getConfig().cooldownMillis / 50L))));
+        "cooldown", (double) Math.max(1L, SkillAgility.flowCooldown(this, p, getConfig().cooldownMillis) / 50L))));
   }
 
   private void armKernel(PlayerRef p) {
@@ -125,7 +126,7 @@ public class AgilityKipUp extends SimpleAdaptation<AgilityKipUp.Config> {
     if (level <= 0) {
       return;
     }
-    long cooldownMillis = Math.max(0L, getConfig().cooldownMillis);
+    long cooldownMillis = SkillAgility.flowCooldown(this, p, Math.max(0L, getConfig().cooldownMillis));
     if (!kipCooldown.isReady(p.uuid(), cooldownMillis)) {
       return;
     }
@@ -137,6 +138,7 @@ public class AgilityKipUp extends SimpleAdaptation<AgilityKipUp.Config> {
       AgilityKip.speedBurst(this, p, getSpeedAmplifier(level), speedDurationTicks);
     }
     addStat(p, "agility.kip-up.recoveries", 1);
+    SkillAgility.flow(this, p, "kip-up");
     xp(p, getConfig().xpPerRecovery);
   }
 
@@ -154,6 +156,17 @@ public class AgilityKipUp extends SimpleAdaptation<AgilityKipUp.Config> {
   public void addStats(int level, StatLines v) {
     statLore(v, Format.duration(getRecoveryWindowMillis(level), 1), 1);
     statLore(v, TextFormat.YELLOW, "* ", getSpeedAmplifier(level) + 1, 2);
+  }
+
+  /** Opens the recovery window for a masterworked player whose Cat Reflexes just dodged a shot. */
+  void dodged(PlayerRef p) {
+    if (!masterworked(p) || !hasActiveAdaptation(p)) {
+      return;
+    }
+    knockbackAt.mark(p.uuid());
+    if (MotionGrant.live()) {
+      armKernel(p);
+    }
   }
 
   @Handle(priority = EventPriority.MONITOR)
@@ -214,7 +227,7 @@ public class AgilityKipUp extends SimpleAdaptation<AgilityKipUp.Config> {
       return;
     }
 
-    long cooldownMillis = Math.max(0L, getConfig().cooldownMillis);
+    long cooldownMillis = SkillAgility.flowCooldown(this, p, Math.max(0L, getConfig().cooldownMillis));
     if (!kipCooldown.isReady(id, cooldownMillis)) {
       return;
     }
@@ -234,6 +247,7 @@ public class AgilityKipUp extends SimpleAdaptation<AgilityKipUp.Config> {
     AgilityKip.push(this, p, direction, getConfig().recoverySpeed);
 
     addStat(p, "agility.kip-up.recoveries", 1);
+    SkillAgility.flow(this, p, "kip-up");
     xp(p, getConfig().xpPerRecovery);
   }
 

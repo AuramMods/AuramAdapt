@@ -47,6 +47,8 @@ import art.arcane.adapt.platform.advancement.AdvancementFrame;
 import art.arcane.adapt.platform.advancement.AdvancementVisibility;
 import art.arcane.adapt.platform.entity.EffectInstance;
 import art.arcane.adapt.platform.entity.EntityRef;
+import art.arcane.adapt.platform.entity.LivingRef;
+import art.arcane.adapt.platform.entity.MobRef;
 import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.adapt.platform.event.EventPriority;
 import art.arcane.adapt.platform.event.Handle;
@@ -58,6 +60,7 @@ import art.arcane.adapt.platform.value.Loc;
 import art.arcane.adapt.platform.viewer.GlowColor;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -66,6 +69,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Predicate;
 
 public class StealthSight extends SimpleAdaptation<StealthSight.Config> {
   public static final Id ID = Id.adapt("stealth/vision");
@@ -79,6 +83,8 @@ public class StealthSight extends SimpleAdaptation<StealthSight.Config> {
   private static final long GLOW_LEASE_MILLIS = 1_500L;
   private static final int MAX_TRACKING_PLAYERS_PER_TICK = 16;
   private static final int MAX_INVISIBLE_PLAYER_INSPECTIONS = 128;
+  /** Masterworked viewers also inspect up to this many invisible nearby mobs per refresh, nearest first. */
+  private static final int MAX_INVISIBLE_MOB_INSPECTIONS = 32;
   private static final double MAX_SIGHT_RANGE = 160D;
   private static final Id NIGHT_VISION_EFFECT = Id.minecraft("night_vision");
 
@@ -109,7 +115,7 @@ public class StealthSight extends SimpleAdaptation<StealthSight.Config> {
         .icon(Id.minecraft("ender_eye"))
         .key("challenge_stealth_sight_sneak_1h")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
     registerMilestone(
         "challenge_stealth_sight_sneak_1h",
@@ -465,20 +471,52 @@ public class StealthSight extends SimpleAdaptation<StealthSight.Config> {
     expireSightGlowsOwned(viewer, System.currentTimeMillis());
     double range = Math.min(MAX_SIGHT_RANGE, Math.max(16D, AdaptApi.platform().host().viewDistance() * 16D));
     int inspections = 0;
-    for (EntityRef nearby : StealthCore.nearbyEntities(viewer.location(), range, entity -> entity instanceof PlayerRef)) {
-      if (inspections >= MAX_INVISIBLE_PLAYER_INSPECTIONS) {
-        break;
+    boolean mobsToo = masterworked(viewer);
+    List<MobRef> mobs = new ArrayList<>();
+    for (EntityRef nearby : StealthCore.nearbyEntities(viewer.location(), range,
+        entity -> entity instanceof PlayerRef || (mobsToo && entity instanceof MobRef))) {
+      if (nearby instanceof MobRef mob) {
+        mobs.add(mob);
+        continue;
       }
-      if (!(nearby instanceof PlayerRef target) || target.uuid().equals(viewer.uuid())) {
+      if (inspections >= MAX_INVISIBLE_PLAYER_INSPECTIONS || !(nearby instanceof PlayerRef target)
+          || target.uuid().equals(viewer.uuid())) {
         continue;
       }
       inspections++;
       AdaptApi.scheduler().runEntity(target, () -> inspectInvisibleTargetOwned(viewer, target, generation, range));
     }
+    if (mobs.isEmpty()) {
+      return;
+    }
+    Map<UUID, SightGlow> outlined = sightGlows.getOrDefault(viewer.uuid(), Map.of());
+    for (MobRef mob : mobsToInspect(mobs, viewer.location(),
+        (MobRef mob) -> outlined.containsKey(mob.uuid()) || mob.isInvisible() || mob.hasEffect(INVISIBILITY_EFFECT),
+        MAX_INVISIBLE_MOB_INSPECTIONS)) {
+      AdaptApi.scheduler().runEntity(mob, () -> inspectInvisibleTargetOwned(viewer, mob, generation, range));
+    }
   }
 
-  private void inspectInvisibleTargetOwned(PlayerRef viewer, PlayerRef target, long generation, double range) {
-    boolean invisible = target.isOnline()
+  /**
+   * The mobs a masterworked viewer's refresh inspects: those {@code candidate} accepts (invisible, or still outlined so
+   * the outline can be lifted), nearest {@code center} first, at most {@code limit}.
+   */
+  static List<MobRef> mobsToInspect(List<MobRef> mobs, Loc center, Predicate<MobRef> candidate, int limit) {
+    List<MobRef> picked = new ArrayList<>();
+    for (MobRef mob : mobs) {
+      if (candidate.test(mob)) {
+        picked.add(mob);
+      }
+    }
+    if (picked.size() <= 1) {
+      return picked;
+    }
+    picked.sort(Comparator.comparingDouble((MobRef mob) -> mob.location().distanceSquared(center)));
+    return picked.size() > limit ? picked.subList(0, limit) : picked;
+  }
+
+  private void inspectInvisibleTargetOwned(PlayerRef viewer, LivingRef target, long generation, double range) {
+    boolean invisible = (!(target instanceof PlayerRef player) || player.isOnline())
         && target.isValid()
         && (target.isInvisible() || target.hasEffect(INVISIBILITY_EFFECT));
     Loc location = target.location();
@@ -494,7 +532,7 @@ public class StealthSight extends SimpleAdaptation<StealthSight.Config> {
     ));
   }
 
-  private void completeInvisibleTargetViewerOwned(PlayerRef viewer, PlayerRef target, Loc targetLocation,
+  private void completeInvisibleTargetViewerOwned(PlayerRef viewer, LivingRef target, Loc targetLocation,
                                                   int runtimeEntityId, boolean invisible, long generation,
                                                   double range) {
     UUID targetId = target.uuid();
@@ -511,7 +549,7 @@ public class StealthSight extends SimpleAdaptation<StealthSight.Config> {
     applySightGlowOwned(viewer, target, targetId, runtimeEntityId);
   }
 
-  private void applySightGlowOwned(PlayerRef viewer, PlayerRef target, UUID targetId, int runtimeEntityId) {
+  private void applySightGlowOwned(PlayerRef viewer, LivingRef target, UUID targetId, int runtimeEntityId) {
     Map<UUID, SightGlow> glows = sightGlows.computeIfAbsent(
         viewer.uuid(),
         ignored -> new ConcurrentHashMap<>()
@@ -651,7 +689,7 @@ public class StealthSight extends SimpleAdaptation<StealthSight.Config> {
     return ViewerGlowPort.current();
   }
 
-  private record SightGlow(PlayerRef entity, int runtimeEntityId, long expiresAt) {
+  private record SightGlow(LivingRef entity, int runtimeEntityId, long expiresAt) {
   }
 
   @ConfigDescription("While sneaking, gain night vision, ignore blindness, and see invisible players outlined through Stealth Vision.")

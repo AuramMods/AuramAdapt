@@ -21,6 +21,7 @@ package art.arcane.adapt.content.skill;
 import art.arcane.adapt.api.advancement.AdaptAdvancement;
 import art.arcane.adapt.api.config.ConfigDoc;
 import art.arcane.adapt.api.content.Cooldowns;
+import art.arcane.adapt.api.content.Mastery;
 import art.arcane.adapt.api.content.SimpleSkill;
 import art.arcane.adapt.api.content.SkillConfig;
 import art.arcane.adapt.api.content.XpSource;
@@ -30,10 +31,15 @@ import art.arcane.adapt.api.fx.Particles;
 import art.arcane.adapt.api.fx.Sounds;
 import art.arcane.adapt.api.mutation.MutationKit;
 import art.arcane.adapt.api.mutation.SoundPalette;
+import art.arcane.adapt.api.attribute.Attributes;
+import art.arcane.adapt.api.text.Format;
 import art.arcane.adapt.api.text.Text;
 import art.arcane.adapt.api.xp.CombatXp;
 import art.arcane.adapt.api.xp.MobOrigin;
 import art.arcane.adapt.api.xp.MovementXp;
+import art.arcane.adapt.content.adaptation.stealth.KnifeWork;
+import art.arcane.adapt.content.adaptation.stealth.Nightcloak;
+import art.arcane.adapt.content.adaptation.stealth.SecondSelf;
 import art.arcane.adapt.content.adaptation.stealth.StealthAssassinate;
 import art.arcane.adapt.content.adaptation.stealth.StealthCore;
 import art.arcane.adapt.content.adaptation.stealth.StealthCutpurse;
@@ -90,6 +96,7 @@ public class SkillStealth extends SimpleSkill<SkillStealth.Config> {
 
   private StealthCore stealth;
   private StealthShadowDecoy shadowDecoy;
+  private StealthDecoySwap decoySwap;
   private StealthSmokePellet smokePellet;
 
   public SkillStealth() {
@@ -110,7 +117,7 @@ public class SkillStealth extends SimpleSkill<SkillStealth.Config> {
     registerAdaptation(StealthCutpurse.ID, () -> new StealthCutpurse(() -> stealth));
     registerAdaptation(StealthTrapSense.ID, StealthTrapSense::new);
     registerAdaptation(StealthAssassinate.ID, () -> new StealthAssassinate(() -> stealth));
-    registerAdaptation(StealthDecoySwap.ID, () -> new StealthDecoySwap(() -> shadowDecoy));
+    registerAdaptation(StealthDecoySwap.ID, () -> decoySwap = new StealthDecoySwap(() -> shadowDecoy));
     registerAdaptation(StealthUmbralRecovery.ID, StealthUmbralRecovery::new);
     registerMutationKit(MutationKit.builder()
         .words(Text.key("adapt.mutated.noun.stealth"), Text.key("adapt.mutated.adjective.stealth"))
@@ -128,17 +135,17 @@ public class SkillStealth extends SimpleSkill<SkillStealth.Config> {
         .icon(Id.minecraft("leather_leggings"))
         .key("challenge_sneak_1k")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("chainmail_leggings"))
             .key("challenge_sneak_5k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .child(AdaptAdvancement.builder()
                 .icon(Id.minecraft("netherite_leggings"))
                 .key("challenge_sneak_20k")
                 .frame(AdvancementFrame.CHALLENGE)
-                .visibility(AdvancementVisibility.VANILLA)
+                .visibility(AdvancementVisibility.PARENT_GRANTED)
                 .build())
             .build())
         .build());
@@ -151,12 +158,12 @@ public class SkillStealth extends SimpleSkill<SkillStealth.Config> {
         .icon(Id.minecraft("stone_sword"))
         .key("challenge_stealth_dmg_500")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("netherite_sword"))
             .key("challenge_stealth_dmg_5k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_stealth_dmg_500", "stealth.damage.sneaking", 500, () -> getConfig().challengeStealthDmg500Reward);
@@ -167,12 +174,12 @@ public class SkillStealth extends SimpleSkill<SkillStealth.Config> {
         .icon(Id.minecraft("skeleton_skull"))
         .key("challenge_stealth_kills_10")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("wither_rose"))
             .key("challenge_stealth_kills_100")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_stealth_kills_10", "stealth.kills.sneaking", 10, () -> getConfig().challengeStealthKills10Reward);
@@ -182,17 +189,23 @@ public class SkillStealth extends SimpleSkill<SkillStealth.Config> {
         .icon(Id.minecraft("bow"))
         .key("challenge_stealth_arrows_50")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("crossbow"))
             .key("challenge_stealth_arrows_500")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_stealth_arrows_50", "stealth.arrows.sneaking", 50, () -> getConfig().challengeStealthArrows50Reward);
     registerMilestone("challenge_stealth_arrows_500", "stealth.arrows.sneaking", 500, () -> getConfig().challengeStealthArrows500Reward);
     pulseLearners(this::getInterval, this::pulseSneakingXp);
+    registerMastery(Nightcloak.ID, Text.key("adapt.skill.stealth.mastery.nightcloak"), Nightcloak.MEMBERS,
+        new Mastery.Voice(Sounds.BLOCK_SCULK_SENSOR_CLICKING_STOP, 0.6F));
+    registerMastery(SecondSelf.ID, Text.key("adapt.skill.stealth.mastery.second_self"), SecondSelf.MEMBERS,
+        new Mastery.Voice(Sounds.ENTITY_ILLUSIONER_MIRROR_MOVE, 0.8F));
+    registerMastery(KnifeWork.ID, Text.key("adapt.skill.stealth.mastery.knife_work"), KnifeWork.MEMBERS,
+        new Mastery.Voice(Sounds.ITEM_TRIDENT_HIT, 1.0F));
     registerGroup(Text.key("adapt.skill.stealth.group.concealment"), List.of(Id.parseAdapt("adapt:stealth/silent_step"), Id.parseAdapt("adapt:stealth/speed"), Id.parseAdapt("adapt:stealth/shadowmeld"), Id.parseAdapt("adapt:stealth/smoke_pellet"), Id.parseAdapt("adapt:stealth/enderveil"), Id.parseAdapt("adapt:stealth/ghost_armor")));
     registerGroup(Text.key("adapt.skill.stealth.group.tricks"), List.of(Id.parseAdapt("adapt:stealth/vision"), Id.parseAdapt("adapt:stealth/trap_sense"), Id.parseAdapt("adapt:stealth/snatch"), Id.parseAdapt("adapt:stealth/shadow_decoy"), Id.parseAdapt("adapt:stealth/decoy_swap")));
     registerGroup(Text.key("adapt.skill.stealth.group.ambush"), List.of(Id.parseAdapt("adapt:stealth/cutpurse"), Id.parseAdapt("adapt:stealth/umbral_recovery"), Id.parseAdapt("adapt:stealth/assassinate")));
@@ -275,6 +288,58 @@ public class SkillStealth extends SimpleSkill<SkillStealth.Config> {
     }
   }
 
+  /** The masterwork perk: the damage the player's Shadow Decoy deals a mob it drew; 0 without masterwork. */
+  public double decoyStrikeDamage(PlayerRef owner) {
+    return masterworked(owner) ? owner.attributeValue(Attributes.ATTACK_DAMAGE) * getConfig().masterworkDecoyStrikeShare : 0D;
+  }
+
+  public long decoyStrikeMillis() {
+    return Math.max(50L, getConfig().masterworkDecoyStrikeMillis);
+  }
+
+  public double decoyStrikeReach() {
+    return getConfig().masterworkDecoyStrikeReach;
+  }
+
+  /** The masterwork perk: a Decoy Swap leaves a Smoke Pellet cloud where the player was and where they arrive. */
+  public void swapSmoke(PlayerRef p, Loc origin, Loc destination) {
+    if (smokePellet != null && masterworked(p)) {
+      smokePellet.cloud(p, origin);
+      smokePellet.cloud(p, destination);
+    }
+  }
+
+  /** How many times faster Nightcloak brings Shadowmeld back after an attack. */
+  public double nightcloakSpeedup() {
+    return Math.max(1D, getConfig().masteryNightcloakSpeedup);
+  }
+
+  /** How long a Knife Work kill hides the player, in ticks. */
+  public int knifeWorkHideTicks() {
+    return (int) Math.max(1L, getConfig().masteryKnifeWorkHideMillis / 50L);
+  }
+
+  /** The capstone: how many Shadow Decoys {@code owner} keeps standing; 1 without it. */
+  public int keptDecoys(PlayerRef owner) {
+    return capstone(owner) ? Math.max(1, getConfig().capstoneDecoys) : 1;
+  }
+
+  @Override
+  public Map<String, String> masterworkPerkValues() {
+    return Map.of("share", Format.pc(getConfig().masterworkDecoyStrikeShare, 0));
+  }
+
+  @Override
+  public Map<String, String> masteryPerkValues(Id mastery) {
+    return KnifeWork.ID.equals(mastery)
+        ? Map.of("time", Format.duration((double) getConfig().masteryKnifeWorkHideMillis, 0)) : Map.of();
+  }
+
+  @Override
+  public Map<String, String> masterworkCapstoneValues() {
+    return Map.of("decoys", String.valueOf(Math.max(1, getConfig().capstoneDecoys)));
+  }
+
   @Handle(priority = EventPriority.MONITOR)
   public void on(ProjectileLaunchEvent e) {
     if (!(e.projectile().shooter() instanceof PlayerRef p)) {
@@ -318,6 +383,12 @@ public class SkillStealth extends SimpleSkill<SkillStealth.Config> {
 
 
   protected static class Config extends SkillConfig {
+    @ConfigDoc(value = "Masterwork: share of the owner's attack damage a Shadow Decoy strike deals.", impact = "Higher values make the decoy hit harder.")
+    double masterworkDecoyStrikeShare = 0.4D;
+    @ConfigDoc(value = "Masterwork: milliseconds between two decoy strikes on the same mob.", impact = "Lower values make the decoy hit more often.")
+    long masterworkDecoyStrikeMillis = 1000L;
+    @ConfigDoc(value = "Masterwork: blocks from the decoy a drawn mob can be struck.", impact = "Higher values let the decoy hit mobs further away.")
+    double masterworkDecoyStrikeReach = 3.5D;
     @ConfigDoc(value = "Controls Challenge Sneak1k Reward for the Stealth skill.", impact = "Higher values usually increase intensity, limits, or frequency; lower values reduce it.")
     double challengeSneak1kReward = 1750;
     @ConfigDoc(value = "Controls Challenge Sneak5k Reward for the Stealth skill.", impact = "Higher values usually increase intensity, limits, or frequency; lower values reduce it.")
@@ -348,6 +419,12 @@ public class SkillStealth extends SimpleSkill<SkillStealth.Config> {
     double unawareOpenerXp = 75;
     @ConfigDoc(value = "Extra XP for that first hit when you are sneaking and the mob is not looking at you.", impact = "Higher values usually increase intensity, limits, or frequency; lower values reduce it.")
     double unseenOpenerBonusXp = 100;
+    @ConfigDoc(value = "Mastery Nightcloak: how many times faster Shadowmeld returns after you attack.", impact = "Higher values bring invisibility back sooner after a hit.")
+    double masteryNightcloakSpeedup = 2D;
+    @ConfigDoc(value = "Mastery Knife Work: how long an Assassinate kill hides you, in milliseconds.", impact = "Higher values keep you hidden longer after the kill.")
+    long masteryKnifeWorkHideMillis = 2000L;
+    @ConfigDoc(value = "Capstone: how many Shadow Decoys stand at once.", impact = "Higher values keep more decoys up for Decoy Swap to cycle through.")
+    int capstoneDecoys = 2;
 
     public Config() {
     }

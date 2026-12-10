@@ -38,7 +38,6 @@ import java.util.Set;
 
 /** Container clicks, closes, crafting and enchanting. */
 public final class InventoryHooks {
-    private static final String ADAPT_PACKAGE = "art.arcane.adapt.";
     private static final Set<InventoryAction> FREE_INVENTORY_ACTIONS = EnumSet.of(InventoryAction.PICKUP_ALL, InventoryAction.PICKUP_SOME,
         InventoryAction.PICKUP_HALF, InventoryAction.PICKUP_ONE, InventoryAction.PLACE_ALL, InventoryAction.PLACE_SOME, InventoryAction.PLACE_ONE,
         InventoryAction.SWAP_WITH_CURSOR);
@@ -48,9 +47,12 @@ public final class InventoryHooks {
     private InventoryHooks() {
     }
 
-    /** Adapt's own menus, which handle clicks on their slots themselves. */
+    /**
+     * Adapt's button menus, which handle clicks on their slots themselves. Any other menu, Adapt's item menus included,
+     * holds real items and gets ordinary container clicks.
+     */
     public static boolean adaptMenu(AbstractContainerMenu menu) {
-        return menu instanceof AdaptChestMenu || menu.getClass().getName().startsWith(ADAPT_PACKAGE);
+        return menu instanceof AdaptChestMenu;
     }
 
     /**
@@ -89,10 +91,12 @@ public final class InventoryHooks {
                 matrix);
         } else {
             event = new InventoryClickEvent(ModRefs.player(player), view, ModEventMaps.clickedKind(menu, slot), localSlot, slotIndex,
-                ModEventMaps.slotKind(menu, slot), click, action, hotbar, current, cursor);
-            if (view == InventoryKind.STONECUTTER || view == InventoryKind.MERCHANT) {
-                viewContents(event, menu, player);
-            }
+                ModEventMaps.slotKind(view, slot), click, action, hotbar, current, cursor);
+        }
+        viewContents(event, menu.slots, player.getInventory());
+        if ("PICKUP".equals(input) && slot != null) {
+            event.setBundleTransfer(ModEventMaps.bundleTransfer(ModEventMaps.StackContents.of(slot.getItem()),
+                ModEventMaps.StackContents.of(menu.getCarried()), button));
         }
         boolean ownInventory = slot != null && slot.container == player.getInventory();
         if (adaptMenu(menu)) {
@@ -156,14 +160,18 @@ public final class InventoryHooks {
         }
     }
 
-    private static void viewContents(InventoryClickEvent event, AbstractContainerMenu menu, ServerPlayer player) {
+    /**
+     * Every slot of the menu outside the player's own inventory, in slot order, as Paper's top inventory reports them
+     * with getSize and getItem; the stacks are the live ones, as Paper's mirrors are.
+     */
+    static void viewContents(InventoryClickEvent event, List<Slot> slots, Container own) {
         List<ItemRef> top = new ArrayList<>();
         MerchantContainer trade = null;
-        for (Slot slot : menu.slots) {
-            if (slot.container == player.getInventory()) {
+        for (Slot slot : slots) {
+            if (slot.container == own) {
                 continue;
             }
-            top.add(ModRefs.item(slot.getItem().copy()));
+            top.add(ModRefs.item(slot.getItem()));
             if (slot.container instanceof MerchantContainer merchant) {
                 trade = merchant;
             }

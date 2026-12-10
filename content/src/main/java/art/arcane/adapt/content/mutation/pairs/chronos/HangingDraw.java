@@ -1,5 +1,6 @@
 package art.arcane.adapt.content.mutation.pairs.chronos;
 
+import art.arcane.adapt.api.content.ReceiveCancelledEvents;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
 import art.arcane.adapt.api.content.StatLines;
@@ -13,6 +14,7 @@ import art.arcane.adapt.api.mutation.MutationSlot;
 import art.arcane.adapt.api.mutation.Outcome;
 import art.arcane.adapt.api.text.Format;
 import art.arcane.adapt.api.world.UseTimePort;
+import art.arcane.adapt.content.adaptation.chronos.ChronosPocketWatch;
 import art.arcane.adapt.content.adaptation.ranged.ShotFilter;
 import art.arcane.adapt.content.mutation.pairs.PairAbility;
 import art.arcane.adapt.platform.entity.EntityRef;
@@ -38,6 +40,7 @@ public final class HangingDraw extends PairAbility<HangingDraw.Config> {
 
   public HangingDraw(MutationSlot slot) {
     super(slot, Config.class, Id.minecraft("bow"));
+    requires(ChronosPocketWatch.ID);
   }
 
   @Override
@@ -49,11 +52,12 @@ public final class HangingDraw extends PairAbility<HangingDraw.Config> {
    * A draw begun while drifting runs faster on the client and the server alike, so the pull and the shot's strength
    * match; without that the arrow is sped up when it leaves instead.
    */
+  @ReceiveCancelledEvents
   @Handle(priority = EventPriority.MONITOR)
   public void on(PlayerInteractEvent e) {
     PlayerRef player = e.player();
     ItemRef item = e.item();
-    if (!e.action().isRightClick() || !ShotFilter.launcher(getConfig().launchers, item)
+    if (!e.startsItemUse() || !ShotFilter.launcher(getConfig().launchers, item)
         || !UseTimePort.current().available()) {
       return;
     }

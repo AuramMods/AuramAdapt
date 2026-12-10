@@ -1,6 +1,5 @@
 package art.arcane.adapt.content.mutation.pairs.seaborne;
 
-import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
 import art.arcane.adapt.api.content.StatLines;
@@ -14,6 +13,8 @@ import art.arcane.adapt.api.mutation.BlockUse;
 import art.arcane.adapt.api.mutation.MutationSlot;
 import art.arcane.adapt.api.mutation.Outcome;
 import art.arcane.adapt.api.text.Format;
+import art.arcane.adapt.content.adaptation.seaborrne.SeaborneInkVeil;
+import art.arcane.adapt.content.adaptation.stealth.LoseTarget;
 import art.arcane.adapt.content.adaptation.stealth.StealthFx;
 import art.arcane.adapt.content.declare.AdaptIds;
 import art.arcane.adapt.content.mutation.pairs.PairAbility;
@@ -37,6 +38,7 @@ public final class InkShroud extends PairAbility<InkShroud.Config> {
 
   public InkShroud(MutationSlot slot) {
     super(slot, Config.class, Id.minecraft("ink_sac"));
+    requires(SeaborneInkVeil.ID);
   }
 
   @Override
@@ -55,13 +57,13 @@ public final class InkShroud extends PairAbility<InkShroud.Config> {
   public Outcome run(BlockUse use) {
     PlayerRef player = use.player();
     int ticks = byLevel(getConfig().ticksByLevel, use.level());
+    player.addEffect(EffectInstance.of(INVISIBILITY, ticks, 0).withParticles(false));
     if (FieldPort.current().available() && shroud(player, ticks)) {
       return Outcome.INSTANT;
     }
-    player.addEffect(EffectInstance.of(INVISIBILITY, ticks, 0).withParticles(false));
     for (LivingRef nearby : SeaborneKit.around(player, player.location(), getConfig().radius)) {
       if (nearby instanceof MobRef mob && mob.target() != null && mob.target().uuid().equals(player.uuid())) {
-        AdaptApi.scheduler().runEntity(mob, () -> mob.setTarget(null));
+        LoseTarget.drop(mob);
       }
     }
     fx(player.location().add(0D, 1D, 0D), FxPriority.COMBAT, FxKind.AESTHETIC, player)
@@ -77,7 +79,7 @@ public final class InkShroud extends PairAbility<InkShroud.Config> {
         .blocksSight()
         .onEnter((Field field, EntityRef entered) -> {
           if (entered instanceof MobRef mob && mob.target() != null && mob.target().uuid().equals(player.uuid())) {
-            mob.setTarget(null);
+            LoseTarget.drop(mob);
           }
         });
     if (StealthFx.attachSmoke(this, player, spec, getConfig().shroudRadius, ticks, StealthFx.smokeTint(INK), player)
@@ -86,7 +88,7 @@ public final class InkShroud extends PairAbility<InkShroud.Config> {
     }
     for (LivingRef nearby : SeaborneKit.around(player, player.location(), getConfig().radius)) {
       if (nearby instanceof MobRef mob && mob.target() != null && mob.target().uuid().equals(player.uuid())) {
-        AdaptApi.scheduler().runEntity(mob, () -> mob.setTarget(null));
+        LoseTarget.drop(mob);
       }
     }
     return true;

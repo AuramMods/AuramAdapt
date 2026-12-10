@@ -37,9 +37,19 @@ public final class WorldArmor {
 
   /** Moves the player's armor a step towards what the blocks around them give at {@code level} and applies it. */
   public Change update(PlayerRef player, int level) {
+    return toward(player, armorAt(player.location(), level));
+  }
+
+  /** The armor this owner last applied to the player; 0 when none. */
+  public double applied(PlayerRef player) {
+    return lerpSeed(applied.get(player.uuid()));
+  }
+
+  /** Moves the player's armor a step towards {@code target} and applies it. */
+  public Change toward(PlayerRef player, double target) {
     UUID playerId = player.uuid();
     double before = lerpSeed(applied.get(playerId));
-    double lerped = (before + 0.3D * (armorAt(player.location(), level) - before));
+    double lerped = (before + 0.3D * (target - before));
     lerped = Double.isFinite(lerped) ? lerped : 0D;
     AdaptAttributeService.get().apply(player, owner.getId().toString(), SLOT, Attributes.ARMOR, lerped, AttributeOperation.ADD_VALUE);
     applied.put(playerId, lerped);
@@ -118,6 +128,11 @@ public final class WorldArmor {
     double points = Math.log(Math.min(2000D, blastResistance * blastResistance))
         + Math.log((hardness < 0D ? 50D : Math.min(50D, hardness + 25D)) * 0.33D);
     return Double.isFinite(points) && points > 0D ? points : 0D;
+  }
+
+  /** The most armor the rock around a player gives at {@code level}: every sampled block as hard as bedrock. */
+  static double maximumArmor(int level) {
+    return scaleArmor(computeArmorPoints(2000D, -1D), 1, level);
   }
 
   static double scaleArmor(double armorValue, int count, int level) {

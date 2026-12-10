@@ -30,7 +30,6 @@ import art.arcane.adapt.content.golem.node.ScanBudget;
 import art.arcane.adapt.engine.world.AdaptPlayer;
 import art.arcane.adapt.engine.world.AdaptServer;
 import art.arcane.adapt.engine.adaptation.AdaptationHost;
-import art.arcane.adapt.api.player.PlayerProfile;
 import art.arcane.adapt.testkit.RuntimeSpy;
 import art.arcane.adapt.engine.xp.XpProvenance;
 import art.arcane.adapt.platform.entity.PlayerRef;
@@ -191,7 +190,7 @@ class GolemLumberCoreExecutionTest extends AdaptTestBase {
     assertThat(ComponentHost.of(adaptation).reloadConfigSnapshot("enabled = false\nmaxLevel = 1\n", dataFolder.toPath().resolve("disabled.toml").toFile(), false)).isTrue();
     assertThat(adaptation.isEnabled()).isFalse();
     assertThat(adaptation.getMaxLevel()).isEqualTo(1);
-    assertThat(adaptation.getLevelPercent(2)).isEqualTo(1D);
+    assertThat(adaptation.getLevelPercent(1)).isEqualTo(1D);
   }
 
   @Test
@@ -287,9 +286,9 @@ class GolemLumberCoreExecutionTest extends AdaptTestBase {
     GolemLumberCore lumber = TestContent.adaptation(Id.adapt("golemancy"), GolemLumberCore::new);
     AdaptationHost runtime = RuntimeSpy.install(lumber, lumber);
     doAnswer(call -> {
-      PlayerProfile profile = call.getArgument(0);
-      return profile != null && OWNER.equals(profile.player().uuid()) ? 5 : 0;
-    }).when(runtime).level(any(PlayerProfile.class));
+      PlayerRef ref = call.getArgument(0);
+      return ref != null && OWNER.equals(ref.uuid()) ? 5 : 0;
+    }).when(runtime).effectLevel(any());
     return lumber;
   }
 

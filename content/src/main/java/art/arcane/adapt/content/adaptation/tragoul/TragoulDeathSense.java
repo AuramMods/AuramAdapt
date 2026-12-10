@@ -47,6 +47,7 @@ import art.arcane.adapt.content.adaptation.GlowLayers;
 import art.arcane.adapt.content.declare.AdaptIds;
 import art.arcane.adapt.content.fx.AuraBeam;
 import art.arcane.adapt.content.skill.TragOulDeclarations;
+import art.arcane.adapt.platform.AdaptScheduler;
 import art.arcane.adapt.platform.advancement.AdvancementFrame;
 import art.arcane.adapt.platform.advancement.AdvancementVisibility;
 import art.arcane.adapt.platform.entity.EntityRef;
@@ -111,9 +112,28 @@ public class TragoulDeathSense extends SimpleAdaptation<TragoulDeathSense.Config
         .icon(Id.minecraft("spider_eye"))
         .key("challenge_tragoul_death_sense_1k")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
     registerMilestone("challenge_tragoul_death_sense_1k", "tragoul.death-sense.prey-sensed", 1000, 600);
+  }
+
+  @Override
+  public void onLevelChanged(PlayerRef player, int level) {
+    AdaptScheduler scheduler = AdaptApi.scheduler();
+    // A queued refresh must read the active level when it reaches the owner.
+    Runnable refresh = () -> {
+      PlayerProfile profile = getPlayer(player);
+      if (profile == null) {
+        removeOwner(player.uuid());
+        return;
+      }
+      refreshOwnerOwned(profile, player);
+    };
+    if (scheduler.owns(player)) {
+      refresh.run();
+    } else {
+      scheduler.runEntity(player, refresh);
+    }
   }
 
   @Override
@@ -238,7 +258,13 @@ public class TragoulDeathSense extends SimpleAdaptation<TragoulDeathSense.Config
     }
 
     nextOwnerRefreshAt.put(playerId, now + OWNER_REFRESH_MILLIS);
-    if (!AdaptApi.scheduler().runEntity(player, () -> refreshOwnerOwned(adaptPlayer, player))) {
+    if (!AdaptApi.scheduler().runEntity(player, () -> {
+      try {
+        refreshOwnerOwned(adaptPlayer, player);
+      } finally {
+        pendingOwnerRefreshes.remove(playerId);
+      }
+    })) {
       pendingOwnerRefreshes.remove(playerId);
       nextOwnerRefreshAt.remove(playerId);
     }
@@ -246,36 +272,32 @@ public class TragoulDeathSense extends SimpleAdaptation<TragoulDeathSense.Config
 
   private void refreshOwnerOwned(PlayerProfile adaptPlayer, PlayerRef player) {
     UUID playerId = player.uuid();
-    try {
-      if (lifecycleCleanupStarted.get() || !player.isOnline()) {
-        removeOwner(playerId);
-        return;
-      }
-
-      int level = getActiveLevel(player);
-      if (level <= 0) {
-        removeOwner(playerId);
-        return;
-      }
-
-      expireOwnerGlowsOwned(player, System.currentTimeMillis());
-      Loc location = player.location();
-      double radius = getRadius(level);
-      beam.hold(player, radius);
-      DeathSenseSpatialIndex.OwnerPoint point = new DeathSenseSpatialIndex.OwnerPoint(
-          playerId,
-          location.world().uid(),
-          location.x(),
-          location.y(),
-          location.z(),
-          radius,
-          getHealthThreshold(level),
-          System.currentTimeMillis());
-      spatialIndex.put(point);
-      ownerRuntimes.put(playerId, new OwnerRuntime(playerId, adaptPlayer, player));
-    } finally {
-      pendingOwnerRefreshes.remove(playerId);
+    if (lifecycleCleanupStarted.get() || !player.isOnline()) {
+      removeOwner(playerId);
+      return;
     }
+
+    int level = getActiveLevel(player);
+    if (level <= 0) {
+      removeOwner(playerId);
+      return;
+    }
+
+    expireOwnerGlowsOwned(player, System.currentTimeMillis());
+    Loc location = player.location();
+    double radius = getRadius(level);
+    beam.hold(player, radius);
+    DeathSenseSpatialIndex.OwnerPoint point = new DeathSenseSpatialIndex.OwnerPoint(
+        playerId,
+        location.world().uid(),
+        location.x(),
+        location.y(),
+        location.z(),
+        radius,
+        getHealthThreshold(level),
+        System.currentTimeMillis());
+    spatialIndex.put(point);
+    ownerRuntimes.put(playerId, new OwnerRuntime(playerId, adaptPlayer, player));
   }
 
   private void refreshTargetBatch(long now) {
@@ -366,6 +388,9 @@ public class TragoulDeathSense extends SimpleAdaptation<TragoulDeathSense.Config
       clearGlowOwned(owner, target.entityId());
       return;
     }
+    if (!target.player()) {
+      Bonecaller.hunt(this, owner, target.entity());
+    }
     boolean firstSense = applyGlowOwned(owner, target, System.currentTimeMillis() + GLOW_LEASE_MILLIS);
     if (firstSense) {
       queueOwnerFeedback(runtime, 1);
@@ -378,7 +403,7 @@ public class TragoulDeathSense extends SimpleAdaptation<TragoulDeathSense.Config
         || !owner.world().equals(target.location().world())) {
       return false;
     }
-    if (target.invisible() || (target.player() && !AdaptApi.platform().viewers().canSee(owner, target.entity()))) {
+    if ((target.invisible() && (target.player() || !masterworked(owner))) || (target.player() && !AdaptApi.platform().viewers().canSee(owner, target.entity()))) {
       return false;
     }
     return target.player() ? canPVP(owner, target.location()) : canPVE(owner, target.location());

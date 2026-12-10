@@ -55,6 +55,7 @@ import art.arcane.adapt.api.text.Format;
 import art.arcane.adapt.api.text.Markup;
 import art.arcane.adapt.api.text.Text;
 import art.arcane.adapt.api.text.TextFormat;
+import art.arcane.adapt.api.world.BlockClicks;
 import art.arcane.adapt.content.adaptation.tragoul.upgraded.PlagueNova;
 import art.arcane.adapt.content.fx.Looks;
 import art.arcane.adapt.content.golem.GolemancyRuntime;
@@ -181,6 +182,9 @@ public class TragoulSkeletalServant extends SimpleAdaptation<TragoulSkeletalServ
   private static final long REROLL_GESTURE_MILLIS = 250L;
   private static final long ENTITY_CLICK_MILLIS = 250L;
   private static final long REFUSE_MILLIS = 1000L;
+  public static final String REFUSE_CAP = "adapt.tragoul.skeletal_servant.refuse_cap";
+  public static final String REFUSE_BONES = "adapt.tragoul.skeletal_servant.refuse_bones";
+  public static final String REFUSE_HEALTH = "adapt.tragoul.skeletal_servant.refuse_health";
   private static final Map<UUID, Long> ENTITY_CLICKS = new ConcurrentHashMap<>();
   private static final int FOLLOW_UP_DELAY_TICKS = 11;
   private static final String ROLE_HEALTH = "role-health";
@@ -219,12 +223,12 @@ public class TragoulSkeletalServant extends SimpleAdaptation<TragoulSkeletalServ
         .icon(Id.minecraft("bone"))
         .key("challenge_tragoul_servant_50")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("skeleton_skull"))
             .key("challenge_tragoul_servant_500")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_tragoul_servant_50", "tragoul.skeletal-servant.servants-summoned", 50, 400);
@@ -292,6 +296,11 @@ public class TragoulSkeletalServant extends SimpleAdaptation<TragoulSkeletalServ
   }
 
   @Override
+  public boolean scalesPastMaxLevel() {
+    return false;
+  }
+
+  @Override
   public void addStats(int level, StatLines v) {
     statLore(v, getServantCap(level), 4);
     ServantLifetime lifetime = lifetime(level, getDurationTicks(level));
@@ -310,6 +319,24 @@ public class TragoulSkeletalServant extends SimpleAdaptation<TragoulSkeletalServ
   public void unregister() {
     super.unregister();
     minionKind.withdraw();
+  }
+
+  /** Masterworked servants cost no maximum health: release the living pack's burden, or put it back once removed. */
+  @Override
+  public void onMasterworkChanged(PlayerRef player, boolean masterworked) {
+    UUID ownerId = player.uuid();
+    for (MobRef servant : servants(ownerId)) {
+      if (masterworked) {
+        Minions.releaseBurden(ownerId, servant);
+        continue;
+      }
+      AdaptApi.scheduler().runEntity(servant, () -> {
+        if (servant.isValid() && !servant.isDead() && ownerId.equals(servantOwnersByEntity.get(servant))
+            && !masterworked(player)) {
+          Minions.burden(player, servant);
+        }
+      });
+    }
   }
 
   @Override
@@ -405,8 +432,7 @@ public class TragoulSkeletalServant extends SimpleAdaptation<TragoulSkeletalServ
         || !raiseStance(p)) {
       return false;
     }
-    if (action == InteractAction.RIGHT_CLICK_BLOCK && !p.isSneaking() && e.clickedBlock() != null
-        && AdaptApi.platform().host().items().isInteractable(e.clickedBlock().type())) {
+    if (BlockClicks.opensBlock(e)) {
       return false;
     }
     Long clicked = ENTITY_CLICKS.get(p.uuid());
@@ -447,7 +473,7 @@ public class TragoulSkeletalServant extends SimpleAdaptation<TragoulSkeletalServ
     UUID id = p.uuid();
     stances.put(id, preference(p, TragoulPreferences.STANCE));
     if (!cooldowns.isReady(id, getCooldownMillis(level))) {
-      refuse(p, 0.8F);
+      refuse(p, 0.8F, null);
       return;
     }
 
@@ -457,14 +483,15 @@ public class TragoulSkeletalServant extends SimpleAdaptation<TragoulSkeletalServ
     int room = cap - ServantFrame.legion(id);
     if (room <= 0 || (list.size() >= room
         && (!getConfig().replaceOldestAtCap || !preferenceEnabled(p, TragoulPreferences.REPLACE)))) {
-      refuse(p, 1.2F);
+      refuse(p, 1.2F, Text.key(REFUSE_CAP));
       return;
     }
 
     int boneCost = getBoneCost(level);
     boolean creative = p.gameMode() == GameMode.CREATIVE;
-    if (!creative && !p.inventory().containsAtLeast(bone(1), preference(p, TragoulPreferences.BONES).required(boneCost))) {
-      refuse(p, 0.6F);
+    int bonesNeeded = preference(p, TragoulPreferences.BONES).required(boneCost);
+    if (!creative && !p.inventory().containsAtLeast(bone(1), bonesNeeded)) {
+      refuse(p, 0.6F, Text.key(REFUSE_BONES).with("count", bonesNeeded));
       return;
     }
     AtomicBoolean bonesTaken = new AtomicBoolean();
@@ -474,7 +501,7 @@ public class TragoulSkeletalServant extends SimpleAdaptation<TragoulSkeletalServ
       return true;
     });
     if (charge != null && !charge.allowed()) {
-      refuse(p, 0.6F);
+      refuse(p, 0.6F, null);
       return;
     }
 
@@ -488,7 +515,7 @@ public class TragoulSkeletalServant extends SimpleAdaptation<TragoulSkeletalServ
           p.inventory().addItem(bone(boneCost));
         }
       }
-      refuse(p, 0.6F);
+      refuse(p, 0.6F, null);
       return;
     }
     if (charge != null) {
@@ -520,12 +547,15 @@ public class TragoulSkeletalServant extends SimpleAdaptation<TragoulSkeletalServ
   }
 
   /** The refusal click, at most once a second so a held right-click does not repeat it every use tick. */
-  private void refuse(PlayerRef p, float pitch) {
+  private void refuse(PlayerRef p, float pitch, @Nullable Text reason) {
     long now = System.currentTimeMillis();
     Long last = refusals.get(p.uuid());
     if (last == null || now - last >= REFUSE_MILLIS) {
       refusals.put(p.uuid(), now);
       sfx(p.location(), Sounds.BLOCK_CONDUIT_DEACTIVATE, 0.8F, pitch, FxKind.FUNCTIONAL, p);
+      if (reason != null) {
+        HudStatus.show(p, this, reason);
+      }
     }
   }
 
@@ -554,6 +584,24 @@ public class TragoulSkeletalServant extends SimpleAdaptation<TragoulSkeletalServ
    */
   public @Nullable MobRef raise(PlayerRef owner, Loc at, int level, int durationTicks) {
     return raise(owner, at, level, durationTicks, false);
+  }
+
+  /**
+   * Raises one servant beside {@code owner} as a summon at their own level would, without bones, cooldown or eviction.
+   * Null when they lack this adaptation or their pack is full. Call on the owner's thread.
+   */
+  public @Nullable MobRef raiseFree(PlayerRef owner) {
+    int level = getActiveLevel(owner);
+    if (level <= 0) {
+      return null;
+    }
+    UUID id = owner.uuid();
+    int golemancyLevel = golemancyLevel(owner);
+    if (servants(id).size() >= getServantCap(level, golemancyLevel) - ServantFrame.legion(id)) {
+      return null;
+    }
+    return raise(owner, owner.location(), level, lifetime(level, getDurationTicks(level, golemancyLevel)), false,
+        List.of());
   }
 
   /** As {@link #raise(PlayerRef, Loc, int, int)}; a {@code reassembled} servant gathers its bones on the spot. */
@@ -628,7 +676,9 @@ public class TragoulSkeletalServant extends SimpleAdaptation<TragoulSkeletalServ
     servantOwnersByEntity.put(servant, ownerId);
     servantIdsByEntity.put(servant, servantId);
     configureBurden(getConfig());
-    Minions.burden(owner, servant);
+    if (!masterworked(owner)) {
+      Minions.burden(owner, servant);
+    }
     scheduleServantPulse(servant, ownerId, expiresAt);
     showPack(ownerId);
     if (!lifetime.permanent()) {
@@ -920,7 +970,7 @@ public class TragoulSkeletalServant extends SimpleAdaptation<TragoulSkeletalServ
       return;
     }
     sfx(servant.location(), Sounds.ITEM_ARMOR_EQUIP_CHAIN, 0.8F, 1.0F, FxKind.FUNCTIONAL, p);
-    p.sendActionBar(Text.renderFor(p.uuid(), () -> TextFormat.GRAY + Markup.escape(Text.key("adapt.tragoul.preferences.slot_"
+    HudStatus.show(p, Text.renderFor(p.uuid(), () -> TextFormat.GRAY + Markup.escape(Text.key("adapt.tragoul.preferences.slot_"
         + (TragoulPreferences.SLOTS.indexOf(slot) + 1)).resolve()) + ": " + TextFormat.WHITE
         + Markup.escape(Text.key("adapt.tragoul.preferences." + chosen.name().toLowerCase(Locale.ROOT)).resolve())));
   }
@@ -972,7 +1022,7 @@ public class TragoulSkeletalServant extends SimpleAdaptation<TragoulSkeletalServ
       return;
     }
 
-    assignPackTarget(owner, attacker);
+    assignPackTarget(owner, attacker, false);
   }
 
   private void handleOwnerAttack(EntityDamageByEntityEvent e, LivingRef victim) {
@@ -987,10 +1037,20 @@ public class TragoulSkeletalServant extends SimpleAdaptation<TragoulSkeletalServ
       return;
     }
 
-    assignPackTarget(owner, victim);
+    assignPackTarget(owner, victim, false);
   }
 
-  private void assignPackTarget(PlayerRef owner, LivingRef target) {
+  /** Bonecaller: sends the pack after {@code target} unless it is already fighting for its owner. */
+  void hunt(PlayerRef owner, LivingRef target) {
+    Threat threat = threats.get(owner.uuid());
+    if (preference(owner, TragoulPreferences.STANCE) != TragoulPreferences.Stance.PASSIVE
+        && (threat == null || System.currentTimeMillis() - threat.stamp() >= getThreatWindowMillis())) {
+      assignPackTarget(owner, target, true);
+    }
+  }
+
+  /** {@code sensed} marks a Bonecaller hunt, which the pack's guards chase past their leash. */
+  private void assignPackTarget(PlayerRef owner, LivingRef target, boolean sensed) {
     UUID ownerId = owner.uuid();
     CopyOnWriteArrayList<MobRef> pack = servants.get(ownerId);
     if (pack == null || pack.isEmpty()) {
@@ -1000,12 +1060,15 @@ public class TragoulSkeletalServant extends SimpleAdaptation<TragoulSkeletalServ
     TargetRequest queued = latestTargetRequests.get(ownerId);
     long now = System.currentTimeMillis();
     if (queued == null && current != null && current.target().equals(target)) {
+      if (sensed) {
+        current.markSensed();
+      }
       current.refreshStamp(now);
       requestThreatRefresh(current, now);
       return;
     }
 
-    TargetRequest request = new TargetRequest(target, now);
+    TargetRequest request = new TargetRequest(target, now, sensed);
     latestTargetRequests.put(ownerId, request);
     if (activeTargetRequests.add(ownerId)) {
       scheduleTargetRequest(ownerId, owner);
@@ -1051,7 +1114,7 @@ public class TragoulSkeletalServant extends SimpleAdaptation<TragoulSkeletalServ
     }
 
     if (snapshot != null && owner.isOnline() && getActiveLevel(owner) > 0 && canDamageSnapshotOwned(owner, snapshot)) {
-      publishThreatOwned(ownerId, owner, snapshot, request.requestedAt());
+      publishThreatOwned(ownerId, owner, snapshot, request.requestedAt(), request.sensed());
     }
     finishTargetRequestOwned(ownerId, owner, request);
   }
@@ -1077,15 +1140,18 @@ public class TragoulSkeletalServant extends SimpleAdaptation<TragoulSkeletalServ
     }
   }
 
-  private void publishThreatOwned(UUID ownerId, PlayerRef owner, TargetSnapshot snapshot, long stamp) {
+  private void publishThreatOwned(UUID ownerId, PlayerRef owner, TargetSnapshot snapshot, long stamp, boolean sensed) {
     Threat previous = threats.get(ownerId);
     boolean newTarget = previous == null || !previous.target().equals(snapshot.entity());
     Threat current;
     if (newTarget) {
-      current = new Threat(ownerId, owner, snapshot, stamp);
+      current = new Threat(ownerId, owner, snapshot, stamp, sensed);
       threats.put(ownerId, current);
     } else {
       previous.update(snapshot, stamp);
+      if (sensed) {
+        previous.markSensed();
+      }
       current = previous;
     }
 
@@ -1410,12 +1476,19 @@ public class TragoulSkeletalServant extends SimpleAdaptation<TragoulSkeletalServ
    * its target and walks back to its owner, and a bowman steps away from a target that closed in. True when the pulse
    * ends there.
    */
+  /** Whether {@code servant} is chasing the wounded mob Bonecaller sent the pack after, which no leash cuts short. */
+  private boolean chasingSensed(MobRef servant, UUID ownerId) {
+    Threat threat = threats.get(ownerId);
+    LivingRef target = servant.target();
+    return threat != null && threat.sensed() && target != null && target.equals(threat.target());
+  }
+
   private boolean roleStepOwned(MobRef servant, ServantRecord record, UUID ownerId) {
     Loc here = servant.location();
     switch (record.role()) {
       case GUARD -> {
         Loc ownerAt = sightOwner(record, ownerId);
-        if (ServantRoles.strayed(distanceSquared(here, ownerAt), getConfig().guardLeashRadius)) {
+        if (ServantRoles.strayed(distanceSquared(here, ownerAt), getConfig().guardLeashRadius) && !chasingSensed(servant, ownerId)) {
           servant.setTarget(null);
           servant.pathTo(ownerAt, ServantPulse.PATH_SPEED);
           return true;
@@ -2117,8 +2190,10 @@ public class TragoulSkeletalServant extends SimpleAdaptation<TragoulSkeletalServ
     private volatile TargetSnapshot snapshot;
     private volatile long stamp;
     private volatile long nextRefreshAt;
+    private volatile boolean sensed;
 
-    private Threat(UUID ownerId, PlayerRef owner, TargetSnapshot snapshot, long stamp) {
+    private Threat(UUID ownerId, PlayerRef owner, TargetSnapshot snapshot, long stamp, boolean sensed) {
+      this.sensed = sensed;
       this.ownerId = ownerId;
       this.owner = owner;
       this.snapshot = snapshot;
@@ -2128,6 +2203,14 @@ public class TragoulSkeletalServant extends SimpleAdaptation<TragoulSkeletalServ
 
     private UUID ownerId() {
       return ownerId;
+    }
+
+    private boolean sensed() {
+      return sensed;
+    }
+
+    private void markSensed() {
+      sensed = true;
     }
 
     private PlayerRef owner() {
@@ -2169,7 +2252,7 @@ public class TragoulSkeletalServant extends SimpleAdaptation<TragoulSkeletalServ
     }
   }
 
-  private record TargetRequest(LivingRef target, long requestedAt) {
+  private record TargetRequest(LivingRef target, long requestedAt, boolean sensed) {
   }
 
   private record TargetSnapshot(MinionTargeting.Judged judged, boolean mob, boolean afflicted,

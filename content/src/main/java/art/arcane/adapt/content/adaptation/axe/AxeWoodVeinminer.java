@@ -57,6 +57,7 @@ import art.arcane.adapt.platform.world.BlockStateRef;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static art.arcane.adapt.api.world.BlockFlag.VEIN_MINED;
@@ -73,13 +74,13 @@ public class AxeWoodVeinminer extends SimpleAdaptation<AxeWoodVeinminer.Config> 
         .icon(Id.minecraft("oak_log"))
         .key("challenge_axe_wood_vein_2500")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
     registerAdvancement(AdaptAdvancement.builder()
         .icon(Id.minecraft("diamond_axe"))
         .key("challenge_axe_wood_vein_cascade")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
     registerMilestone("challenge_axe_wood_vein_2500", "axe.wood-veinminer.logs-veinmined", 2500, 500);
   }
@@ -94,6 +95,11 @@ public class AxeWoodVeinminer extends SimpleAdaptation<AxeWoodVeinminer.Config> 
     v.addLore(TextFormat.GREEN + Text.key("adapt.axe.wood_miner.lore1").resolve());
     statLore(v, TextFormat.GREEN, "", level + getConfig().baseRange, 2);
     v.addLore(TextFormat.ITALIC + Text.key("adapt.axe.wood_miner.lore3").resolve());
+  }
+
+  /** The Woodsman amounts its joint-effect text names. */
+  public Map<String, String> woodsmanValues() {
+    return Map.of("reach", String.valueOf(Math.max(0, getConfig().masteryWoodsmanReach)));
   }
 
   private int getRadius(int lvl) {
@@ -120,14 +126,19 @@ public class AxeWoodVeinminer extends SimpleAdaptation<AxeWoodVeinminer.Config> 
     BlockRef block = e.block();
     Id blockType = block.type();
     BlockStateRef logData = block.state();
-    int maxBlocks = Math.max(1, (int) Math.floor(getConfig().maxBlocks * preference(p, AxePreferences.WORK).multiplier()));
-    Set<BlockRef> blockMap = AxeFelling.scanWood(this, p, block, getRadius(getLevel(p)), maxBlocks);
+    boolean masterworked = masterworked(p);
+    int cap = masterworked ? Math.max(getConfig().maxBlocks, getConfig().masterworkMaxBlocks) : getConfig().maxBlocks;
+    int radius = (masterworked ? Math.max(getRadius(getActiveLevel(p)), getConfig().masterworkRange) : getRadius(getActiveLevel(p)))
+        + Woodsman.reach(this, p);
+    boolean crown = p.isSneaking();
+    int maxBlocks = Math.max(1, (int) Math.floor(cap * preference(p, AxePreferences.WORK).multiplier()));
+    Set<BlockRef> blockMap = AxeFelling.scanWood(this, p, block, radius, maxBlocks);
 
     Set<BlockRef> siblings = new HashSet<>(blockMap);
     siblings.remove(block);
     boolean scheduled = AdaptApi.scheduler().runEntity(
         p,
-        () -> mineWood(p, block, blockType, logData, siblings),
+        () -> mineWood(p, block, blockType, logData, siblings, crown ? radius : 0),
         1
     );
     if (!scheduled) {
@@ -135,8 +146,9 @@ public class AxeWoodVeinminer extends SimpleAdaptation<AxeWoodVeinminer.Config> 
     }
   }
 
+  /** Breaks the logs, and with a {@code crownRadius} above 0 the Woodsman canopy within it. */
   private void mineWood(PlayerRef player, BlockRef origin, Id blockType, BlockStateRef logData,
-                        Set<BlockRef> targets) {
+                        Set<BlockRef> targets, int crownRadius) {
     Loc originLocation = origin.location();
     if (!player.isOnline() || getActiveLevel(player) <= 0
         || !player.world().uid().equals(origin.world().uid())
@@ -172,6 +184,9 @@ public class AxeWoodVeinminer extends SimpleAdaptation<AxeWoodVeinminer.Config> 
           .start();
     }
     List<BlockRef> brokenBlocks = AxeFelling.breakAll(this, player, origin, blockType, targets);
+    if (crownRadius > 0) {
+      Woodsman.canopy(this, player, origin, targets, crownRadius);
+    }
     emitWoodFeedback(player, origin, logData, brokenBlocks);
   }
 
@@ -228,6 +243,12 @@ public class AxeWoodVeinminer extends SimpleAdaptation<AxeWoodVeinminer.Config> 
     int maxBlocks = 20;
     @ConfigDoc(value = "Controls Base Range for the Axe Wood Veinminer adaptation.", impact = "Higher values usually increase intensity, limits, or frequency; lower values reduce it.")
     int baseRange = 3;
+    @ConfigDoc(value = "Log cap while the Axes skill is masterworked, enough for a large dark oak or jungle tree.", impact = "Higher values let a masterworked break fell bigger trees in one go.")
+    int masterworkMaxBlocks = 96;
+    @ConfigDoc(value = "Search range in blocks while the Axes skill is masterworked.", impact = "Higher values reach the top of taller trees.")
+    int masterworkRange = 32;
+    @ConfigDoc(value = "Mastery Woodsman: extra blocks the Wood-Miner and Leaf-Miner reach.", impact = "Higher values fell taller trees and wider canopies.")
+    int masteryWoodsmanReach = 4;
 
     public Config() {
       baseCost = 5;

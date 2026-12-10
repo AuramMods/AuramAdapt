@@ -39,6 +39,7 @@ public final class HotLanding extends PairAbility<HotLanding.Config> {
 
   public HotLanding(MutationSlot slot) {
     super(slot, Config.class, Id.minecraft("nether_bricks"));
+    requires(KineticsWindburst.ID);
   }
 
   @Override
@@ -47,7 +48,7 @@ public final class HotLanding extends PairAbility<HotLanding.Config> {
     statLore(v, Format.duration(byLevel(getConfig().burnTicksByLevel, level) * 50D, 0), 2);
   }
 
-  @Handle(priority = EventPriority.HIGHEST, ignoreCancelled = false)
+  @Handle(priority = EventPriority.HIGHEST)
   public void on(EntityAttemptSmashAttackEvent e) {
     PlayerRef p = KineticsKit.smasher(e);
     if (p == null || getActiveLevel(p) <= 0 || KineticsKit.learned(KineticsWindburst.ID, p) <= 0) {

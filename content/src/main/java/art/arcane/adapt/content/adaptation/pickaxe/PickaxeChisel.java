@@ -39,8 +39,11 @@ import art.arcane.adapt.api.preference.CommonPreferences;
 import art.arcane.adapt.api.preference.PlayerPreference;
 import art.arcane.adapt.api.protection.ProtectionProbes;
 import art.arcane.adapt.api.text.Format;
+import art.arcane.adapt.api.text.Text;
 import art.arcane.adapt.api.text.TextFormat;
 import art.arcane.adapt.api.hud.HudStatus;
+import art.arcane.adapt.api.viewer.MarkPort;
+import art.arcane.adapt.api.viewer.ViewerDisplayPort;
 import art.arcane.adapt.content.fx.TradeLooks;
 import art.arcane.adapt.content.skill.PickaxesDeclarations;
 import art.arcane.adapt.platform.advancement.AdvancementFrame;
@@ -49,6 +52,7 @@ import art.arcane.adapt.platform.entity.Hand;
 import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.adapt.platform.event.EventPriority;
 import art.arcane.adapt.platform.event.Handle;
+import art.arcane.adapt.platform.event.block.BlockBreakEvent;
 import art.arcane.adapt.platform.event.player.InteractAction;
 import art.arcane.adapt.platform.event.player.PlayerInteractEvent;
 import art.arcane.adapt.platform.event.player.UseResult;
@@ -71,6 +75,7 @@ public class PickaxeChisel extends SimpleAdaptation<PickaxeChisel.Config> {
   public static final Id ID = Id.adapt("pickaxe/chisel");
   private static final Id SILK_TOUCH = Id.minecraft("silk_touch");
   private static final Id MENDING = Id.minecraft("mending");
+  private static final String VEIN_COUNT = "adapt.mutated.signature.pickaxe.discovery.third.count";
 
   public PickaxeChisel() {
     super(ID);
@@ -81,7 +86,7 @@ public class PickaxeChisel extends SimpleAdaptation<PickaxeChisel.Config> {
         .icon(Id.minecraft("iron_pickaxe"))
         .key("challenge_pickaxe_chisel_500")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
     registerMilestone("challenge_pickaxe_chisel_500", "pickaxe.chisel.extra-ores", 500, 400);
   }
@@ -89,6 +94,11 @@ public class PickaxeChisel extends SimpleAdaptation<PickaxeChisel.Config> {
   @Override
   public List<PlayerPreference<?>> getPlayerPreferences() {
     return List.of(CommonPreferences.ENABLED, PickaxePreferences.REQUIRE_SNEAK, PickaxePreferences.RESERVE);
+  }
+
+  @Override
+  public boolean scalesPastMaxLevel() {
+    return false;
   }
 
   @Override
@@ -115,7 +125,7 @@ public class PickaxeChisel extends SimpleAdaptation<PickaxeChisel.Config> {
 
   private boolean ready(PlayerRef p) {
     if (!ItemKinds.isPickaxe(p.inventory().mainHand()) || !hasActiveAdaptation(p)
-        || !preference(p, PickaxePreferences.RESERVE).permits(p.inventory().mainHand(), getDamagePerBlock(getLevelPercent(p)))) {
+        || !preference(p, PickaxePreferences.RESERVE).permits(p.inventory().mainHand(), getDamagePerBlock(getLearnedLevelPercent(p)))) {
       return false;
     }
     ItemRef hand = p.inventory().mainHand();
@@ -151,7 +161,7 @@ public class PickaxeChisel extends SimpleAdaptation<PickaxeChisel.Config> {
 
   private boolean rollCrack(PlayerRef p, BlockRef target, Loc c, ItemRef tool) {
     BlockStateRef b = target.state();
-    if (!ItemKinds.isOre(b) || ThreadLocalRandom.current().nextDouble() >= getBreakChance(getLevelPercent(p))) {
+    if (!ItemKinds.isOre(b) || ThreadLocalRandom.current().nextDouble() >= getBreakChance(getLevelPercent(getActiveLevel(p)))) {
       return false;
     }
     cue(c, new FxCue(PickaxesDeclarations.CUE_CHISEL_SHATTER, FxArgs.builder().id("block", b.type())
@@ -226,12 +236,12 @@ public class PickaxeChisel extends SimpleAdaptation<PickaxeChisel.Config> {
               .particle(Particles.ELECTRIC_SPARK, 4, 0, 0, 0, 0.06, 0.05)
               .chord(Sounds.BLOCK_DEEPSLATE_PLACE, 1.25f, 1.4f, Sounds.BLOCK_METAL_HIT, 1.25f, 1.7f, Sounds.BLOCK_STONE_HIT, 0.6f, 1.9f));
 
-      int cooldownTicks = getCooldownTime(getLevelPercent(p));
+      int cooldownTicks = getCooldownTime(getLearnedLevelPercent(p));
       p.setCooldown(hand.type(), cooldownTicks);
       HudStatus.cooldown(p, this, cooldownTicks * 50L);
-      damageHand(p, getDamagePerBlock(getLevelPercent(p)));
+      damageHand(p, getDamagePerBlock(getLearnedLevelPercent(p)));
 
-      if (ThreadLocalRandom.current().nextDouble() < getDropChance(getLevelPercent(p))) {
+      if (ThreadLocalRandom.current().nextDouble() < getDropChance(getLevelPercent(getActiveLevel(p)))) {
         cue(c, new FxCue(PickaxesDeclarations.CUE_CHISEL_POP, FxArgs.builder().id("block", b.type())
                 .vector("toward", p.eyeLocation().position()).build()), FxPriority.GAMEPLAY, FxKind.AESTHETIC, p,
             (FxEmitter fallback) -> fallback
@@ -265,8 +275,34 @@ public class PickaxeChisel extends SimpleAdaptation<PickaxeChisel.Config> {
             .particle(Particles.SMOKE, 2, 0, 0.1, 0, 0.05, 0.01));
       }
 
+      if (masterworked(p)) {
+        readVein(p, target);
+      }
       rollCrack(p, target, c, p.inventory().mainHand());
     }
+  }
+
+  /** Lights the rest of {@code ore}'s vein for {@code p} and shows its size on the action bar. */
+  private void readVein(PlayerRef p, BlockRef ore) {
+    List<BlockRef> vein = PickaxeVein.siblings(this, p, ore, getConfig().masterworkVeinRadius,
+        getConfig().masterworkVeinMaxBlocks + 1);
+    for (BlockRef block : vein) {
+      PickaxeQuarrySense.showOre(this, p, block.location(), block.type(), PickaxeQuarrySense.oreColor(block.type()),
+          getConfig().masterworkVeinGlowTicks);
+    }
+    HudStatus.show(p, Text.key(VEIN_COUNT).with("count", vein.size() + 1).resolve(p));
+  }
+
+  /** Clears the glow a vein read left on an ore the reader then broke. */
+  @Handle(priority = EventPriority.MONITOR)
+  public void on(BlockBreakEvent e) {
+    BlockRef block = e.block();
+    if (e.protectionProbe() || !masterworked(e.player()) || !PickaxeVein.isOre(block.type())) {
+      return;
+    }
+    String key = "ore-" + block.x() + ":" + block.y() + ":" + block.z();
+    MarkPort.current().clearViewerKey(getId().toString(), key, e.player().uuid());
+    ViewerDisplayPort.current().clearViewerKey(getId().toString(), key, e.player().uuid());
   }
 
   static Vec3 rayHit(PlayerRef player, double range) {
@@ -349,6 +385,12 @@ public class PickaxeChisel extends SimpleAdaptation<PickaxeChisel.Config> {
     double damagePerBlockBase = 1;
     @ConfigDoc(value = "Controls Damage Factor Inverse Multiplier for the Pickaxe Chisel adaptation.", impact = "Higher values usually increase intensity, limits, or frequency; lower values reduce it.")
     double damageFactorInverseMultiplier = 2;
+    @ConfigDoc(value = "Ticks the rest of a vein glows after a masterworked chisel tap reads it.", impact = "Higher values keep the vein lit longer.")
+    int masterworkVeinGlowTicks = 300;
+    @ConfigDoc(value = "Most vein blocks a masterworked chisel tap reads, not counting the tapped ore.", impact = "Higher values read bigger veins at a higher block-read cost.")
+    int masterworkVeinMaxBlocks = 32;
+    @ConfigDoc(value = "Farthest a read vein block may be from the tapped ore, in blocks.", impact = "Higher values follow long veins farther.")
+    int masterworkVeinRadius = 8;
 
     public Config() {
       baseCost = 3;

@@ -3,7 +3,7 @@ package art.arcane.adapt.client.screen;
 import art.arcane.adapt.client.ui.UiDraw;
 import art.arcane.adapt.client.ui.UiTexture;
 import art.arcane.adapt.client.ui.kit.Button;
-import art.arcane.adapt.client.ui.kit.InfoMark;
+import art.arcane.adapt.client.ui.kit.Hallmark;
 import art.arcane.adapt.client.ui.kit.LegacyText;
 import art.arcane.adapt.client.ui.kit.ProgressBar;
 import art.arcane.adapt.client.ui.kit.Tooltip;
@@ -16,7 +16,6 @@ import art.arcane.adapt.client.view.IconRef;
 import art.arcane.adapt.client.view.IconSprites;
 import art.arcane.adapt.client.view.SkillLineView;
 import art.arcane.adapt.client.view.SkillView;
-import art.arcane.adapt.client.view.XpGuideView;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -26,9 +25,10 @@ import java.util.function.Consumer;
 /**
  * One seat of the skills page as a {@link Card}: the icon at the top left with the level beside its top and the
  * knowledge beside its bottom, the experience bar across the card, and the name under it on up to two lines. The knowledge book is closed in muted ink,
- * or open in the skill's colour while that knowledge can buy an adaptation level. An (i) at the top right opens how the
- * skill earns XP. A skill the player has not started is washed out with an empty bar. A skill the player may not open
- * shows locked. Which parts show is the page's {@link SkillsLayout} choice.
+ * or open in the skill's colour while that knowledge can buy an adaptation level. A skill the player has not started is
+ * washed out with an empty bar. A skill the player may not open
+ * shows locked. A masterworked skill's card wears {@link MasterworkMark}'s frame in its colour and the emblem after its
+ * level, or at the right of the knowledge line when the level line has no room. Which parts show is the page's {@link SkillsLayout} choice.
  */
 final class SkillTile extends RowTile {
     /** The card's height: the icon's row, the bar and two lines of name, {@link Card#PAD} apart. */
@@ -47,7 +47,6 @@ final class SkillTile extends RowTile {
     }
 
     private final SkillsLayout layout;
-    private final InfoMark info;
     private final Consumer<String> open;
     private SkillView skill;
     private SkillLineView line;
@@ -55,32 +54,14 @@ final class SkillTile extends RowTile {
     private int learnable;
     private int powerUsed;
     private boolean openable;
-    private boolean mutated;
     private int accent;
 
-    SkillTile(SkillView skill, SkillsLayout layout, Consumer<String> open, Consumer<SkillTile> guide) {
+    SkillTile(SkillView skill, SkillsLayout layout, Consumer<String> open) {
         super("skill:" + skill.id(), () -> {
         });
         this.skill = skill;
         this.layout = layout;
         this.open = open;
-        info = add(new InfoMark("info:" + skill.id(), ScreenText.EARNING_XP.text(), () -> guide.accept(this)));
-        info.setVisible(false);
-    }
-
-    /** How the skill earns XP as the server describes it, or null: its (i) shows only with one. */
-    void guide(XpGuideView guide) {
-        mutated = guide != null && guide.mutated();
-        info.setVisible(guide != null && layout.shows(SkillsLayout.Part.INFO));
-    }
-
-    /** Whether the skill is a mutation. */
-    boolean mutated() {
-        return mutated;
-    }
-
-    InfoMark info() {
-        return info;
     }
 
     SkillView skill() {
@@ -168,6 +149,12 @@ final class SkillTile extends RowTile {
         state.put("power", Integer.toString(powerUsed));
         state.put("access", Boolean.toString(openable));
         state.put("opens", skill.id());
+        state.put("masterworked", Boolean.toString(masterworked()));
+    }
+
+    /** Whether the player has masterworked the skill. */
+    boolean masterworked() {
+        return line != null && line.masterwork().masterworked();
     }
 
     @Override
@@ -226,12 +213,6 @@ final class SkillTile extends RowTile {
         return !openable;
     }
 
-    @Override
-    protected void layout(UiDraw metrics) {
-        UiRect box = bounds();
-        info.place(new UiRect(box.right() - Card.PAD - InfoMark.SIZE, box.y() + Card.PAD, InfoMark.SIZE, InfoMark.SIZE), metrics);
-    }
-
     /**
      * The knowledge mark before the amount on the text line at {@code top}, faded when nothing is learnable now; an
      * inked open or closed book when no resource pack has the mark. Returns its width.
@@ -248,6 +229,24 @@ final class SkillTile extends RowTile {
         return Button.MARK;
     }
 
+    /**
+     * Where the masterwork emblem goes on a seat at {@code box}: on the upper line straight after the level text ending
+     * at {@code levelEnd} when it fits inside the seat's padding, else at the right end of the lower line, which the
+     * knowledge amount then leaves free.
+     */
+    static UiRect emblemBox(UiRect box, int levelEnd) {
+        if (levelEnd + Hallmark.SIZE <= box.right() - Card.PAD) {
+            return new UiRect(levelEnd, box.y() + Card.UPPER_LINE, Hallmark.SIZE, Hallmark.SIZE);
+        }
+        return new UiRect(box.right() - Card.PAD - Hallmark.SIZE, box.y() + Card.LOWER_LINE, Hallmark.SIZE, Hallmark.SIZE);
+    }
+
+    /** The width the knowledge amount may take after a mark of {@code markWidth}, short of {@code emblem} on its line. */
+    static int knowledgeRoom(UiRect box, int markWidth, UiRect emblem) {
+        int right = emblem != null && emblem.y() == box.y() + Card.LOWER_LINE ? emblem.x() - GLYPH_GAP : box.right() - Card.PAD;
+        return right - (box.x() + Card.TEXT_LEFT + markWidth + GLYPH_GAP);
+    }
+
     @Override
     void paintCell(UiDraw draw, UiTheme theme, int backdrop) {
         UiRect box = bounds();
@@ -257,15 +256,19 @@ final class SkillTile extends RowTile {
             draw.fill(icon.x(), icon.y(), icon.right(), icon.bottom(), UiEase.fade(backdrop, UNSTARTED_WASH));
         }
         int textX = box.x() + Card.TEXT_LEFT;
+        int levelEnd = textX;
         if (layout.shows(SkillsLayout.Part.LEVEL)) {
-            draw.text(ScreenText.LEVEL_SHORT.text(level()), textX, box.y() + Card.UPPER_LINE,
+            String levelText = ScreenText.LEVEL_SHORT.text(level());
+            draw.text(levelText, textX, box.y() + Card.UPPER_LINE,
                     state == State.ACTIVE ? theme.text() : theme.textDisabled(), false);
+            levelEnd = textX + draw.textWidth(levelText) + GLYPH_GAP;
         }
+        UiRect emblem = masterworked() ? emblemBox(box, levelEnd) : null;
         if (state == State.ACTIVE && openable && layout.shows(SkillsLayout.Part.KNOWLEDGE) && knowledge() > 0L) {
             int color = secondColor(theme);
             int markWidth = knowledgeMark(draw, textX, box.y() + Card.LOWER_LINE, color);
             String amount = ScreenText.number(knowledge());
-            int room = box.right() - Card.PAD - (textX + markWidth + GLYPH_GAP);
+            int room = knowledgeRoom(box, markWidth, emblem);
             if (draw.textWidth(amount) > room) {
                 amount = ScreenText.compact(knowledge());
             }
@@ -276,5 +279,9 @@ final class SkillTile extends RowTile {
                     state == State.ACTIVE ? progress() : 0.0F, accent);
         }
         Card.name(draw, box, skill.name(), box.y() + NAME_TOP, nameColor(theme));
+        if (masterworked()) {
+            MasterworkMark.frame(draw, box, accent);
+            Hallmark.draw(draw, emblem.x(), emblem.y(), MasterworkMark.gold());
+        }
     }
 }

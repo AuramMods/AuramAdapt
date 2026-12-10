@@ -51,6 +51,7 @@ public final class AirCatch extends PairAbility<AirCatch.Config> {
 
   public AirCatch(MutationSlot slot) {
     super(slot, Config.class, Id.minecraft("fishing_rod"));
+    requires(KineticsWindburst.ID, UnarmedGrapple.ID);
   }
 
   @Override
@@ -59,7 +60,7 @@ public final class AirCatch extends PairAbility<AirCatch.Config> {
     statLore(v, Format.duration(getConfig().windowMillis, 0), 2);
   }
 
-  @Handle(priority = EventPriority.HIGHEST, ignoreCancelled = false)
+  @Handle(priority = EventPriority.HIGHEST)
   public void on(EntityAttemptSmashAttackEvent e) {
     PlayerRef p = KineticsKit.smasher(e);
     if (p == null || getActiveLevel(p) <= 0 || KineticsKit.learned(KineticsWindburst.ID, p) <= 0

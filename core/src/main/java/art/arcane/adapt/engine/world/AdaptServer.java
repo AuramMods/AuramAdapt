@@ -26,6 +26,8 @@ import art.arcane.adapt.AdaptPorts;
 import art.arcane.adapt.api.content.Adaptation;
 import art.arcane.adapt.api.content.Skill;
 import art.arcane.adapt.api.fx.Sounds;
+import art.arcane.adapt.api.world.BlockClicks;
+import art.arcane.adapt.api.world.UseDebounce;
 import art.arcane.adapt.client.protocol.ToastKind;
 import art.arcane.adapt.client.server.AdaptScreens;
 import art.arcane.adapt.client.view.ViewIcons;
@@ -37,6 +39,7 @@ import art.arcane.adapt.engine.adaptation.PlayerStateRegistry;
 import art.arcane.adapt.engine.attribute.AdaptAttributeService;
 import art.arcane.adapt.engine.minion.MinionBurden;
 import art.arcane.adapt.engine.mutation.engine.MutationEngine;
+import art.arcane.adapt.engine.mutation.upgrade.FuelLines;
 import art.arcane.adapt.engine.mutation.upgrade.Lending;
 import art.arcane.adapt.engine.mutation.upgrade.SkillUpgrades;
 import art.arcane.adapt.engine.notification.AdaptHud;
@@ -149,6 +152,7 @@ public class AdaptServer extends TickedObject {
   private final AtomicLong learnerIndexRevision = new AtomicLong();
   private final ExpiringCache<UUID, LoadedPlayerData> prefetchedPlayerData =
       new ExpiringCache<>(30, TimeUnit.SECONDS, 2048);
+  private final ExpiringCache<UUID, Boolean> loginClaimsAfterQuit = new ExpiringCache<>(30, TimeUnit.SECONDS, 2048);
   private final ExpiringCache<UUID, Long> resetFenceEpochs = new ExpiringCache<>(1, TimeUnit.MINUTES, 2048);
   private final ExpiringCache<UUID, Boolean> profileFailureReported =
       new ExpiringCache<>(10, TimeUnit.MINUTES, 8192);
@@ -328,12 +332,13 @@ public class AdaptServer extends TickedObject {
 
   private boolean join(PlayerRef p, boolean refreshSnapshots) {
     UUID playerId = p.uuid();
-    runtimeSessions.put(playerId, p);
-    unavailableOnlinePlayers.add(playerId);
     placeholders().evictNow(playerId);
     boolean activated = false;
     try {
       synchronized (playerOperationLock(playerId)) {
+        runtimeSessions.put(playerId, p);
+        unavailableOnlinePlayers.add(playerId);
+        loginClaimsAfterQuit.invalidate(playerId);
         activated = joinSerialized(p, refreshSnapshots);
       }
     } catch (Throwable error) {
@@ -370,6 +375,11 @@ public class AdaptServer extends TickedObject {
           throw error;
         }
       }
+      if (existing.getPlayer() != p && existing.isRuntimeReady()) {
+        // The previous connection's quit has not run yet. Its final save goes first, so the claim below reads it
+        // and, with SQL, takes the fence over from that session instead of fencing that save off.
+        retirePlayer(playerId);
+      }
     }
 
     LoadedPlayerData claimed = takePrefetchedData(playerId);
@@ -386,18 +396,16 @@ public class AdaptServer extends TickedObject {
           "Local player data remains guarded after a failed authoritative load for " + playerId);
     }
 
-    boolean replacedLiveProfile = false;
     if (existing != null) {
       players.remove(playerId, existing);
       if (existing.isRuntimeReady()) {
         existing.unregister();
         playerDataClaimFence.revoke(playerId);
-        replacedLiveProfile = true;
       }
     }
 
     LoadedPlayerData prefetched;
-    if (purged || (replacedLiveProfile && !sqlPersistenceEnabled)) {
+    if (purged) {
       prefetchedPlayerData.invalidate(playerId);
       prefetched = null;
     } else {
@@ -444,15 +452,26 @@ public class AdaptServer extends TickedObject {
     }
   }
 
-  public void quit(UUID p) {
-    PlayerRef session = runtimeSessions.get(p);
-    if (session != null) {
-      runtimeSessions.remove(p, session);
+  /** Retires the account's session if {@code player} still holds it; false once a newer connection has joined. */
+  private boolean quit(PlayerRef player) {
+    UUID p = player.uuid();
+    synchronized (playerOperationLock(p)) {
+      PlayerRef session = runtimeSessions.get(p);
+      if (session != null && session != player) {
+        return false;
+      }
+      if (session != null) {
+        runtimeSessions.remove(p, session);
+      }
+      unavailableOnlinePlayers.remove(p);
+      profileFailureReported.invalidate(p);
+      prefetchedPlayerData.invalidate(p);
+      retirePlayer(p);
+      if (loginClaimsAfterQuit.asMap().remove(p) != null) {
+        claimOnlinePlayer(p, 0);
+      }
+      return true;
     }
-    unavailableOnlinePlayers.remove(p);
-    profileFailureReported.invalidate(p);
-    prefetchedPlayerData.invalidate(p);
-    retirePlayer(p);
   }
 
   private CompletableFuture<Boolean> retirePlayer(UUID p) {
@@ -514,6 +533,7 @@ public class AdaptServer extends TickedObject {
     players.clear();
     orbUseTicks.clear();
     prefetchedPlayerData.invalidateAll();
+    loginClaimsAfterQuit.invalidateAll();
     playerDataClaimFence.clear();
     resetFenceEpochs.invalidateAll();
     runtimeSessions.clear();
@@ -553,9 +573,12 @@ public class AdaptServer extends TickedObject {
       return;
     }
     boolean denied = event.useItem() == UseResult.DENY;
-    event.setUseBlock(UseResult.DENY);
     event.setUseItem(UseResult.DENY);
-    if (!denied) {
+    if (BlockClicks.opensBlock(event)) {
+      return;
+    }
+    event.setUseBlock(UseResult.DENY);
+    if (!denied && UseDebounce.mayUse(event)) {
       useOrb(player, hand);
     }
   }
@@ -568,8 +591,8 @@ public class AdaptServer extends TickedObject {
     }
     boolean denied = event.isCancelled();
     event.setCancelled(true);
-    if (!denied) {
-      useOrb(player, event.hand());
+    if (!denied && useOrb(player, event.hand())) {
+      UseDebounce.bound(event);
     }
   }
 
@@ -594,13 +617,14 @@ public class AdaptServer extends TickedObject {
     return tick != null && tick == player.ticksLived();
   }
 
-  private void useOrb(PlayerRef player, Hand hand) {
+  /** Uses one orb from {@code hand}; true when it was spent. */
+  private boolean useOrb(PlayerRef player, Hand hand) {
     if (usedOrbThisTick(player)) {
-      return;
+      return false;
     }
     ItemRef item = player.inventory().hand(hand);
     if (item == null || item.amount() < 1 || !isOrb(item)) {
-      return;
+      return false;
     }
     orbUseTicks.put(player.uuid(), player.ticksLived());
     KnowledgeOrb.Data knowledge;
@@ -611,10 +635,10 @@ public class AdaptServer extends TickedObject {
     } catch (RuntimeException error) {
       AdaptLog.warn("Unable to read orb for " + player.uuid());
       AdaptLog.error(error);
-      return;
+      return false;
     }
     if (knowledge == null && experience == null) {
-      return;
+      return false;
     }
     ItemRef remaining = item.copyWithAmount(item.amount() - 1);
     player.inventory().setHand(hand, remaining.amount() == 0 ? null : remaining);
@@ -625,8 +649,9 @@ public class AdaptServer extends TickedObject {
         if (use.ready()) {
           AdaptHud.actionBar(player, C.RED + AdaptLanguage.text(SnippetsMessages.ORB_UNUSABLE));
         }
-        return;
+        return false;
       }
+      persistOrbUse(player);
       notifyOrbUse(player, knowledge == null ? null : knowledge.getKnowledgeMap(), use.granted());
       if (!use.skipped().isEmpty()) {
         List<String> names = new ArrayList<>();
@@ -640,9 +665,22 @@ public class AdaptServer extends TickedObject {
       AdaptLog.warn("Unable to finish orb reward for " + player.uuid());
       AdaptLog.error(error);
     }
+    return true;
   }
 
-  private void notifyOrbUse(PlayerRef player, Map<String, Integer> knowledge, List<String> granted) {
+  /**
+   * Writes the player file holding the shrunken stack before the Adapt save holding the grant, so a crash between the
+   * two loses the grant rather than duplicating the orb.
+   */
+  private void persistOrbUse(PlayerRef player) {
+    player.saveData();
+    AdaptPlayer adaptPlayer = getOnlineAdaptPlayer(player.uuid());
+    if (adaptPlayer != null) {
+      adaptPlayer.requestSave();
+    }
+  }
+
+  private void notifyOrbUse(PlayerRef player,Map<String, Integer> knowledge, List<String> granted) {
     AdaptPlayer adaptPlayer = getOnlineAdaptPlayer(player.uuid());
     if (adaptPlayer == null) {
       return;
@@ -689,8 +727,16 @@ public class AdaptServer extends TickedObject {
     }
 
     UUID uuid = e.uuid();
-    if (prefetchedPlayerData.getIfPresent(uuid) == null) {
-      claimOnlinePlayer(uuid, 0);
+    synchronized (playerOperationLock(uuid)) {
+      if (runtimeSessions.containsKey(uuid)) {
+        // A reconnect authenticates before the old connection's quit runs. Claiming now would read the profile
+        // before that session's final save and, with SQL, take its fence so the save is refused. The quit claims.
+        loginClaimsAfterQuit.put(uuid, Boolean.TRUE);
+        return;
+      }
+      if (prefetchedPlayerData.getIfPresent(uuid) == null) {
+        claimOnlinePlayer(uuid, 0);
+      }
     }
   }
 
@@ -930,9 +976,12 @@ public class AdaptServer extends TickedObject {
   @Handle(priority = EventPriority.MONITOR, ignoreCancelled = false)
   public void on(PlayerQuitEvent e) {
     PlayerRef p = e.player();
+    if (!quit(p)) {
+      return;
+    }
     UUID playerId = p.uuid();
     orbUseTicks.remove(playerId);
-    quit(playerId);
+    FuelLines.forget(playerId);
     sessions().retireViewer(playerId);
     AdaptHud.clear(p);
   }
@@ -952,16 +1001,8 @@ public class AdaptServer extends TickedObject {
         return;
       }
 
-      Skill<?> requiredSkill = required.getSkill();
-      String skillName = requiredSkill == null
-          ? AdaptLanguage.text(RuntimeMessages.UNKNOWN_SKILL)
-          : requiredSkill.getDisplayName();
       SoundPlayer sp = SoundPlayer.of(p);
-      AdaptHud.actionBar(p, C.RED + AdaptLanguage.text(
-          RuntimeMessages.REQUIRES_ADAPTATION,
-          trusted("adaptation", required.getDisplayName()),
-          trusted("skill", skillName)
-      ));
+      AdaptHud.actionBar(p, C.RED + craftRefusal(required, getPlayer(p)));
       sp.play(p.location(), Sounds.BLOCK_BEACON_DEACTIVATE, 0.5f, 1.8f);
       e.setCancelled(true);
     }
@@ -991,6 +1032,20 @@ public class AdaptServer extends TickedObject {
     if (twin != null) {
       e.setResult(twin);
     }
+  }
+
+  /**
+   * "Requires {adaptation} from {skill}" for a recipe of {@code required}, naming the upgrade that replaces it when the
+   * player's line of its skill is mutated.
+   */
+  static String craftRefusal(Adaptation<?> required, @Nullable AdaptPlayer player) {
+    Skill<?> requiredSkill = required.getSkill();
+    String skillName = requiredSkill == null
+        ? AdaptLanguage.text(RuntimeMessages.UNKNOWN_SKILL)
+        : requiredSkill.getDisplayName();
+    return AdaptLanguage.text(RuntimeMessages.REQUIRES_ADAPTATION,
+        trusted("adaptation", Lending.learnableName(required, player == null ? null : player.getData())),
+        trusted("skill", skillName));
   }
 
   private boolean unlocked(PlayerRef p, Id recipe) {

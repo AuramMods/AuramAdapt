@@ -22,6 +22,8 @@ import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.ability.AbilityCharge;
 import art.arcane.adapt.api.ability.AbilityRefundReason;
 import art.arcane.adapt.api.advancement.AdaptAdvancement;
+import art.arcane.adapt.api.attribute.AdaptAttributeService;
+import art.arcane.adapt.api.attribute.Attributes;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
 import art.arcane.adapt.api.content.AdaptationConfig;
@@ -43,8 +45,10 @@ import art.arcane.adapt.content.fx.Looks;
 import art.arcane.adapt.platform.RegistryKind;
 import art.arcane.adapt.platform.advancement.AdvancementFrame;
 import art.arcane.adapt.platform.advancement.AdvancementVisibility;
+import art.arcane.adapt.platform.entity.AttributeOperation;
 import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.adapt.platform.event.Handle;
+import art.arcane.adapt.platform.event.entity.EntityDamageByEntityEvent;
 import art.arcane.adapt.platform.event.entity.EntityDamageEvent;
 import art.arcane.adapt.platform.value.Id;
 import art.arcane.adapt.platform.value.Loc;
@@ -71,9 +75,16 @@ public class HunterResistance extends SimpleAdaptation<HunterResistance.Config> 
         .icon(Id.minecraft("iron_chestplate"))
         .key("challenge_hunter_resistance_500")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
     registerMilestone("challenge_hunter_resistance_500", "hunter.resistance.activations", 500, 400);
+  }
+
+  @Override
+  public void onMasterworkChanged(PlayerRef player, boolean masterworked) {
+    if (!masterworked) {
+      AdaptAttributeService.get().remove(player, getId().toString(), "knockback", Attributes.KNOCKBACK_RESISTANCE);
+    }
   }
 
   @Override
@@ -95,14 +106,24 @@ public class HunterResistance extends SimpleAdaptation<HunterResistance.Config> 
 
   @Handle
   public void on(EntityDamageEvent e) {
-    if (!(e.entity() instanceof PlayerRef p) || !isAdaptableDamageCause(e)) {
-      return;
+    if (e.entity() instanceof PlayerRef p && isAdaptableDamageCause(e)) {
+      boon(p);
     }
+  }
 
+  @Handle
+  public void onCornered(EntityDamageByEntityEvent e) {
+    PlayerRef p = Cornered.striker(this, e);
+    if (p != null) {
+      boon(p);
+    }
+  }
+
+  private void boon(PlayerRef p) {
     if (!preference(p, HunterPreferences.RESERVE).permits(p.foodLevel())) {
       return;
     }
-    int level = getActiveLevel(p);
+    int level = HunterStruck.raised(this, p, getActiveLevel(p));
     if (level <= 0
         || (AdaptApi.settings().hungerEffectPausesHunterAdaptations()
         && p.hasEffect(HUNGER))) {
@@ -113,8 +134,8 @@ public class HunterResistance extends SimpleAdaptation<HunterResistance.Config> 
       if (p.foodLevel() == 0) {
         starvePenalty(p, level);
       } else if (applyBuff(p, level)) {
-        addPotionStacks(p, HUNGER, getConfig().baseHungerFromLevel - level,
-            getConfig().baseHungerDuration * level, getConfig().stackHungerPenalty);
+        addPotionStacks(p, HUNGER, getConfig().baseHungerFromLevel - costLevel(level),
+            getConfig().baseHungerDuration * costLevel(level), getConfig().stackHungerPenalty);
         recordActivation(p);
       }
       return;
@@ -171,8 +192,15 @@ public class HunterResistance extends SimpleAdaptation<HunterResistance.Config> 
     if (!resistanceExists() || !canApplyBuff(p)) {
       return false;
     }
-    return addPotionStacksNow(p, RESISTANCE, resistanceAmplifier(level),
-        getConfig().baseEffectbyLevel * level, getConfig().stackBuff);
+    if (!addPotionStacksNow(p, RESISTANCE, resistanceAmplifier(level),
+        getConfig().baseEffectbyLevel * level, getConfig().stackBuff)) {
+      return false;
+    }
+    if (masterworked(p)) {
+      AdaptAttributeService.get().applyTimed(p, getId().toString(), "knockback", Attributes.KNOCKBACK_RESISTANCE, 1.0D,
+          AttributeOperation.ADD_VALUE, getConfig().baseEffectbyLevel * level);
+    }
+    return true;
   }
 
   /** Resistance V and above cancel all damage, so the buff tops out at Resistance IV. */
@@ -187,7 +215,7 @@ public class HunterResistance extends SimpleAdaptation<HunterResistance.Config> 
 
   private void starvePenalty(PlayerRef p, int level) {
     if (getConfig().poisonPenalty) {
-      addPotionStacks(p, POISON, getConfig().basePoisonFromLevel - level,
+      addPotionStacks(p, POISON, getConfig().basePoisonFromLevel - costLevel(level),
           getConfig().baseHungerDuration, getConfig().stackPoisonPenalty);
     }
     starveFx(p);

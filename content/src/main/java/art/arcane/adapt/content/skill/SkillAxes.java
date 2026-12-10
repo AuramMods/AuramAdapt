@@ -21,19 +21,27 @@ package art.arcane.adapt.content.skill;
 import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.advancement.AdaptAdvancement;
 import art.arcane.adapt.api.config.ConfigDoc;
+import art.arcane.adapt.api.content.Adaptation;
 import art.arcane.adapt.api.content.Cooldowns;
+import art.arcane.adapt.api.content.Mastery;
 import art.arcane.adapt.api.content.SimpleSkill;
 import art.arcane.adapt.api.content.SkillConfig;
 import art.arcane.adapt.api.content.XpSource;
+import art.arcane.adapt.api.fx.FxKind;
+import art.arcane.adapt.api.fx.FxPriority;
+import art.arcane.adapt.api.fx.Particles;
+import art.arcane.adapt.api.fx.Sounds;
 import art.arcane.adapt.api.integration.Integrations;
 import art.arcane.adapt.api.item.ItemKinds;
 import art.arcane.adapt.api.item.Tools;
 import art.arcane.adapt.api.mutation.MutationKit;
 import art.arcane.adapt.api.mutation.SoundPalette;
 import art.arcane.adapt.api.player.PlayerProfile;
+import art.arcane.adapt.api.text.Format;
 import art.arcane.adapt.api.text.Text;
 import art.arcane.adapt.api.xp.CombatXp;
 import art.arcane.adapt.api.xp.XpProvenance;
+import art.arcane.adapt.content.adaptation.axe.ArmorBreaker;
 import art.arcane.adapt.content.adaptation.axe.AxeBarkHide;
 import art.arcane.adapt.content.adaptation.axe.AxeChop;
 import art.arcane.adapt.content.adaptation.axe.AxeCleave;
@@ -46,22 +54,28 @@ import art.arcane.adapt.content.adaptation.axe.AxeShieldSplitter;
 import art.arcane.adapt.content.adaptation.axe.AxeSunder;
 import art.arcane.adapt.content.adaptation.axe.AxeThrowingAxe;
 import art.arcane.adapt.content.adaptation.axe.AxeWoodVeinminer;
+import art.arcane.adapt.content.adaptation.axe.Hurler;
+import art.arcane.adapt.content.adaptation.axe.Ironbark;
+import art.arcane.adapt.content.adaptation.axe.Woodsman;
 import art.arcane.adapt.content.adaptation.axe.blocks.AxesFuel;
 import art.arcane.adapt.content.adaptation.axe.upgraded.SunderingCleave;
 import art.arcane.adapt.content.adaptation.axe.upgraded.Timberfall;
 import art.arcane.adapt.content.adaptation.axe.upgraded.Worldsplitter;
 import art.arcane.adapt.platform.advancement.AdvancementFrame;
 import art.arcane.adapt.platform.advancement.AdvancementVisibility;
+import art.arcane.adapt.platform.entity.LivingRef;
 import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.adapt.platform.event.EventPriority;
 import art.arcane.adapt.platform.event.Handle;
 import art.arcane.adapt.platform.event.block.BlockBreakEvent;
+import art.arcane.adapt.platform.event.entity.DamageCause;
 import art.arcane.adapt.platform.event.entity.EntityDamageByEntityEvent;
 import art.arcane.adapt.platform.event.server.ResourcesReloadedEvent;
 import art.arcane.adapt.platform.item.ItemOps;
 import art.arcane.adapt.platform.item.ToolKind;
 import art.arcane.adapt.platform.value.Id;
 import art.arcane.adapt.platform.value.Rgb;
+import art.arcane.adapt.platform.value.Vec3;
 
 import art.arcane.adapt.platform.world.BlockStateRef;
 import java.util.ArrayList;
@@ -70,12 +84,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.OptionalDouble;
 import java.util.Set;
+import java.util.UUID;
 
 public class SkillAxes extends SimpleSkill<SkillAxes.Config> {
   public static final Id ID = Id.adapt("axes");
   private final XpSource combat = xpSource("combat", Text.key("adapt.xp_guide.axes.combat"));
   private final XpSource chop = xpSource("chop", Text.key("adapt.xp_guide.axes.chop"));
   private final Cooldowns cooldowns = cooldowns();
+  /** The target each masterworked player is chaining axe hits on. */
+  private final Map<UUID, HitChain> chains = playerState();
   private final ToolSkillRules toolRules = new ToolSkillRules(ToolKind.AXE, ID);
 
   public SkillAxes() {
@@ -115,15 +132,15 @@ public class SkillAxes extends SimpleSkill<SkillAxes.Config> {
     registerAdvancement(AdaptAdvancement.builder()
         .icon(Id.minecraft("wooden_axe")).key("challenge_chop_1k")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA).child(AdaptAdvancement.builder()
+        .visibility(AdvancementVisibility.PARENT_GRANTED).child(AdaptAdvancement.builder()
             .icon(Id.minecraft("stone_axe"))
             .key("challenge_chop_5k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA).child(AdaptAdvancement.builder()
+            .visibility(AdvancementVisibility.PARENT_GRANTED).child(AdaptAdvancement.builder()
                 .icon(Id.minecraft("iron_axe"))
                 .key("challenge_chop_50k")
                 .frame(AdvancementFrame.CHALLENGE)
-                .visibility(AdvancementVisibility.VANILLA)
+                .visibility(AdvancementVisibility.PARENT_GRANTED)
                 .build())
             .build())
         .build());
@@ -134,12 +151,12 @@ public class SkillAxes extends SimpleSkill<SkillAxes.Config> {
     registerAdvancement(AdaptAdvancement.builder()
         .icon(Id.minecraft("golden_axe")).key("challenge_axe_damage_1k")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("diamond_axe"))
             .key("challenge_axe_damage_10k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_axe_damage_1k", "axes.damage", 1000, () -> getConfig().challengeChopReward);
@@ -148,12 +165,12 @@ public class SkillAxes extends SimpleSkill<SkillAxes.Config> {
     registerAdvancement(AdaptAdvancement.builder()
         .icon(Id.minecraft("oak_log")).key("challenge_axe_value_5k")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("dark_oak_log"))
             .key("challenge_axe_value_50k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_axe_value_5k", "axes.blocks.value", 5000, () -> getConfig().challengeChopReward);
@@ -162,16 +179,104 @@ public class SkillAxes extends SimpleSkill<SkillAxes.Config> {
     registerAdvancement(AdaptAdvancement.builder()
         .icon(Id.minecraft("oak_leaves")).key("challenge_leaves_500")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("azalea_leaves"))
             .key("challenge_leaves_5k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_leaves_500", "axes.leaves", 500, () -> getConfig().challengeChopReward);
     registerMilestone("challenge_leaves_5k", "axes.leaves", 5000, () -> getConfig().challengeChopReward * 2);
+    registerMastery(Woodsman.ID, Text.key("adapt.skill.axes.mastery.woodsman"), Woodsman.MEMBERS,
+        new Mastery.Voice(Sounds.ITEM_AXE_STRIP, 0.63F));
+    registerMastery(ArmorBreaker.ID, Text.key("adapt.skill.axes.mastery.armor_breaker"), ArmorBreaker.MEMBERS,
+        new Mastery.Voice(Sounds.ITEM_SHIELD_BREAK, 0.75F));
+    registerMastery(Hurler.ID, Text.key("adapt.skill.axes.mastery.hurler"), Hurler.MEMBERS,
+        new Mastery.Voice(Sounds.ITEM_TRIDENT_THROW, 0.94F));
+    registerMastery(Ironbark.ID, Text.key("adapt.skill.axes.mastery.ironbark"), Ironbark.MEMBERS,
+        new Mastery.Voice(Sounds.BLOCK_WOOD_PLACE, 0.56F));
+  }
+
+  /**
+   * Masterwork perk: every third axe hit on one target inside the chain window is a Heavy Blow, which launches the
+   * target and widens the Cleave arc of that swing.
+   */
+  @Handle(priority = EventPriority.NORMAL)
+  public void onChain(EntityDamageByEntityEvent e) {
+    if (!(e.damager() instanceof PlayerRef p) || !(e.entity() instanceof LivingRef target) || e.cause() != DamageCause.ENTITY_ATTACK
+        || !ItemKinds.isAxe(p.inventory().mainHand()) || !masterworked(p) || !checkValidEntity(target)) {
+      return;
+    }
+    shouldReturnForPlayer(p, () -> {
+      long now = System.currentTimeMillis();
+      HitChain chain = chains.get(p.uuid());
+      boolean capstone = capstone(p);
+      long window = capstone ? getConfig().capstoneChainMillis : getConfig().masterworkChainMillis;
+      int hits = chain != null && chain.target().equals(target.uuid()) && now - chain.at() <= window ? chain.hits() + 1 : 1;
+      if (hits < getConfig().masterworkChainHits) {
+        chains.put(p.uuid(), new HitChain(target.uuid(), hits, now, false));
+        return;
+      }
+      chains.put(p.uuid(), new HitChain(target.uuid(), 0, now, true));
+      Vec3 away = target.location().position().subtract(p.location().position()).withY(0D);
+      Vec3 push = away.lengthSquared() < 1.0E-6D ? Vec3.ZERO : away.normalize().multiply(getConfig().masterworkLaunchPush);
+      AdaptApi.scheduler().runEntity(target, () -> target.setVelocity(push.withY(getConfig().masterworkLaunchLift)), 1L);
+      if (capstone) {
+        AxeSunder.shredFully(this, p, target);
+      }
+      fx(target.location().add(0D, target.height() * 0.5D, 0D), FxPriority.COMBAT, FxKind.FUNCTIONAL, p)
+          .particle(Particles.CRIT, 12, 0, 0, 0, 0.35D, 0.12D)
+          .chord(Sounds.ENTITY_PLAYER_ATTACK_KNOCKBACK, 0.9F, 0.7F, Sounds.BLOCK_ANVIL_LAND, 0.3F, 1.4F);
+    });
+  }
+
+  /** Whether the hit {@code player} is landing on {@code target} right now is a Heavy Blow. */
+  public boolean heavyBlow(PlayerRef player, LivingRef target) {
+    HitChain chain = chains.get(player.uuid());
+    return chain != null && chain.heavy() && chain.target().equals(target.uuid());
+  }
+
+  /** The Cleave half arc of a Heavy Blow, from the swing's own half arc. */
+  public double heavyArc(double halfArcDegrees) {
+    return Math.min(180D, halfArcDegrees * getConfig().masterworkArcMultiplier);
+  }
+
+  @Override
+  public Map<String, String> masterworkPerkValues() {
+    return Map.of("hits", String.valueOf(getConfig().masterworkChainHits),
+        "window", Format.duration((double) getConfig().masterworkChainMillis, 0));
+  }
+
+  @Override
+  public Map<String, String> masteryPerkValues(Id mastery) {
+    for (Adaptation<?> adaptation : getAdaptations()) {
+      if (Woodsman.ID.equals(mastery) && adaptation instanceof AxeWoodVeinminer wood) {
+        return wood.woodsmanValues();
+      } else if (ArmorBreaker.ID.equals(mastery) && adaptation instanceof AxeSunder sunder) {
+        return sunder.armorBreakerValues();
+      } else if (Ironbark.ID.equals(mastery) && adaptation instanceof AxeGroundSmash smash) {
+        return smash.ironbarkValues();
+      }
+    }
+    return Map.of();
+  }
+
+  @Override
+  public Map<String, String> masterworkCapstoneValues() {
+    return Map.of("hits", String.valueOf(getConfig().masterworkChainHits),
+        "window", Format.duration((double) getConfig().capstoneChainMillis, 0));
+  }
+
+  @Override
+  public void onMasterworkChanged(PlayerRef player, boolean masterworked) {
+    if (!masterworked) {
+      chains.remove(player.uuid());
+    }
+  }
+
+  private record HitChain(UUID target, int hits, long at, boolean heavy) {
   }
 
   @Handle(priority = EventPriority.MONITOR)
@@ -278,6 +383,18 @@ public class SkillAxes extends SimpleSkill<SkillAxes.Config> {
 
 
   protected static class Config extends SkillConfig {
+    @ConfigDoc(value = "Masterwork: axe hits on one target that make a Heavy Blow.", impact = "Lower values make Heavy Blows more frequent.")
+    int masterworkChainHits = 3;
+    @ConfigDoc(value = "Masterwork: longest gap between hits of a Heavy Blow chain, in milliseconds.", impact = "Higher values make the chain easier to keep.")
+    long masterworkChainMillis = 4000L;
+    @ConfigDoc(value = "Masterwork: upward speed a Heavy Blow launches its target with.", impact = "Higher values toss the target higher.")
+    double masterworkLaunchLift = 0.55D;
+    @ConfigDoc(value = "Masterwork: speed a Heavy Blow pushes its target away with.", impact = "Higher values throw the target farther.")
+    double masterworkLaunchPush = 0.35D;
+    @ConfigDoc(value = "Masterwork: multiple of the Cleave arc a Heavy Blow swings.", impact = "Higher values widen the Heavy Blow arc, up to a full circle.")
+    double masterworkArcMultiplier = 2D;
+    @ConfigDoc(value = "Capstone: longest gap between hits of a Heavy Blow chain, in milliseconds.", impact = "Higher values make the chain easier to keep.")
+    long capstoneChainMillis = 6000L;
     @ConfigDoc(value = "Controls Get Xp For Attacking With Tools for the Axes skill.", impact = "True enables this behavior and false disables it.")
     boolean getXpForAttackingWithTools = true;
 

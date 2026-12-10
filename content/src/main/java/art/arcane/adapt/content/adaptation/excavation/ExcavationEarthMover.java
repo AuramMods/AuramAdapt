@@ -18,6 +18,8 @@
 
 package art.arcane.adapt.content.adaptation.excavation;
 
+import art.arcane.adapt.api.content.ReceiveCancelledEvents;
+import art.arcane.adapt.content.skill.SkillExcavation;
 import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.advancement.AdaptAdvancement;
 import art.arcane.adapt.api.config.ConfigDescription;
@@ -33,6 +35,7 @@ import art.arcane.adapt.api.fx.FxKind;
 import art.arcane.adapt.api.fx.FxPriority;
 import art.arcane.adapt.api.fx.Particles;
 import art.arcane.adapt.api.fx.Sounds;
+import art.arcane.adapt.api.hud.HudStatus;
 import art.arcane.adapt.api.item.ItemKinds;
 import art.arcane.adapt.api.preference.CommonPreferences;
 import art.arcane.adapt.api.preference.PlayerPreference;
@@ -49,7 +52,6 @@ import art.arcane.adapt.platform.entity.LivingRef;
 import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.adapt.platform.event.EventPriority;
 import art.arcane.adapt.platform.event.Handle;
-import art.arcane.adapt.platform.event.player.InteractAction;
 import art.arcane.adapt.platform.event.player.PlayerInteractEvent;
 import art.arcane.adapt.platform.item.ItemRef;
 import art.arcane.adapt.platform.value.Id;
@@ -79,6 +81,20 @@ public class ExcavationEarthMover extends SimpleAdaptation<ExcavationEarthMover.
   private static final Id SLOWNESS = Id.minecraft("slowness");
   private final Cooldowns cooldowns = cooldowns();
 
+  @Override
+  protected void onRuntimeActivated() {
+    ExcavationClods.route(ID + ":masterwork", this::clodHit);
+  }
+
+  /** The masterwork link: each Clod Hurler clod that hits a mob takes time off its thrower's wave, once per clod. */
+  private void clodHit(ExcavationClods.Strike strike) {
+    PlayerRef owner = strike.owner();
+    if (!masterworked(owner) || getActiveLevel(owner) <= 0 || !strike.flight().claimCooldownCut()) {
+      return;
+    }
+    cooldowns.shorten(owner.uuid(), getCooldownMillis(getActiveLevel(owner)), getConfig().masterworkClodCooldownCutMillis);
+  }
+
   public ExcavationEarthMover() {
     super(ID);
     registerConfiguration(Config.class);
@@ -88,7 +104,7 @@ public class ExcavationEarthMover extends SimpleAdaptation<ExcavationEarthMover.
         .icon(Id.minecraft("dirt"))
         .key("challenge_excavation_earthmover_250")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
     registerMilestone("challenge_excavation_earthmover_250", "excavation.earth-mover.waves-unleashed", 250, 450);
   }
@@ -108,9 +124,10 @@ public class ExcavationEarthMover extends SimpleAdaptation<ExcavationEarthMover.
     statLore(v, TextFormat.RED, "- ", getConfig().hungerCost, 6);
   }
 
-  @Handle(priority = EventPriority.HIGHEST, ignoreCancelled = false)
+  @ReceiveCancelledEvents
+  @Handle(priority = EventPriority.HIGHEST)
   public void on(PlayerInteractEvent e) {
-    if (e.action() != InteractAction.RIGHT_CLICK_AIR) {
+    if (!e.startsAirItemUse()) {
       return;
     }
 
@@ -132,23 +149,24 @@ public class ExcavationEarthMover extends SimpleAdaptation<ExcavationEarthMover.
 
   private void wave(PlayerRef p) {
 
-    int hungerCost = getConfig().hungerCost;
-    if (p.foodLevel() - hungerCost < (preferenceEnabled(p, FOOD_RESERVE) ? 8 : 0)) {
-      return;
-    }
-
     BlockActionContext context = resolveInteractContext(p, p.location());
     if (context == null) {
       return;
     }
 
-    int level = context.level();
-    long cooldownMillis = getCooldownMillis(level);
-    if (!cooldowns.isReady(p.uuid(), cooldownMillis)) {
+    int hungerCost = getConfig().hungerCost;
+    if (p.foodLevel() - hungerCost < (preferenceEnabled(p, FOOD_RESERVE) ? 8 : 0)) {
+      HudStatus.show(p, this, Text.key("adapt.excavation.earth_mover.hungry"));
       return;
     }
 
-    cooldowns.mark(p.uuid(), cooldownMillis);
+    int level = context.level();
+    long cooldownMillis = getCooldownMillis(level);
+    if (cooldowns.isReady(p.uuid(), cooldownMillis)) {
+      cooldowns.mark(p.uuid(), cooldownMillis);
+    } else if (!(getSkill() instanceof SkillExcavation excavation) || !excavation.spendEarth(p)) {
+      return;
+    }
     p.setFoodLevel(Math.max(0, p.foodLevel() - hungerCost));
 
     double radius = getRadius(level);
@@ -253,6 +271,7 @@ public class ExcavationEarthMover extends SimpleAdaptation<ExcavationEarthMover.
     }
 
     batch.markAffected();
+    Earthshaper.clod(this, batch.player, enemy);
     if (batch.claimTargetFx() && batch.dirtData != null) {
       ExcavationFidelity.cue(this, enemy.location(), "earth_pillar", FxArgs.builder().vector("push", direction)
               .id("block", DIRT).build(), FxPriority.COMBAT, FxKind.AESTHETIC, batch.player,
@@ -285,7 +304,7 @@ public class ExcavationEarthMover extends SimpleAdaptation<ExcavationEarthMover.
   }
 
   private void renderWave(PlayerRef p, Loc center, double radius) {
-    if (ExcavationFidelity.shock(center, radius, getForce(getLevel(p)), WAVE_TRAVEL_TICKS, p)) {
+    if (ExcavationFidelity.shock(center, radius, getForce(getActiveLevel(p)), WAVE_TRAVEL_TICKS, p)) {
       return;
     }
     ItemRef dirt = AdaptApi.platform().host().items().create(DIRT);
@@ -414,6 +433,8 @@ public class ExcavationEarthMover extends SimpleAdaptation<ExcavationEarthMover.
     int maxAffectedPerActivation = 12;
     @ConfigDoc(value = "Maximum launched mobs that receive individual block-particle effects.", impact = "Lower values reduce particle dispatch while preserving the main wave effect; values are clamped to an absolute maximum of 12.")
     int maxTargetFxPerActivation = 8;
+    @ConfigDoc(value = "Milliseconds each Clod Hurler clod that hits a mob takes off the wave's cooldown while the skill is masterworked.", impact = "Higher values let clod hits recharge the wave faster.")
+    long masterworkClodCooldownCutMillis = 2000L;
 
     public Config() {
       baseCost = 3;

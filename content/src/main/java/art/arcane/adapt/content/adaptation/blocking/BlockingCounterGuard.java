@@ -18,6 +18,7 @@
 
 package art.arcane.adapt.content.adaptation.blocking;
 
+import art.arcane.adapt.content.skill.SkillBlocking;
 import art.arcane.adapt.platform.value.Vec3;
 import art.arcane.adapt.content.fx.GearRigs;
 import art.arcane.adapt.api.advancement.AdaptAdvancement;
@@ -73,14 +74,14 @@ public class BlockingCounterGuard extends SimpleAdaptation<BlockingCounterGuard.
         .icon(Id.minecraft("shield"))
         .key("challenge_blocking_counter_500")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
     registerMilestone("challenge_blocking_counter_500", "blocking.counter-guard.damage-reflected", 500, 500);
     registerAdvancement(AdaptAdvancement.builder()
         .icon(Id.minecraft("shield"))
         .key("challenge_blocking_counter_max")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
   }
 
@@ -127,20 +128,7 @@ public class BlockingCounterGuard extends SimpleAdaptation<BlockingCounterGuard.
     int stacks = getStorageInt(defender, "counterStacks", 0);
 
     if (defender.isBlocking()) {
-      int before = stacks;
-      stacks = Math.min(maxStacks, stacks + 1);
-      setStorage(defender, "counterStacks", stacks);
-      if (stacks != before) {
-        boolean nowMaxed = stacks >= maxStacks;
-        boolean wasMaxed = getStorageInt(defender, "counterMaxed", 0) == 1;
-        displayStacks(defender, stacks, maxStacks);
-        stackGainCue(defender, stacks, maxStacks, nowMaxed);
-        if (nowMaxed && !wasMaxed) {
-          setStorage(defender, "counterMaxed", 1);
-          fx(defender.location().add(0, 1.0D, 0), FxPriority.COMBAT, FxKind.FUNCTIONAL, defender)
-              .sound(Sounds.BLOCK_BEACON_ACTIVATE, 0.3F, 1.8F);
-        }
-      }
+      stacks = gainStack(defender, maxStacks, stacks);
     }
 
     UUID defenderId = defender.uuid();
@@ -148,7 +136,7 @@ public class BlockingCounterGuard extends SimpleAdaptation<BlockingCounterGuard.
         stacks,
         reservedStackCosts.getOrDefault(defenderId, 0)
     );
-    if (availableStacks <= 0 || !(ThreadLocalRandom.current().nextDouble() < getReflectChance(level))) {
+    if (availableStacks <= 0 || !(riposting(defender) || ThreadLocalRandom.current().nextDouble() < getReflectChance(level))) {
       return;
     }
 
@@ -162,7 +150,55 @@ public class BlockingCounterGuard extends SimpleAdaptation<BlockingCounterGuard.
       return;
     }
 
-    int stackCost = Math.max(0, getConfig().stackCostOnReflect);
+    strikeBack(defender, attacker, level, availableStacks, Math.max(0, getConfig().stackCostOnReflect), maxStacks);
+  }
+
+  /**
+   * Masterwork: a Perfect Guard parry always strikes back and spends every stored stack that no other strike has
+   * reserved.
+   */
+  public void perfectStrike(PlayerRef defender, LivingRef attacker) {
+    if (!retaliation.accepting() || !hasActiveAdaptation(defender) || !BlockingShields.held(this, defender)
+        || (attacker instanceof PlayerRef && !preferenceEnabled(defender, BlockingPreferences.PLAYERS))) {
+      return;
+    }
+    int level = getActiveLevel(defender);
+    int availableStacks = availableStacks(getStorageInt(defender, "counterStacks", 0),
+        reservedStackCosts.getOrDefault(defender.uuid(), 0));
+    strikeBack(defender, attacker, level, availableStacks, availableStacks, getMaxStacks(level));
+  }
+
+  /**
+   * Masterwork: adds one stack, as a blocked hit does, for a player who holds Counter Guard.
+   */
+  public void addStack(PlayerRef defender) {
+    if (!hasActiveAdaptation(defender)) {
+      return;
+    }
+    gainStack(defender, getMaxStacks(getActiveLevel(defender)), getStorageInt(defender, "counterStacks", 0));
+  }
+
+  private int gainStack(PlayerRef defender, int maxStacks, int stacks) {
+    int before = stacks;
+    stacks = Math.min(maxStacks, stacks + 1);
+    setStorage(defender, "counterStacks", stacks);
+    if (stacks != before) {
+      boolean nowMaxed = stacks >= maxStacks;
+      boolean wasMaxed = getStorageInt(defender, "counterMaxed", 0) == 1;
+      displayStacks(defender, stacks, maxStacks);
+      stackGainCue(defender, stacks, maxStacks, nowMaxed);
+      if (nowMaxed && !wasMaxed) {
+        setStorage(defender, "counterMaxed", 1);
+        fx(defender.location().add(0, 1.0D, 0), FxPriority.COMBAT, FxKind.FUNCTIONAL, defender)
+            .sound(Sounds.BLOCK_BEACON_ACTIVATE, 0.3F, 1.8F);
+      }
+    }
+    return stacks;
+  }
+
+  private void strikeBack(PlayerRef defender, LivingRef attacker, int level, int availableStacks, int stackCost,
+      int maxStacks) {
+    UUID defenderId = defender.uuid();
     reserveStackCost(defenderId, stackCost);
     double reflected = getReflectDamage(level) + (availableStacks * getConfig().damagePerStack);
     ReflectionOperation operation = new ReflectionOperation(
@@ -216,6 +252,9 @@ public class BlockingCounterGuard extends SimpleAdaptation<BlockingCounterGuard.
       grantOnce(defender, "challenge_blocking_counter_max");
     }
     reflectDischarge(this, defender, attackerLocation);
+    if (getSkill() instanceof SkillBlocking blocking) {
+      blocking.countered(defender);
+    }
     xp(defender, operation.reflectedDamage() * getConfig().xpPerReflectedDamage);
     addStat(
         defender,
@@ -283,6 +322,10 @@ public class BlockingCounterGuard extends SimpleAdaptation<BlockingCounterGuard.
           .burst(Particles.END_ROD, 6, 0.2D)
           .chord(Sounds.ITEM_TRIDENT_RETURN, 0.7F, 1.3F, Sounds.ENTITY_ARROW_HIT, 0.5F, 0.9F);
     });
+  }
+
+  private boolean riposting(PlayerRef defender) {
+    return getSkill() instanceof SkillBlocking blocking && blocking.riposting(defender);
   }
 
   private double getReflectChance(int level) {

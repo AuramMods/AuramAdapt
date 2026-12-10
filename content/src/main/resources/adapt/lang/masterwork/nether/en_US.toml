@@ -1,0 +1,53 @@
+# Masterwork text of nether: [skill.nether] masterwork_perk and masterwork_capstone, the names of its Masteries
+# ([skill.nether.mastery_perk] <mastery> is a Mastery's joint effect), and [nether.<adaptation>] masterwork
+
+[skill.nether]
+masterwork_perk = "Lavaborn: you swim in lava as in water, it never burns you, and you see clearly in it. Hunger drains {hunger}x as fast while you are under."
+masterwork_capstone = "Swimming in lava no longer makes your hunger drain {hunger}x as fast."
+
+[skill.nether.mastery]
+fireproof = "Fireproof"
+witherbound = "Witherbound"
+
+[skill.nether.mastery_perk]
+fireproof = "Ghast Ward fireballs leave no fire and {knockback} of the knockback."
+witherbound = "A mob that dies while withered by you spreads Wither to mobs within {radius} blocks."
+
+[nether.skull_toss]
+masterwork = "The thrown skull curves gently toward the nearest hostile in front of you."
+
+[nether.wither_resist]
+masterwork = "A negated wither tick also strips the Wither effect from you."
+
+[nether.fire_resist]
+masterwork = "The negate roll also covers lava contact damage, at half the chance."
+
+[nether.lava_walker]
+masterwork = "Fire Resistance from lava walking lasts 10 seconds instead of 4."
+
+[nether.ghast_ward]
+masterwork = "Blaze fireballs are softened too, at the ghast projectile reduction."
+
+[nether.blaze_leech]
+masterwork = "Striking a burning target tops its burn up to your Magma Skin length."
+
+[nether.piglin_broker]
+masterwork = "Piglins leave you alone without gold armor until you hit one, open a chest they guard or break their gold."
+
+[nether.soul_strider]
+masterwork = "The mastery speed burst also fires when you step off soul ground."
+
+[nether.magma_skin]
+masterwork = "Melee attackers catch fire even when you are not burning."
+
+[nether.netherrack_mason]
+masterwork = "The mining speed also works on nether bricks, nylium, soul sand, soul soil, magma blocks and nether ores, with no bonus drops from them."
+
+[nether.strider_bond]
+masterwork = "The lava dismount rescue works from the first level and always searches the full radius."
+
+[nether.crimson_feast]
+masterwork = "Fire Resistance from meals adds onto the time you already have, up to a cap."
+
+[nether.ashwalker]
+masterwork = "Soul fire is ignored completely, like magma and campfires."

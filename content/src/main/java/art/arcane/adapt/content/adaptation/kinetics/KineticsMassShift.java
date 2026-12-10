@@ -39,6 +39,8 @@ import art.arcane.adapt.platform.entity.EffectInstance;
 import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.adapt.platform.event.EventPriority;
 import art.arcane.adapt.platform.event.Handle;
+import art.arcane.adapt.platform.event.entity.DamageCause;
+import art.arcane.adapt.platform.event.entity.EntityDamageEvent;
 import art.arcane.adapt.platform.event.player.PlayerDeathEvent;
 import art.arcane.adapt.platform.event.player.PlayerQuitEvent;
 import art.arcane.adapt.platform.event.player.PlayerSwapHandItemsEvent;
@@ -65,6 +67,7 @@ public class KineticsMassShift extends SimpleAdaptation<KineticsMassShift.Config
   public static final float LOOK_PITCH_THRESHOLD = 25F;
   private static final String SLOT_DAMAGE = "form-damage";
   private static final String SLOT_HEALTH = "form-health";
+  private static final String SLOT_TITAN_KB = "titan-kb";
   private static final int FORM_EFFECT_DURATION_TICKS = 60;
   private static final int FORM_EFFECT_REFRESH_TICKS = 30;
   private static final long RECONCILE_INTERVAL_MS = 1000L;
@@ -73,6 +76,7 @@ public class KineticsMassShift extends SimpleAdaptation<KineticsMassShift.Config
 
   private final Map<UUID, FormState> forms = playerState();
   private final KineticsFormShape shape = new KineticsFormShape(this);
+  private final KineticsCushion cushion = new KineticsCushion(this, "kinetics:mass-shift");
   private Subscription shiftKey = Subscription.NONE;
 
   public KineticsMassShift() {
@@ -168,8 +172,8 @@ public class KineticsMassShift extends SimpleAdaptation<KineticsMassShift.Config
     }
 
     FormState current = forms.get(p.uuid());
-    int next = current == null ? FORM_TITAN : current.form() == FORM_TITAN ? FORM_POCKET : FORM_NORMAL;
-    applyForm(p, preference(p, SELECTION) == Selection.CYCLE ? next : formForPitch(p.location().pitch(), LOOK_PITCH_THRESHOLD), level);
+    applyForm(p, nextForm(preference(p, SELECTION), current == null ? FORM_NORMAL : current.form(),
+        p.location().pitch()), level);
     return true;
   }
 
@@ -209,6 +213,14 @@ public class KineticsMassShift extends SimpleAdaptation<KineticsMassShift.Config
   @Handle(priority = EventPriority.LOWEST)
   public void on(PlayerDeathEvent e) {
     resetForm(e.player());
+  }
+
+  /** The form a sneak-swap moves to from {@code current}: the next in turn under Cycle, else the one the look picks. */
+  public static int nextForm(Selection selection, int current, float pitch) {
+    if (selection != Selection.CYCLE) {
+      return formForPitch(pitch, LOOK_PITCH_THRESHOLD);
+    }
+    return current == FORM_NORMAL ? FORM_TITAN : current == FORM_TITAN ? FORM_POCKET : FORM_NORMAL;
   }
 
   /** The form a sneak-swap asks for: Titan looking up, Pocket looking down, normal looking level. */
@@ -264,6 +276,38 @@ public class KineticsMassShift extends SimpleAdaptation<KineticsMassShift.Config
     double scalar = combatScalar(form);
     attributes.apply(p, getId().toString(), SLOT_DAMAGE, Attributes.ATTACK_DAMAGE, scalar, AttributeOperation.ADD_MULTIPLIED_TOTAL);
     attributes.apply(p, getId().toString(), SLOT_HEALTH, Attributes.MAX_HEALTH, scalar, AttributeOperation.ADD_MULTIPLIED_TOTAL);
+    applyTitanFooting(p, form, masterworked(p));
+  }
+
+  /** Masterwork: Titan form also resists knockback. */
+  private void applyTitanFooting(PlayerRef p, int form, boolean masterworked) {
+    if (form == FORM_TITAN && masterworked && p.hasAttribute(Attributes.KNOCKBACK_RESISTANCE)) {
+      AdaptAttributeService.get().apply(p, getId().toString(), SLOT_TITAN_KB, Attributes.KNOCKBACK_RESISTANCE,
+          getConfig().masterworkTitanKnockbackResistance, AttributeOperation.ADD_VALUE);
+    } else {
+      AdaptAttributeService.get().remove(p, getId().toString(), SLOT_TITAN_KB, Attributes.KNOCKBACK_RESISTANCE);
+    }
+  }
+
+  @Override
+  public void onMasterworkChanged(PlayerRef player, boolean masterworked) {
+    FormState state = forms.get(player.uuid());
+    if (state != null) {
+      applyTitanFooting(player, state.form(), masterworked);
+    }
+  }
+
+  /** Masterwork: Pocket form takes a share off every fall, on any block. It pays no XP. */
+  @Handle(priority = EventPriority.HIGHEST)
+  public void on(EntityDamageEvent e) {
+    if (e.cause() != DamageCause.FALL || forms.isEmpty() || !(e.entity() instanceof PlayerRef p) || e.damage() <= 0D) {
+      return;
+    }
+    FormState state = forms.get(p.uuid());
+    if (state == null || state.form() != FORM_POCKET || !masterworked(p)) {
+      return;
+    }
+    cushion.soften(p, e, new KineticsCushion.Softening(getConfig().masterworkPocketFallReduction, 0D, 0D));
   }
 
   private void reconcileForm(PlayerRef p) {
@@ -447,6 +491,10 @@ public class KineticsMassShift extends SimpleAdaptation<KineticsMassShift.Config
     double pocketScaleBase = 0.25;
     @ConfigDoc(value = "Additional pocket size decrease gained at maximum level.", impact = "Higher values make max-level pocket form smaller.")
     double pocketScaleFactor = 0.25;
+    @ConfigDoc(value = "Masterwork: knockback resistance Titan form grants.", impact = "Higher values make Titan form harder to push around; 1 ignores knockback.")
+    double masterworkTitanKnockbackResistance = 0.5;
+    @ConfigDoc(value = "Masterwork: fraction of fall damage Pocket form removes on any block, from 0 to 1.", impact = "Higher values make Pocket form falls hurt less.")
+    double masterworkPocketFallReduction = 0.5;
 
     public Config() {
       baseCost = 5;

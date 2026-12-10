@@ -70,12 +70,12 @@ public class SwordsDualWield extends SimpleAdaptation<SwordsDualWield.Config> {
         .icon(Id.minecraft("iron_sword"))
         .key("challenge_swords_dual_1k")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("diamond_sword"))
             .key("challenge_swords_dual_25k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_swords_dual_1k", "swords.dual-wield.bonus-damage", 1000, 400);
@@ -108,7 +108,8 @@ public class SwordsDualWield extends SimpleAdaptation<SwordsDualWield.Config> {
       return;
     }
     double originalDamage = e.damage();
-    e.setDamage(scaledDamage(originalDamage, multiplier));
+    double heirloom = masterworked(p) ? SwordsHeirloomEdge.bankedBonus(off) : 0D;
+    e.setDamage(scaledDamage(originalDamage, multiplier) + heirloom);
     double bonusDamage = e.damage() - originalDamage;
     xp(p, CombatXp.effectiveDamage(e.damage(), combat.target().health()) * getConfig().xpPerDamage);
     addStat(p, "swords.dual-wield.bonus-damage", bonusDamage);

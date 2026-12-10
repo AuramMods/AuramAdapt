@@ -4,6 +4,7 @@ import art.arcane.adapt.engine.ability.EngineAbilityCharge;
 import art.arcane.adapt.AdaptConfig;
 import art.arcane.adapt.AdaptCore;
 import art.arcane.adapt.AdaptEnvironment;
+import art.arcane.adapt.api.world.TemporaryBlocks;
 import art.arcane.adapt.api.ability.AbilityCharge;
 import art.arcane.adapt.api.ability.AbilityCostKind;
 import art.arcane.adapt.api.ability.AbilityDefaultCost;
@@ -28,9 +29,12 @@ import art.arcane.adapt.engine.advancement.AdvancementTrees;
 import art.arcane.adapt.engine.advancement.ToastQuips;
 import art.arcane.adapt.engine.attribute.AdaptAttributeService;
 import art.arcane.adapt.engine.component.ComponentHost;
+import art.arcane.adapt.engine.masterwork.Masteries;
+import art.arcane.adapt.engine.masterwork.SkillMasterworks;
 import art.arcane.adapt.engine.mutation.engine.MutationAdaptation;
 import art.arcane.adapt.engine.mutation.upgrade.Lending;
 import art.arcane.adapt.engine.mutation.MutatedText;
+import art.arcane.adapt.engine.mutation.upgrade.FuelLines;
 import art.arcane.adapt.api.mutation.FuelBlock;
 import art.arcane.adapt.engine.mutation.upgrade.UpgradeCaches;
 import art.arcane.adapt.engine.player.PlayerApi;
@@ -259,6 +263,30 @@ public final class AdaptationHost extends ComponentHost implements AdaptationRun
   }
 
   @Override
+  public int effectLevel(@Nullable PlayerRef player) {
+    if (player == null) {
+      return 0;
+    }
+    int own = AdaptationRuntimeGuards.getEffectLevel(adaptation, player);
+    return Lending.fusedLevel(adaptation, skill, own, (Adaptation<?> upgrade) -> of(upgrade).effectLevel(player));
+  }
+
+  @Override
+  public boolean masterworked(PlayerRef player) {
+    return SkillMasterworks.masterworked(player, skillId);
+  }
+
+  @Override
+  public boolean mastery(PlayerRef player, Id mastery) {
+    return Masteries.active(player, skillId, mastery);
+  }
+
+  @Override
+  public boolean capstone(PlayerRef player) {
+    return Masteries.capstone(player, skillId);
+  }
+
+  @Override
   public int level(@Nullable PlayerProfile profile) {
     return profile == null ? 0 : level(profile.player());
   }
@@ -397,7 +425,7 @@ public final class AdaptationHost extends ComponentHost implements AdaptationRun
   public <E extends Enum<E>> E preference(@Nullable PlayerRef player, PlayerPreference<E> preference) {
     AdaptPlayer adaptPlayer = readyPlayer(player);
     return PlayerPreferences.resolve(adaptation, adaptPlayer == null ? null : adaptPlayer.getData(),
-        level(player), preference);
+        adaptPlayer == null ? level(player) : PlayerPreferences.choiceLevel(adaptation, adaptPlayer), preference);
   }
 
   @Override
@@ -469,6 +497,9 @@ public final class AdaptationHost extends ComponentHost implements AdaptationRun
   @Override
   public boolean allows(ProtectionCheck check, PlayerRef player, @Nullable Loc location, @Nullable EntityRef victim) {
     Loc at = location != null ? location : victim != null ? victim.location() : player.location();
+    if (check == ProtectionCheck.BLOCK_BREAK && TemporaryBlocks.isHeld(at)) {
+      return false;
+    }
     long start = System.nanoTime();
     try {
       Set<String> protectors = getProtectorNames();
@@ -610,10 +641,15 @@ public final class AdaptationHost extends ComponentHost implements AdaptationRun
   @Override
   public String description() {
     if (adaptation instanceof FuelBlock<?> fuel) {
-      return AdaptLanguage.render(MutatedText.fuelPhrase(MutatedText.VIEWER, fuel.getSkill()));
+      return FuelLines.cost(fuel.getSkill());
     }
     String resolved = SkillHost.optionalText(adaptation.getLocalizationKey() + ".description");
     return resolved.isEmpty() ? AdaptLanguage.text(RuntimeMessages.NO_DESCRIPTION_PROVIDED) : resolved;
+  }
+
+  /** The message {@code <adaptation key>.masterwork}, what it gains once its skill is masterworked; empty when none. */
+  public String masterworkText() {
+    return SkillHost.optionalText(adaptation.getLocalizationKey() + ".masterwork");
   }
 
   @Override

@@ -53,6 +53,7 @@ import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.adapt.platform.event.EventPriority;
 import art.arcane.adapt.platform.event.Handle;
 import art.arcane.adapt.platform.event.player.PlayerDeathEvent;
+import art.arcane.adapt.platform.event.entity.DamageCause;
 import art.arcane.adapt.platform.event.entity.EntityDamageEvent;
 import art.arcane.adapt.platform.value.Id;
 import art.arcane.adapt.platform.value.Loc;
@@ -82,7 +83,7 @@ public class HunterJumpBoost extends SimpleAdaptation<HunterJumpBoost.Config> {
         .icon(Id.minecraft("rabbit_foot"))
         .key("challenge_hunter_jump_200")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
     registerMilestone("challenge_hunter_jump_200", "hunter.jump-boost.activations", 200, 300);
   }
@@ -122,6 +123,14 @@ public class HunterJumpBoost extends SimpleAdaptation<HunterJumpBoost.Config> {
   }
 
 
+  /** Masterwork: no fall damage at all while the jump boost lasts. */
+  @Handle(priority = EventPriority.HIGH)
+  public void onFall(EntityDamageEvent e) {
+    if (e.cause() == DamageCause.FALL && e.entity() instanceof PlayerRef p && masterworked(p) && boosted(p)) {
+      e.setCancelled(true);
+    }
+  }
+
   @Handle
   public void on(EntityDamageEvent e) {
     if (!(e.entity() instanceof PlayerRef p) || !isAdaptableDamageCause(e)) {
@@ -131,7 +140,7 @@ public class HunterJumpBoost extends SimpleAdaptation<HunterJumpBoost.Config> {
     if (!preference(p, HunterPreferences.RESERVE).permits(p.foodLevel())) {
       return;
     }
-    int level = getActiveLevel(p);
+    int level = HunterStruck.raised(this, p, getActiveLevel(p));
     if (level <= 0
         || (AdaptApi.settings().hungerEffectPausesHunterAdaptations()
         && p.hasEffect(HUNGER))) {
@@ -142,8 +151,8 @@ public class HunterJumpBoost extends SimpleAdaptation<HunterJumpBoost.Config> {
       if (p.foodLevel() == 0) {
         starvePenalty(p, level);
       } else if (applyJumpBuff(p, level)) {
-        addPotionStacks(p, HUNGER, getConfig().baseHungerFromLevel - level,
-            getConfig().baseHungerDuration * level, getConfig().stackHungerPenalty);
+        addPotionStacks(p, HUNGER, getConfig().baseHungerFromLevel - costLevel(level),
+            getConfig().baseHungerDuration * costLevel(level), getConfig().stackHungerPenalty);
         recordActivation(p);
       }
       return;
@@ -235,7 +244,7 @@ public class HunterJumpBoost extends SimpleAdaptation<HunterJumpBoost.Config> {
 
   private void starvePenalty(PlayerRef p, int level) {
     if (getConfig().poisonPenalty) {
-      addPotionStacks(p, POISON, getConfig().basePoisonFromLevel - level,
+      addPotionStacks(p, POISON, getConfig().basePoisonFromLevel - costLevel(level),
           getConfig().baseHungerDuration, getConfig().stackPoisonPenalty);
     }
     starveFx(p);

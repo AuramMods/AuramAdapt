@@ -1,0 +1,55 @@
+# Masterwork text of agility: [skill.agility] masterwork_perk and masterwork_capstone, the names of its Masteries
+# ([skill.agility.mastery_perk] <mastery> is a Mastery's joint effect), and [agility.<adaptation>] masterwork
+
+[skill.agility]
+masterwork_perk = "Flow State: each different Agility move within {time} of the last adds a Flow stack, up to {stacks}, each worth {speed} move speed; at {stacks} stacks Agility moves have no cooldown. Flow ends {time} after you stop moving. You also keep one double jump in mid-air (not while Rift Blink's trigger is Double-jump), given back by every Wall Jump kick."
+masterwork_capstone = "Flow State stacks to {stacks} (was {base_stacks}) and lasts {time} (was {base_time})."
+
+[skill.agility.mastery]
+long_stride = "Long Stride"
+freerunner = "Freerunner"
+momentum_line = "Momentum Line"
+
+[skill.agility.mastery_perk]
+long_stride = "Stop sprinting up to {time} without losing built-up sprint speed and armor."
+freerunner = "Wall Jump: {grabs} more wall grabs before you must land."
+momentum_line = "Air Dash holds {dashes} dashes. Sliding gives {refund} back."
+
+[agility.armor_up]
+masterwork = "Plating stops draining while you are in the air."
+
+[agility.ladder_slide]
+masterwork = "Fast climbing and sliding run the whole column, with no slow first and last two blocks."
+
+[agility.super_jump]
+masterwork = "Landing from your own Super Jump takes no fall damage."
+
+[agility.wall_jump]
+masterwork = "Each wall kick gives back one Air Dash charge."
+
+[agility.wind_up]
+masterwork = "Built-up speed survives a sneak tap."
+
+[agility.roll_landing]
+masterwork = "The roll stays armed twice as long, so you can crouch earlier in the fall."
+
+[agility.slipstream_slide]
+masterwork = "A successful Roll Landing resets the slide cooldown."
+
+[agility.air_dash]
+masterwork = "Dashing arms from any jump, not only a sprint-jump."
+
+[agility.cat_reflexes]
+masterwork = "Projectiles can also be dodged while airborne, not only while sprinting."
+
+[agility.featherfoot]
+masterwork = "Surfaces are protected at any pace, not only while sprinting."
+
+[agility.vault]
+masterwork = "Vault also clears walls and fence gates."
+
+[agility.marathoner]
+masterwork = "Sprinting gives you Speed I."
+
+[agility.kip_up]
+masterwork = "A shot Cat Reflexes dodged also opens the recovery window."

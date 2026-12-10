@@ -6,6 +6,7 @@ import art.arcane.adapt.api.content.Skill;
 import art.arcane.adapt.engine.adaptation.AdaptationHost;
 import art.arcane.adapt.engine.component.ComponentHost;
 import art.arcane.adapt.engine.mutation.PairKeys;
+import art.arcane.adapt.engine.player.PlayerApi;
 
 import art.arcane.adapt.AdaptConfig;
 import art.arcane.adapt.engine.mutation.MutatedSkill;
@@ -15,6 +16,8 @@ import art.arcane.adapt.engine.mutation.SkillMutations;
 import art.arcane.adapt.engine.mutation.tool.MutationTools;
 import art.arcane.adapt.engine.skill.SkillHost;
 import art.arcane.adapt.engine.skill.SkillRegistry;
+import art.arcane.adapt.engine.skill.UsePermissions;
+import art.arcane.adapt.client.server.ScreenActions;
 import art.arcane.adapt.engine.world.AdaptPlayer;
 import art.arcane.adapt.engine.world.PlayerData;
 import art.arcane.adapt.engine.world.PlayerSkillLine;
@@ -105,14 +108,40 @@ class MutationGuiTest {
     level("stealth", 15, 0);
     assertThat(MutationOffers.offered(playerData, skill("swords"), registry.getSkills(), config)).isTrue();
     assertThat(MutationOffers.offered(playerData, skill("axes"), registry.getSkills(), config)).isFalse();
-    assertThat(MutationOffers.partners(playerData, skill("swords"), registry.getSkills(), config))
-        .containsExactly(skill("stealth"));
 
     level("axes", 20, 0);
     SkillMutations.mutate(playerData, skill("swords"), skill("stealth"), "Mutant");
     assertThat(MutationOffers.offered(playerData, skill("axes"), registry.getSkills(), config)).isFalse();
     assertThat(MutationOffers.offered(playerData, registry.getMutatedSkill(PairKeys.parse("swords+stealth")),
         registry.getSkills(), config)).isFalse();
+  }
+
+  @Test
+  void withoutTheMutatePermissionNoPathMerges() {
+    level("swords", 15, 0);
+    level("stealth", 15, 0);
+    player.deny("adapt.mutate");
+
+    MutationGui.complete(player, skill("swords"), skill("stealth"));
+    ScreenActions.MutationOutcome outcome = ScreenActions.mutate(registry, player, profile, skill("swords"), skill("stealth"));
+
+    assertThat(outcome.mutated()).isFalse();
+    assertThat(profile.getData().getMutations()).isEmpty();
+  }
+
+  @Test
+  void withoutTheUsePermissionOfEitherSkillNoPathMerges() {
+    level("swords", 15, 0);
+    level("stealth", 15, 0);
+    player.setOp(false);
+    player.grant("adapt.mutate");
+    player.deny(UsePermissions.useNode(Id.adapt("stealth")));
+
+    MutationGui.complete(player, skill("swords"), skill("stealth"));
+    ScreenActions.MutationOutcome outcome = ScreenActions.mutate(registry, player, profile, skill("swords"), skill("stealth"));
+
+    assertThat(outcome.mutated()).isFalse();
+    assertThat(profile.getData().getMutations()).isEmpty();
   }
 
   @Test
@@ -140,7 +169,7 @@ class MutationGuiTest {
     List<MutationSummary.Section> losses = MutationSummary.losses(
         MutationSpreadViews.build(registry, playerData, skill("swords"), skill("stealth"), AdaptConfig.get().getMutations(), ""), registry);
     assertThat(losses).extracting(MutationSummary.Section::skillId).containsExactly("adapt:swords", "adapt:stealth");
-    assertThat(losses.get(0).detail()).isEqualTo("5 levels · " + preview.lostKnowledge() + " knowledge");
+    assertThat(losses.get(0).detail()).isEqualTo("Cost: 5 levels · " + preview.lostKnowledge() + " knowledge");
     assertThat(losses.get(0).entries()).extracting(MutationEntry::name).contains(C.stripColor(swordsHeld.getShortName()) + " I");
     assertThat(losses.get(1).detail()).isEmpty();
     assertThat(losses.get(1).entries()).extracting(MutationEntry::name).contains(C.stripColor(stealthHeld.getShortName()) + " II");
@@ -172,6 +201,10 @@ class MutationGuiTest {
     assertThat(C.stripColor(menus.menu.title())).isEqualTo("Mutate");
     assertThat(menus.menu.rows()).isEqualTo(3);
     assertThat(C.stripColor(menus.menu.button(4).icon().name())).isEqualTo("Lead: Swords");
+    MenuButton axes = menus.menu.button(ChestMenu.slot(1, 3));
+    assertThat(axes.icon().name()).isEqualTo(C.DARK_GRAY + "Axes");
+    assertThat(axes.icon().lore()).extracting(C::stripColor).endsWith("Needs level 15");
+    assertThat(axes.clickable()).isFalse();
 
     click(ChestMenu.slot(1, 4));
     assertThat(C.stripColor(menus.menu.title())).isEqualTo("Silent Duelist");
@@ -378,6 +411,36 @@ class MutationGuiTest {
     try (MockedStatic<MutationOffers> offers = mockStatic(MutationOffers.class, CALLS_REAL_METHODS)) {
       assertThat(MutationNotice.available(profile.getData(), registry.getSkills(), config)).isFalse();
       offers.verify(() -> MutationOffers.leads(any(), any(), any()), never());
+    }
+  }
+
+  @Test
+  void aMasterworkedSkillShowsMutateClosedWithTheReason() {
+    level("swords", 20, 0);
+    level("stealth", 20, 0);
+    ComponentHost.of(skill("swords")).openGui(player);
+    settle();
+    assertThat(String.join(" ", mutateButton().icon().lore().stream().map(C::stripColor).toList()))
+        .isEqualTo("Masterwork or mutate, never both. Permanent.");
+
+    PlayerApi.directory().require(player).masterwork(Id.adapt("swords"));
+    ComponentHost.of(skill("swords")).openGui(player);
+    settle();
+
+    MenuButton closed = mutateButton();
+    assertThat(closed).isNotNull();
+    assertThat(closed.clickable()).isFalse();
+    assertThat(closed.icon().lore()).map(C::stripColor).containsExactly("Closed by masterwork");
+  }
+
+  @Test
+  void theConfirmSaysNeitherSkillCanBeMasterworked() {
+    level("swords", 20, 0);
+    level("stealth", 20, 0);
+    for (boolean armed : List.of(false, true)) {
+      MutationGui.open(player, skill("swords"), skill("stealth"), armed);
+      settle();
+      assertThat(menus.menu.button(ChestMenu.slot(2, 7)).icon().lore()).map(C::stripColor).contains("Neither skill can be masterworked");
     }
   }
 

@@ -22,6 +22,8 @@ import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.advancement.AdaptAdvancement;
 import art.arcane.adapt.api.config.ConfigDoc;
 import art.arcane.adapt.api.content.Cooldowns;
+import art.arcane.adapt.api.content.Mastery;
+import art.arcane.adapt.api.content.ReceiveCancelledEvents;
 import art.arcane.adapt.api.content.SimpleSkill;
 import art.arcane.adapt.api.content.SkillConfig;
 import art.arcane.adapt.api.content.XpSource;
@@ -29,12 +31,17 @@ import art.arcane.adapt.api.fx.FxKind;
 import art.arcane.adapt.api.fx.FxPriority;
 import art.arcane.adapt.api.fx.Particles;
 import art.arcane.adapt.api.fx.Sounds;
+import art.arcane.adapt.api.item.ItemKinds;
+import art.arcane.adapt.api.text.Format;
+import art.arcane.adapt.platform.event.player.PlayerInteractEvent;
+import art.arcane.adapt.platform.fx.ParticleSpec;
 import art.arcane.adapt.api.mutation.MutationKit;
 import art.arcane.adapt.api.mutation.SoundPalette;
 import art.arcane.adapt.api.text.Text;
 import art.arcane.adapt.api.xp.CombatXp;
 import art.arcane.adapt.api.xp.MobOrigin;
 import art.arcane.adapt.api.xp.XpProvenance;
+import art.arcane.adapt.content.adaptation.seaborrne.Deepdiver;
 import art.arcane.adapt.content.adaptation.seaborrne.SeaborneBrineSkin;
 import art.arcane.adapt.content.adaptation.seaborrne.SeaborneCoralGardener;
 import art.arcane.adapt.content.adaptation.seaborrne.SeaborneDeepSalvager;
@@ -50,6 +57,9 @@ import art.arcane.adapt.content.adaptation.seaborrne.SeaborneTidalWard;
 import art.arcane.adapt.content.adaptation.seaborrne.SeaborneTidecaller;
 import art.arcane.adapt.content.adaptation.seaborrne.SeaborneTridentMastery;
 import art.arcane.adapt.content.adaptation.seaborrne.SeaborneTurtlesMiningSpeed;
+import art.arcane.adapt.content.adaptation.seaborrne.SeaborneWet;
+import art.arcane.adapt.content.adaptation.seaborrne.Stormlord;
+import art.arcane.adapt.content.adaptation.seaborrne.Tideguard;
 import art.arcane.adapt.content.adaptation.seaborrne.blocks.SeaborneFuel;
 import art.arcane.adapt.content.adaptation.seaborrne.upgraded.DeepFortune;
 import art.arcane.adapt.content.adaptation.seaborrne.upgraded.Leviathan;
@@ -73,6 +83,7 @@ import art.arcane.adapt.platform.event.player.PlayerFishEvent;
 import art.arcane.adapt.platform.event.player.PlayerInput;
 import art.arcane.adapt.platform.event.player.PlayerInputEvent;
 import art.arcane.adapt.platform.event.player.PlayerMoveEvent;
+import art.arcane.adapt.platform.event.player.PlayerQuitEvent;
 import art.arcane.adapt.platform.event.player.PlayerTeleportEvent;
 import art.arcane.adapt.platform.item.ItemRef;
 import art.arcane.adapt.platform.value.Id;
@@ -114,6 +125,10 @@ public class SkillSeaborne extends SimpleSkill<SkillSeaborne.Config> {
   private final Cooldowns drownedDamageCooldowns = cooldowns();
   private final Cooldowns tridentDamageCooldowns = cooldowns();
   private final Cooldowns fishCooldowns = cooldowns();
+  private static final ParticleSpec SQUALL_RAIN = ParticleSpec.of(Id.minecraft("rain"));
+  private static final Id SQUALL_SOUND = Id.minecraft("weather.rain");
+  private static final long SQUALL_RAIN_TICKS = 10L;
+  private final Cooldowns squallCooldowns = cooldowns();
   private final Map<UUID, Boolean> swimming = playerState();
   private final Map<UUID, Long> lastWaterMovementAt = playerState();
   private final Map<UUID, Double> swimDistance = playerState();
@@ -159,17 +174,17 @@ public class SkillSeaborne extends SimpleSkill<SkillSeaborne.Config> {
         .icon(Id.minecraft("turtle_helmet"))
         .key("challenge_swim_1nm")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("heart_of_the_sea"))
             .key("challenge_swim_5k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .child(AdaptAdvancement.builder()
                 .icon(Id.minecraft("trident"))
                 .key("challenge_swim_20k")
                 .frame(AdvancementFrame.CHALLENGE)
-                .visibility(AdvancementVisibility.VANILLA)
+                .visibility(AdvancementVisibility.PARENT_GRANTED)
                 .build())
             .build())
         .build());
@@ -180,12 +195,12 @@ public class SkillSeaborne extends SimpleSkill<SkillSeaborne.Config> {
         .icon(Id.minecraft("fishing_rod"))
         .key("challenge_fish_25")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("tropical_fish"))
             .key("challenge_fish_250")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_fish_25", "seaborne.fish.caught", 25, () -> getConfig().challengeSwim1nmReward);
@@ -194,12 +209,12 @@ public class SkillSeaborne extends SimpleSkill<SkillSeaborne.Config> {
         .icon(Id.minecraft("rotten_flesh"))
         .key("challenge_drowned_25")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("trident"))
             .key("challenge_drowned_250")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_drowned_25", "seaborne.drowned.kills", 25, () -> getConfig().challengeSwim1nmReward);
@@ -208,12 +223,12 @@ public class SkillSeaborne extends SimpleSkill<SkillSeaborne.Config> {
         .icon(Id.minecraft("prismarine_shard"))
         .key("challenge_guardian_10")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("sea_lantern"))
             .key("challenge_guardian_100")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_guardian_10", "seaborne.guardian.kills", 10, () -> getConfig().challengeSwim1nmReward);
@@ -222,17 +237,23 @@ public class SkillSeaborne extends SimpleSkill<SkillSeaborne.Config> {
         .icon(Id.minecraft("prismarine"))
         .key("challenge_underwater_blocks_100")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("conduit"))
             .key("challenge_underwater_blocks_1k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_underwater_blocks_100", "seaborne.underwater.blocks", 100, () -> getConfig().challengeSwim1nmReward);
     registerMilestone("challenge_underwater_blocks_1k", "seaborne.underwater.blocks", 1000, () -> getConfig().challengeSwim1nmReward * 2);
     pulseLearners(this::getInterval, this::pulseSwimmingXp);
+    registerMastery(Deepdiver.ID, Text.key("adapt.skill.seaborne.mastery.deepdiver"), Deepdiver.MEMBERS,
+        new Mastery.Voice(Sounds.ENTITY_DOLPHIN_SPLASH, 0.7F));
+    registerMastery(Tideguard.ID, Text.key("adapt.skill.seaborne.mastery.tideguard"), Tideguard.MEMBERS,
+        new Mastery.Voice(Sounds.BLOCK_CONDUIT_ACTIVATE, 0.84F));
+    registerMastery(Stormlord.ID, Text.key("adapt.skill.seaborne.mastery.stormlord"), Stormlord.MEMBERS,
+        new Mastery.Voice(Sounds.ITEM_TRIDENT_THUNDER, 0.94F));
     registerGroup(Text.key("adapt.skill.seaborne.group.swimming"), List.of(Id.parseAdapt("adapt:seaborne/oxygen"), Id.parseAdapt("adapt:seaborne/speed"), Id.parseAdapt("adapt:seaborne/hydro_jet"), Id.parseAdapt("adapt:seaborne/tidecaller"), Id.parseAdapt("adapt:seaborne/turtles_mining_speed"), Id.parseAdapt("adapt:seaborne/rain_fed")));
     registerGroup(Text.key("adapt.skill.seaborne.group.combat"), List.of(Id.parseAdapt("adapt:seaborne/brine_skin"), Id.parseAdapt("adapt:seaborne/pressure_diver"), Id.parseAdapt("adapt:seaborne/ink_veil"), Id.parseAdapt("adapt:seaborne/trident_mastery"), Id.parseAdapt("adapt:seaborne/storm_strike")));
     registerGroup(Text.key("adapt.skill.seaborne.group.harvest"), List.of(Id.parseAdapt("adapt:seaborne/fish_whisperer"), Id.parseAdapt("adapt:seaborne/fishers_fantasy"), Id.parseAdapt("adapt:seaborne/deep_salvager"), Id.parseAdapt("adapt:seaborne/coral_gardener")));
@@ -245,8 +266,22 @@ public class SkillSeaborne extends SimpleSkill<SkillSeaborne.Config> {
     swimDistance.remove(event.player().uuid());
   }
 
+  @Handle(priority = EventPriority.MONITOR)
+  public void on(PlayerQuitEvent event) {
+    SeaborneWet.forget(event.player().uuid());
+  }
+
+  @Override
+  public void onMasterworkChanged(PlayerRef player, boolean masterworked) {
+    if (!masterworked) {
+      SeaborneWet.forget(player.uuid());
+      squallCooldowns.clear(player.uuid());
+    }
+  }
+
   @Override
   public void unregister() {
+    SeaborneWet.forgetAll();
     swimming.clear();
     lastWaterMovementAt.clear();
     swimDistance.clear();
@@ -298,6 +333,8 @@ public class SkillSeaborne extends SimpleSkill<SkillSeaborne.Config> {
 
   @Handle(priority = EventPriority.MONITOR, ignoreCancelled = true)
   public void on(PlayerMoveEvent e) {
+    PlayerRef player = e.player();
+    Deepdiver.drench(this, player, getConfig().deepdiverWetMillis);
     Loc from = e.from();
     Loc to = e.to();
     if (to == null || !from.sameWorld(to)) {
@@ -308,7 +345,6 @@ public class SkillSeaborne extends SimpleSkill<SkillSeaborne.Config> {
       return;
     }
 
-    PlayerRef player = e.player();
     if (player.isInWater() && player.vehicle() == null && !player.isFlying() && steered(player)) {
       lastWaterMovementAt.put(player.uuid(), System.currentTimeMillis());
       swimDistance.merge(player.uuid(), horizontal, Double::sum);
@@ -324,6 +360,89 @@ public class SkillSeaborne extends SimpleSkill<SkillSeaborne.Config> {
     return steering.containsKey(player.uuid()) || !AdaptApi.platform().host().supports(EngineFeature.PLAYER_INPUT);
   }
 
+  /**
+   * The masterwork perk: sneaking and raising a trident calls a squall that counts as rain around the caller. With the
+   * capstone each of the caller's lightning strikes keeps it up longer, and squalls come back sooner. The call follows
+   * the item use: a raise on a block whose use was denied still calls, and a click whose item use was denied does not.
+   */
+  @ReceiveCancelledEvents
+  @Handle(priority = EventPriority.MONITOR)
+  public void onSquallCall(PlayerInteractEvent e) {
+    PlayerRef p = e.player();
+    if (!e.startsItemUse() || !p.isSneaking() || !ItemKinds.isTrident(e.item()) || !masterworked(p)
+        || shouldReturnForPlayer(p)) {
+      return;
+    }
+    boolean capstone = capstone(p);
+    long cooldown = capstone ? getConfig().capstoneSquallCooldownMillis : getConfig().masterworkSquallCooldownMillis;
+    if (!squallCooldowns.isReady(p.uuid(), cooldown)) {
+      return;
+    }
+    long millis = Math.max(1000L, getConfig().masterworkSquallMillis);
+    long now = System.currentTimeMillis();
+    squallCooldowns.mark(p.uuid(), cooldown);
+    SeaborneWet.squall(p, getConfig().masterworkSquallRadius, now + millis,
+        capstone ? Math.max(0L, getConfig().capstoneSquallStepMillis) : 0L, now + getConfig().capstoneSquallMaxMillis);
+    fx(p.location().add(0D, 1D, 0D), FxPriority.GAMEPLAY, FxKind.FUNCTIONAL, p)
+        .chord(Sounds.ITEM_TRIDENT_THUNDER, 0.6F, 1.2F, Sounds.ENTITY_LIGHTNING_BOLT_THUNDER, 0.25F, 1.6F);
+    squallRain(p);
+  }
+
+  /** Rains on everyone in the caller's squall twice a second until it ends. */
+  private void squallRain(PlayerRef p) {
+    if (!SeaborneWet.squalling(p.uuid())) {
+      return;
+    }
+    double radius = getConfig().masterworkSquallRadius;
+    fx(p.location().add(0D, 4D, 0D), FxPriority.AMBIENT, FxKind.FUNCTIONAL, p)
+        .particle(SQUALL_RAIN, 60, radius * 0.5D, 1.5D, radius * 0.5D, 0D, 0D)
+        .sound(SQUALL_SOUND, 0.5F, 1F);
+    AdaptApi.scheduler().runEntity(p, () -> squallRain(p), SQUALL_RAIN_TICKS);
+  }
+
+  @Override
+  public Map<String, String> masterworkPerkValues() {
+    return Map.of("time", Format.duration((double) getConfig().masterworkSquallMillis, 0),
+        "radius", Format.f(getConfig().masterworkSquallRadius, 0),
+        "cooldown", Format.duration((double) getConfig().masterworkSquallCooldownMillis, 0));
+  }
+
+  /** Tideguard: how long wet regeneration and free hunger last after drying off, in milliseconds. */
+  public long tideguardLingerMillis() {
+    return Math.max(0L, getConfig().tideguardLingerMillis);
+  }
+
+  /** Stormlord: how long a surge keeps creatures soaked, in milliseconds. */
+  public long stormlordSoakMillis() {
+    return Math.max(0L, getConfig().stormlordSoakMillis);
+  }
+
+  /** Stormlord: blocks around the surging player a surge soaks creatures. */
+  public double stormlordSoakRadius() {
+    return Math.max(0D, getConfig().stormlordSoakRadius);
+  }
+
+  @Override
+  public Map<String, String> masteryPerkValues(Id mastery) {
+    if (Deepdiver.ID.equals(mastery)) {
+      return Map.of("time", Format.duration((double) getConfig().deepdiverWetMillis, 0));
+    }
+    if (Tideguard.ID.equals(mastery)) {
+      return Map.of("time", Format.duration((double) getConfig().tideguardLingerMillis, 0));
+    }
+    if (Stormlord.ID.equals(mastery)) {
+      return Map.of("time", Format.duration((double) getConfig().stormlordSoakMillis, 0));
+    }
+    return Map.of();
+  }
+
+  @Override
+  public Map<String, String> masterworkCapstoneValues() {
+    return Map.of("step", Format.duration((double) getConfig().capstoneSquallStepMillis, 0),
+        "max", Format.duration((double) getConfig().capstoneSquallMaxMillis, 0),
+        "cooldown", Format.duration((double) getConfig().capstoneSquallCooldownMillis, 0));
+  }
+
   @Handle(priority = EventPriority.MONITOR)
   public void on(PlayerInputEvent e) {
     PlayerInput input = e.input();
@@ -334,7 +453,7 @@ public class SkillSeaborne extends SimpleSkill<SkillSeaborne.Config> {
     }
   }
 
-  @Handle(priority = EventPriority.MONITOR, ignoreCancelled = false)
+  @Handle(priority = EventPriority.MONITOR)
   public void on(PlayerFishEvent e) {
     PlayerRef p = e.player();
     shouldReturnForPlayer(p, e, () -> {
@@ -356,7 +475,7 @@ public class SkillSeaborne extends SimpleSkill<SkillSeaborne.Config> {
     });
   }
 
-  @Handle(priority = EventPriority.MONITOR, ignoreCancelled = false)
+  @Handle(priority = EventPriority.MONITOR)
   public void on(BlockBreakEvent e) {
     PlayerRef p = e.player();
     shouldReturnForPlayer(p, e, () -> {
@@ -378,7 +497,7 @@ public class SkillSeaborne extends SimpleSkill<SkillSeaborne.Config> {
     });
   }
 
-  @Handle(priority = EventPriority.MONITOR, ignoreCancelled = false)
+  @Handle(priority = EventPriority.MONITOR)
   public void on(EntityDeathEvent e) {
     PlayerRef p = e.killer();
     if (e.platformCancelled() || p == null || GolemKillCredit.isGolemKill(e.entity())) {
@@ -411,7 +530,7 @@ public class SkillSeaborne extends SimpleSkill<SkillSeaborne.Config> {
     });
   }
 
-  @Handle(priority = EventPriority.MONITOR, ignoreCancelled = false)
+  @Handle(priority = EventPriority.MONITOR)
   public void on(EntityDamageByEntityEvent e) {
     if (!(e.entity() instanceof LivingRef)) {
       return;
@@ -552,6 +671,26 @@ public class SkillSeaborne extends SimpleSkill<SkillSeaborne.Config> {
     double seaCreatureMaxHealthXpMultiplier = 5.0;
     @ConfigDoc(value = "Additional passive swimming XP multiplier for players actively moving in water with Water Breathing or Conduit Power.", impact = "1.0 adds one base swim XP award for 2x total; 0 disables the bonus while retaining the base moving-swimmer award.")
     double waterBreathingSwimXpBonusMultiplier = 1.0;
+    @ConfigDoc(value = "Masterwork: how long a called squall lasts, in milliseconds.", impact = "Higher values keep the rain up longer.")
+    long masterworkSquallMillis = 60000L;
+    @ConfigDoc(value = "Masterwork: blocks from the caller a squall counts as rain.", impact = "Higher values cover more players.")
+    double masterworkSquallRadius = 12D;
+    @ConfigDoc(value = "Masterwork: milliseconds between two squalls.", impact = "Higher values make squalls rarer.")
+    long masterworkSquallCooldownMillis = 300000L;
+    @ConfigDoc(value = "Deepdiver Mastery: how long you count as wet after leaving water, in milliseconds.", impact = "Higher values keep wet effects going longer on land.")
+    long deepdiverWetMillis = 15000L;
+    @ConfigDoc(value = "Tideguard Mastery: how long Brine Skin's regeneration and Rain-Fed's free hunger last after you dry off, in milliseconds.", impact = "Higher values keep healing and free hunger going longer on land.")
+    long tideguardLingerMillis = 20000L;
+    @ConfigDoc(value = "Stormlord Mastery: how long a Tidecaller surge keeps the creatures around you soaked, in milliseconds.", impact = "Higher values leave more time to strike soaked creatures.")
+    long stormlordSoakMillis = 8000L;
+    @ConfigDoc(value = "Stormlord Mastery: blocks around you a Tidecaller surge soaks creatures.", impact = "Higher values soak creatures farther away.")
+    double stormlordSoakRadius = 5D;
+    @ConfigDoc(value = "Capstone: how much longer each of your lightning strikes keeps your squall up, in milliseconds.", impact = "Higher values stretch a squall faster.")
+    long capstoneSquallStepMillis = 5000L;
+    @ConfigDoc(value = "Capstone: the longest a squall can last, in milliseconds.", impact = "Higher values let strikes keep a squall up longer.")
+    long capstoneSquallMaxMillis = 120000L;
+    @ConfigDoc(value = "Capstone: milliseconds between two squalls.", impact = "Higher values make squalls rarer.")
+    long capstoneSquallCooldownMillis = 240000L;
 
     public Config() {
     }

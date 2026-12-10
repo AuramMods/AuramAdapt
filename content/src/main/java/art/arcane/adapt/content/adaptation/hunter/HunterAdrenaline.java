@@ -62,12 +62,12 @@ public class HunterAdrenaline extends SimpleAdaptation<HunterAdrenaline.Config> 
         .icon(Id.minecraft("iron_sword"))
         .key("challenge_hunter_adrenaline_100")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("diamond_sword"))
             .key("challenge_hunter_adrenaline_2500")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_hunter_adrenaline_100", "hunter.adrenaline.low-health-kills", 100, 400);
@@ -86,18 +86,26 @@ public class HunterAdrenaline extends SimpleAdaptation<HunterAdrenaline.Config> 
   @Handle
   public void on(EntityDamageByEntityEvent e) {
     Adaptation.AttackContext attack = resolveAttackContext(e);
-    if (attack == null) {
-      return;
+    PlayerRef p;
+    int level;
+    if (attack != null) {
+      p = attack.attacker();
+      level = attack.level();
+    } else {
+      Adaptation.ProjectileContext shot = resolveProjectileContext(e);
+      if (shot == null || !masterworked(shot.attacker())) {
+        return;
+      }
+      p = shot.attacker();
+      level = shot.level();
     }
-
-    PlayerRef p = attack.attacker();
     double hpp = p.health() / p.maxHealth();
 
     if (hpp >= 1) {
       return;
     }
 
-    e.setDamage(e.damage() * (HunterStruck.lowHealthBonus(getDamage(attack.level()), hpp) + 1D));
+    e.setDamage(e.damage() * (HunterStruck.lowHealthBonus(getDamage(level), hpp) + 1D));
 
     if (hpp >= 0.35D) {
       return;

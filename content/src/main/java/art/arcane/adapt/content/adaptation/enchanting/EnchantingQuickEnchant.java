@@ -68,12 +68,12 @@ public class EnchantingQuickEnchant extends SimpleAdaptation<EnchantingQuickEnch
         .icon(Id.minecraft("enchanted_book"))
         .key("challenge_enchanting_quick_100")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("bookshelf"))
             .key("challenge_enchanting_quick_1k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_enchanting_quick_100", "enchanting.quick-enchant.books-applied", 100, 300);
@@ -133,7 +133,7 @@ public class EnchantingQuickEnchant extends SimpleAdaptation<EnchantingQuickEnch
         return;
       }
 
-      EnchantingBooks.Merge merge = EnchantingBooks.merge(item, book.storedEnchantments());
+      EnchantingBooks.Merge merge = EnchantingBooks.merge(item, book.storedEnchantments(), masterworked(p));
       Map<Id, Integer> addEnchants = merge.added();
 
       if (merge.power() > getTotalLevelCount(level)) {
@@ -146,7 +146,9 @@ public class EnchantingQuickEnchant extends SimpleAdaptation<EnchantingQuickEnch
         return;
       }
 
-      if (merge.changed()) {
+      if (!merge.changed()) {
+        EnchantingBooks.nothingFits(this, p);
+      } else {
         EnchantingBooks.writeEnchantments(item, merge.merged());
 
         xp(p, 50);

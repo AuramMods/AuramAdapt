@@ -1,0 +1,49 @@
+# Masterwork text of herbalism: [skill.herbalism] masterwork_perk and masterwork_capstone, the names of its Masteries
+# ([skill.herbalism.mastery_perk] <mastery> is a Mastery's joint effect), and [herbalism.<adaptation>] masterwork
+
+[skill.herbalism]
+masterwork_perk = "Harvest Moon: breaking a ripe crop with a hoe also harvests up to {crops} ripe crops of its kind joined to it. Each is replanted with a seed from its own drops and costs the hoe 1 durability, and every {seeds} spare seeds grow the least grown crop of the field one stage."
+masterwork_capstone = "One hoe harvest sweeps up to {crops} crops (was {was}), nether wart and cocoa included."
+
+[skill.herbalism.mastery]
+tended_ground = "Tended Ground"
+field_hand = "Field Hand"
+foragers_table = "Forager's Table"
+
+[skill.herbalism.mastery_perk]
+tended_ground = "Hold a flower: Growth Aura works where you look, up to {blocks} blocks away."
+field_hand = "Each replant sweep resets Seed Sower's cooldown. Compost Cascade reaches {blocks} blocks farther."
+foragers_table = "A Hungry Hippo meal that runs past full gives Resistance I for {seconds} seconds."
+
+[herbalism.growth_aura]
+masterwork = "The aura reaches 25% farther."
+
+[herbalism.hippo]
+masterwork = "A listed meal also clears Hunger and Poison."
+
+[herbalism.drop_to_inventory]
+masterwork = "Crop drops go to your inventory whatever you hold."
+
+[herbalism.hungry_shield]
+masterwork = "The shield covers every damage type, fall included."
+
+[herbalism.luck]
+masterwork = "Lucky drops go straight into your inventory."
+
+[herbalism.replant]
+masterwork = "A harvest sweep also sows empty farmland in its radius from seeds in your inventory."
+
+[herbalism.seed_sower]
+masterwork = "Sowing also tills bare dirt and grass in range with a hoe on your hotbar, 1 durability per block."
+
+[herbalism.compost_cascade]
+masterwork = "The maturing step pushes every tracked immature crop in range once."
+
+[herbalism.rooted_footing]
+masterwork = "Falls are softened on sand, gravel, clay, mud, nylium, soul sand and soul soil too."
+
+[herbalism.bee_shepherd]
+masterwork = "While you hold a flower, your herded bees swarm any mob that targets you and blind it."
+
+[herbalism.spore_bloom]
+masterwork = "Blooms spread twice as fast."

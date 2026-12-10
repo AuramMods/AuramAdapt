@@ -30,6 +30,7 @@ public final class SandbagBrace extends PairAbility<SandbagBrace.Config> {
   private static final Id LAYER_SANDBAG = LayerLook.declare(Id.adapt("kinetics/sandbag"), LayerLook.tint(Id.minecraft("sand"), 0xCCE0D6A8));
   public SandbagBrace(MutationSlot slot) {
     super(slot, Config.class, Id.minecraft("sandstone"));
+    requires(KineticsQuakeGuard.ID);
   }
 
   @Override
@@ -37,7 +38,7 @@ public final class SandbagBrace extends PairAbility<SandbagBrace.Config> {
     statLore(v, Format.f(byLevel(getConfig().lengthByLevel, level), 2), 1);
   }
 
-  @Handle(priority = EventPriority.MONITOR, ignoreCancelled = false)
+  @Handle(priority = EventPriority.MONITOR)
   public void on(EntityAttemptSmashAttackEvent e) {
     PlayerRef p = KineticsKit.smasher(e);
     if (p != null && getActiveLevel(p) > 0 && KineticsKit.learned(KineticsQuakeGuard.ID, p) > 0

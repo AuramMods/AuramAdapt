@@ -22,6 +22,7 @@ import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.advancement.AdaptAdvancement;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.content.Adaptation;
+import art.arcane.adapt.api.content.ReceiveCancelledEvents;
 import art.arcane.adapt.api.content.AdaptationConfig;
 import art.arcane.adapt.api.content.SimpleAdaptation;
 import art.arcane.adapt.api.content.StatLines;
@@ -77,12 +78,12 @@ public class PickaxeSilkSpawner extends SimpleAdaptation<PickaxeSilkSpawner.Conf
         .icon(SPAWNER)
         .key("challenge_pickaxe_spawner_10")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(SPAWNER)
             .key("challenge_pickaxe_spawner_50")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_pickaxe_spawner_10", "pickaxe.silk-spawner.spawners-collected", 10, 500);
@@ -125,7 +126,7 @@ public class PickaxeSilkSpawner extends SimpleAdaptation<PickaxeSilkSpawner.Conf
     if (!ItemKinds.isPickaxe(tool) || !state.isPreferredTool(tool)) {
       return false;
     }
-    return tool.enchantments().containsKey(SILK_TOUCH) || (context.level() > 1 && player.isSneaking());
+    return tool.enchantments().containsKey(SILK_TOUCH) || (context.level() > 1 && (player.isSneaking() || masterworked(player)));
   }
 
   /** Replaces the spawner drops of {@code event} with {@code spawner}, dropped near the block and owned by {@code player}. */
@@ -145,6 +146,7 @@ public class PickaxeSilkSpawner extends SimpleAdaptation<PickaxeSilkSpawner.Conf
     return item;
   }
 
+  @ReceiveCancelledEvents
   @Handle(priority = EventPriority.MONITOR, ignoreCancelled = false)
   public void onBlockDropCommit(BlockDropItemEvent event) {
     DropPlan plan = pendingDrops.remove(DropKey.of(event));

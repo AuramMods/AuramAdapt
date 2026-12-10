@@ -70,11 +70,10 @@ final class InventoryTranslations {
             BukkitEventMaps.slotKind(event.getSlotType()), BukkitEventMaps.clickKind(event.getClick()),
             BukkitEventMaps.inventoryAction(event.getAction()), event.getHotbarButton(), current, cursor);
       }
-      if (viewKind == InventoryKind.STONECUTTER || viewKind == InventoryKind.MERCHANT) {
-        Inventory top = event.getView().getTopInventory();
-        MerchantRecipe trade = top instanceof MerchantInventory merchant ? merchant.getSelectedRecipe() : null;
-        core.setViewContents(matrix(top.getContents()), trade == null ? List.of() : matrix(trade.getIngredients().toArray(new ItemStack[0])));
-      }
+      Inventory top = event.getView().getTopInventory();
+      MerchantRecipe trade = top instanceof MerchantInventory merchant ? merchant.getSelectedRecipe() : null;
+      core.setViewContents(slots(top), trade == null ? List.of() : matrix(trade.getIngredients().toArray(new ItemStack[0])));
+      core.setBundleTransfer(bundleTransfer(event.getAction().name()));
       core.setCancelled(cancelled);
       poster.post(core);
       cancel(event, cancelled, core);
@@ -86,6 +85,16 @@ final class InventoryTranslations {
       }
     }
   };
+
+  private static InventoryClickEvent.BundleTransfer bundleTransfer(String action) {
+    return switch (action) {
+      case "PICKUP_FROM_BUNDLE", "PICKUP_ALL_INTO_BUNDLE", "PICKUP_SOME_INTO_BUNDLE" ->
+          InventoryClickEvent.BundleTransfer.TO_CURSOR;
+      case "PLACE_FROM_BUNDLE", "PLACE_ALL_INTO_BUNDLE", "PLACE_SOME_INTO_BUNDLE" ->
+          InventoryClickEvent.BundleTransfer.TO_SLOT;
+      default -> InventoryClickEvent.BundleTransfer.NONE;
+    };
+  }
 
   @SuppressWarnings("deprecation")
   private static void writeCursor(org.bukkit.event.inventory.InventoryClickEvent event, ItemStack cursor) {
@@ -101,6 +110,16 @@ final class InventoryTranslations {
       return CraftItemEvent.RecipeKind.SHAPED;
     }
     return recipe instanceof ShapelessRecipe ? CraftItemEvent.RecipeKind.SHAPELESS : CraftItemEvent.RecipeKind.OTHER;
+  }
+
+  /** Every slot of {@code inventory}, output slots included, which Paper's result inventories leave out of getContents. */
+  private static List<ItemRef> slots(Inventory inventory) {
+    int size = inventory.getSize();
+    ItemStack[] slots = new ItemStack[size];
+    for (int slot = 0; slot < size; slot++) {
+      slots[slot] = inventory.getItem(slot);
+    }
+    return matrix(slots);
   }
 
   private static List<ItemRef> matrix(ItemStack[] matrix) {

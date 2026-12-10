@@ -1,6 +1,5 @@
 package art.arcane.adapt.content.adaptation.excavation;
 
-import art.arcane.adapt.api.projectile.Thrown;
 import art.arcane.adapt.platform.entity.EntityRef;
 import art.arcane.adapt.platform.entity.LivingRef;
 import art.arcane.adapt.platform.entity.PlayerRef;
@@ -13,8 +12,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 
 /**
- * Clods thrown as registered blocks report their hits here, since no projectile event follows them. A clod pair
- * routes itself under its own key, so a reload replaces its route instead of adding a second one.
+ * Every Clod Hurler clod reports its hits here, whether it flies as a registered thrown block or as a flung snowball.
+ * A clod pair routes itself under its own key, so a reload replaces its route instead of adding a second one.
  */
 public final class ExcavationClods {
   private static final Map<String, Consumer<Strike>> ROUTES = new ConcurrentHashMap<>();
@@ -31,7 +30,9 @@ public final class ExcavationClods {
     private double damage;
     private int bounces;
     private boolean redirected;
-    private @Nullable Thrown thrown;
+    private boolean unpaid;
+    private boolean cooldownCut;
+    private @Nullable Course course;
 
     Flight(double damage) {
       this.damage = damage;
@@ -41,8 +42,8 @@ public final class ExcavationClods {
       return damage;
     }
 
-    void current(Thrown flying) {
-      this.thrown = flying;
+    void course(Course turn) {
+      this.course = turn;
     }
 
     /**
@@ -50,7 +51,7 @@ public final class ExcavationClods {
      * bounce per throw; false where the clod cannot be redirected.
      */
     public boolean bounce(EntityRef next, double nextDamage) {
-      if (bounces > 0 || thrown == null || !thrown.active() || !thrown.redirect(next)) {
+      if (bounces > 0 || course == null || !course.redirect(next)) {
         return false;
       }
       bounces++;
@@ -59,11 +60,39 @@ public final class ExcavationClods {
       return true;
     }
 
+    /** A masterwork bounce: like {@link #bounce}, but the hit it leads to pays no XP or stats. */
+    boolean bounceUnpaid(EntityRef next, double nextDamage) {
+      if (!bounce(next, nextDamage)) {
+        return false;
+      }
+      unpaid = true;
+      return true;
+    }
+
+    /** Whether hits of this clod after a masterwork bounce go unpaid. */
+    boolean unpaid() {
+      return unpaid;
+    }
+
+    /** True the first time it is asked, so a clod that hits twice still counts once toward a cooldown cut. */
+    public boolean claimCooldownCut() {
+      if (cooldownCut) {
+        return false;
+      }
+      cooldownCut = true;
+      return true;
+    }
+
     boolean takeRedirect() {
       boolean was = redirected;
       redirected = false;
       return was;
     }
+  }
+
+  /** How a clod in the air turns toward a new target; false where it cannot. */
+  interface Course {
+    boolean redirect(EntityRef next);
   }
 
   public static void route(String key, Consumer<Strike> route) {

@@ -2,6 +2,7 @@ package art.arcane.adapt.engine.adaptation;
 
 import art.arcane.adapt.AdaptCore;
 import art.arcane.adapt.api.content.Adaptation;
+import art.arcane.adapt.engine.masterwork.Masteries;
 import art.arcane.adapt.engine.mutation.upgrade.SkillUpgrades;
 import art.arcane.adapt.AdaptLog;
 import art.arcane.adapt.AdaptPorts;
@@ -25,7 +26,17 @@ public final class AdaptationLearningTransaction {
   private AdaptationLearningTransaction() {
   }
 
+  /** Learns {@code adaptation} up to {@code targetLevel}. */
   public static Result learn(Adaptation<?> adaptation, PlayerRef player, int targetLevel, boolean bypassCosts) {
+    return learnOne(adaptation, player, targetLevel, bypassCosts);
+  }
+
+  /** Unlearns {@code adaptation} down to {@code targetLevel}. */
+  public static Result unlearn(Adaptation<?> adaptation, PlayerRef player, int targetLevel, boolean bypassCosts) {
+    return unlearnOne(adaptation, player, targetLevel, bypassCosts);
+  }
+
+  private static Result learnOne(Adaptation<?> adaptation, PlayerRef player, int targetLevel, boolean bypassCosts) {
     if (adaptation == null || player == null) {
       return Result.SKILL_LINE_UNAVAILABLE;
     }
@@ -53,7 +64,7 @@ public final class AdaptationLearningTransaction {
       return Result.REQUIREMENTS_MISSING;
     }
     int knowledgeCost = adaptation.getCostFor(normalizedTarget, paidLevel);
-    int powerCost = adaptation.getPowerCostFor(normalizedTarget - floor, paidLevel - floor);
+    int powerCost = Masteries.powerCost(adaptPlayer.getData(), adaptation, normalizedTarget - floor, paidLevel - floor);
     if (!bypassCosts && powerCost > 0 && !adaptPlayer.getData().hasPowerAvailable(powerCost)) {
       return Result.INSUFFICIENT_POWER;
     }
@@ -129,7 +140,7 @@ public final class AdaptationLearningTransaction {
     }
   }
 
-  public static Result unlearn(Adaptation<?> adaptation, PlayerRef player, int targetLevel, boolean bypassCosts) {
+  private static Result unlearnOne(Adaptation<?> adaptation, PlayerRef player, int targetLevel, boolean bypassCosts) {
     if (adaptation == null || player == null) {
       return Result.SKILL_LINE_UNAVAILABLE;
     }

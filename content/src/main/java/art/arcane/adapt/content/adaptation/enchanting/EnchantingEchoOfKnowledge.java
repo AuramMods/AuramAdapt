@@ -40,6 +40,7 @@ import art.arcane.adapt.content.fx.Looks;
 import art.arcane.adapt.content.skill.EnchantingDeclarations;
 import art.arcane.adapt.platform.advancement.AdvancementFrame;
 import art.arcane.adapt.platform.advancement.AdvancementVisibility;
+import art.arcane.adapt.platform.entity.PlayerInventoryRef;
 import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.adapt.platform.event.EventPriority;
 import art.arcane.adapt.platform.event.Handle;
@@ -49,6 +50,7 @@ import art.arcane.adapt.platform.value.Id;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 public class EnchantingEchoOfKnowledge extends SimpleAdaptation<EnchantingEchoOfKnowledge.Config> {
   public static final Id ID = Id.adapt("enchanting/echo_of_knowledge");
@@ -65,12 +67,12 @@ public class EnchantingEchoOfKnowledge extends SimpleAdaptation<EnchantingEchoOf
         .icon(Id.minecraft("knowledge_book"))
         .key("challenge_enchanting_echo_25")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("enchanted_book"))
             .key("challenge_enchanting_echo_250")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_enchanting_echo_25", "enchanting.echo-of-knowledge.levels-charged", 25, 400);
@@ -84,8 +86,14 @@ public class EnchantingEchoOfKnowledge extends SimpleAdaptation<EnchantingEchoOf
   }
 
   @Override
+  public boolean scalesPastMaxLevel() {
+    return false;
+  }
+
+  @Override
   public void addStats(int level, StatLines v) {
     statLore(v, Format.f(getChargeRate(level), 1), 1);
+    statLore(v, Math.max(1, getConfig().chargeThreshold), 2);
   }
 
   static double echoChargeRate(double base, double factor, double levelPercent) {
@@ -103,24 +111,32 @@ public class EnchantingEchoOfKnowledge extends SimpleAdaptation<EnchantingEchoOf
       return;
     }
 
+    PlayerInventoryRef inventory = p.inventory();
+    if (isChargeableBook(inventory.mainHand())) {
+      charge(p, inventory.mainHand(), e.amount(), inventory::setMainHand);
+    } else if (masterworked(p) && isChargeableBook(inventory.offHand())) {
+      charge(p, inventory.offHand(), e.amount(), inventory::setOffHand);
+    }
+  }
+
+  /**
+   * Charges a copy of {@code held} with {@code points} of collected XP at the player's charge rate and hands the copy
+   * to {@code put} when the charge changed it.
+   */
+  void charge(PlayerRef p, ItemRef held, double points, Consumer<ItemRef> put) {
     int level = getActiveLevel(p);
     if (level <= 0 || preferenceEnabled(p, SNEAK) && !p.isSneaking()) {
       return;
     }
 
-    ItemRef book = p.inventory().mainHand();
-    if (!isChargeableBook(book)) {
-      return;
-    }
-
-    book = book.copy();
-    int gain = Math.max(1, (int) Math.round(e.amount() * getChargeRate(level)));
+    ItemRef book = held.copy();
+    int gain = Math.max(1, (int) Math.round(points * getChargeRate(level)));
     EnchantingEchoes.Charge charge = EnchantingEchoes.charge(book, gain, Math.max(1, getConfig().chargeThreshold));
     if (!charge.changed()) {
       return;
     }
 
-    p.inventory().setMainHand(book);
+    put.accept(book);
     if (charge.upgraded() != null) {
       addStat(p, "enchanting.echo-of-knowledge.levels-charged", 1);
       xp(p, getConfig().skillXpOnUpgrade);
@@ -139,7 +155,7 @@ public class EnchantingEchoOfKnowledge extends SimpleAdaptation<EnchantingEchoOf
     }
   }
 
-  private boolean isChargeableBook(ItemRef item) {
+  static boolean isChargeableBook(ItemRef item) {
     return ItemKinds.isItem(item)
         && item.type().equals(EnchantingBooks.ENCHANTED_BOOK)
         && !item.storedEnchantments().isEmpty();

@@ -18,6 +18,12 @@
 
 package art.arcane.adapt.content.adaptation.rift;
 
+import art.arcane.adapt.api.hud.HudStatus;
+import art.arcane.adapt.content.skill.SkillRift;
+import art.arcane.adapt.platform.data.DataCodecs;
+import art.arcane.adapt.platform.data.DataKey;
+import art.arcane.adapt.platform.entity.EffectInstance;
+import java.util.concurrent.CopyOnWriteArrayList;
 import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.ability.DoubleJump;
 import art.arcane.adapt.api.advancement.AdaptAdvancement;
@@ -51,7 +57,7 @@ import art.arcane.adapt.platform.EngineFeature;
 import art.arcane.adapt.platform.advancement.AdvancementFrame;
 import art.arcane.adapt.platform.advancement.AdvancementVisibility;
 import art.arcane.adapt.platform.entity.EntityRef;
-import art.arcane.adapt.platform.entity.GameMode;
+import art.arcane.adapt.platform.entity.LivingRef;
 import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.adapt.platform.entity.TeleportCause;
 import art.arcane.adapt.platform.event.EventPriority;
@@ -59,13 +65,16 @@ import art.arcane.adapt.platform.event.Handle;
 import art.arcane.adapt.platform.event.entity.DamageCause;
 import art.arcane.adapt.platform.event.entity.EntityDamageByEntityEvent;
 import art.arcane.adapt.platform.event.entity.EntityDamageEvent;
+import art.arcane.adapt.platform.event.entity.EntityDeathEvent;
 import art.arcane.adapt.platform.event.player.PlayerMoveEvent;
 import art.arcane.adapt.platform.event.player.PlayerQuitEvent;
 import art.arcane.adapt.platform.event.player.PlayerTeleportEvent;
 import art.arcane.adapt.platform.value.Id;
 import art.arcane.adapt.platform.value.Loc;
 import art.arcane.adapt.platform.value.Vec3;
+import org.jetbrains.annotations.Nullable;
 
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -111,17 +120,26 @@ public class RiftBlink extends SimpleAdaptation<RiftBlink.Config> implements Rif
   public static final Id FIRE = Id.minecraft("fire");
   public static final Id SOUL_FIRE = Id.minecraft("soul_fire");
   private static final Id ENDER_PEARL_DAMAGE = Id.minecraft("ender_pearl");
+  private static final String SWAP_MARK = "blink-swap-tag";
 
   private static final Map<String, Map<Id, ToDoubleFunction<PlayerRef>>> CONTRIBUTIONS = new ConcurrentHashMap<>();
   private static final Map<Id, Function<PlayerRef, Loc>> TARGETS = new ConcurrentHashMap<>();
   private static final Set<Id> FACING = ConcurrentHashMap.newKeySet();
 
+  private static final Id GLOWING = Id.minecraft("glowing");
+  private static final long CHARGE_GAP_TICKS = 4L;
+  private static final double LINE_WIDTH = 1.25D;
+  /** The capstone player whose blink last crossed a creature. */
+  private static final DataKey<String> BLINKED_BY = DataKey.adapt("rift_blinked_by", DataCodecs.STRING);
   private final Cooldowns lastBlink = cooldowns();
+  /** When each spent blink charge of a masterworked player returns, in milliseconds. */
+  private final Map<UUID, List<Long>> recharging = playerState();
   private final DoubleJump doubleJump = DoubleJump.create();
   private final Map<UUID, UUID> pendingBlinks = new ConcurrentHashMap<>();
   private final Map<UUID, Boolean> replayingAttacks = playerState();
   private final Map<UUID, PendingAttack> deferredAttacks = new ConcurrentHashMap<>();
   private final Map<UUID, MotionSample> movement = playerState();
+  private final Map<UUID, SwapTag> swapTags = playerState();
   private final KernelGrants predicted = new KernelGrants(RiftBlinkKernel.ID, this::blinked);
 
   public RiftBlink() {
@@ -134,12 +152,12 @@ public class RiftBlink extends SimpleAdaptation<RiftBlink.Config> implements Rif
         .icon(Id.minecraft("ender_pearl"))
         .key("challenge_rift_blink_500")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("ender_eye"))
             .key("challenge_rift_blink_5k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_rift_blink_500", "rift.blink.blinks", 500, 400);
@@ -179,7 +197,7 @@ public class RiftBlink extends SimpleAdaptation<RiftBlink.Config> implements Rif
     if (preference == DIRECTION) {
       return preference(player.player(), ACTIVATION) == Activation.MANUAL;
     }
-    return preference != REACTIVE_DIRECTION || (getLevel(player) >= 2
+    return preference != REACTIVE_DIRECTION || (getActiveLevel(player.player()) >= 2
         && preference(player.player(), ACTIVATION) == Activation.REACTIVE);
   }
 
@@ -204,8 +222,12 @@ public class RiftBlink extends SimpleAdaptation<RiftBlink.Config> implements Rif
     }
     Activation activation = preference(p, ACTIVATION);
     if (KernelGrants.available()) {
-      predicted.sync(p, activation == Activation.MANUAL ? kernelTuning(p) : null);
-      if (activation == Activation.MANUAL) {
+      boolean swapping = activation == Activation.MANUAL && hasFreshSwapTag(p);
+      predicted.sync(p, activation == Activation.MANUAL && !swapping ? kernelTuning(p) : null);
+      if (activation == Activation.MANUAL && !swapping) {
+        if (masterworked(p)) {
+          doubleJump.reset(p.uuid());
+        }
         return;
       }
     }
@@ -224,7 +246,7 @@ public class RiftBlink extends SimpleAdaptation<RiftBlink.Config> implements Rif
       return;
     }
 
-    if (!doubleJump.update(p) || isOnCooldown(p.uuid())) {
+    if (!doubleJump.update(p) || isOnCooldown(p)) {
       return;
     }
 
@@ -237,9 +259,9 @@ public class RiftBlink extends SimpleAdaptation<RiftBlink.Config> implements Rif
         || !isReactiveAttack(event.cause(), event.finalDamage())
         || replayingAttacks.containsKey(player.uuid())
         || !isBlinkEligible(player)
-        || getLevel(player) < 2
+        || getActiveLevel(player) < 2
         || preference(player, ACTIVATION) != Activation.REACTIVE
-        || isOnCooldown(player.uuid())) {
+        || isOnCooldown(player)) {
       return;
     }
     Vec3 direction = switch (preference(player, REACTIVE_DIRECTION)) {
@@ -249,6 +271,33 @@ public class RiftBlink extends SimpleAdaptation<RiftBlink.Config> implements Rif
           attackLocation(event));
     };
     attemptBlink(player, direction, event);
+  }
+
+  @Override
+  public void onMasterworkChanged(PlayerRef player, boolean masterworked) {
+    if (!masterworked && swapTags.remove(player.uuid()) != null) {
+      RiftFidelity.clearMark(player, SWAP_MARK);
+    }
+    if (!masterworked) {
+      recharging.remove(player.uuid());
+    }
+  }
+
+  /** Masterworked: a sneak hit tags the creature for the next manual blink to swap places with. */
+  @Handle(priority = EventPriority.MONITOR)
+  public void onTagHit(EntityDamageByEntityEvent event) {
+    if (!(event.damager() instanceof PlayerRef p) || !(event.entity() instanceof LivingRef target) || !p.isSneaking()
+        || !masterworked(p) || !isBlinkEligible(p) || !swappable(p, target)) {
+      return;
+    }
+    long tagMillis = Math.max(50L, getConfig().masterworkSwapTagMillis);
+    swapTags.put(p.uuid(), new SwapTag(target, System.currentTimeMillis() + tagMillis));
+    RiftFidelity.outline(p, SWAP_MARK, target, RiftFidelity.RIFT, (int) (tagMillis / 50L), true);
+    Loc chest = target.location().add(0D, 1D, 0D);
+    cue(chest, FxCue.of(RiftCues.BLINK), FxPriority.COMBAT, FxKind.FUNCTIONAL, p, (FxEmitter cueFx) -> {
+      cueFx.sound(Sounds.BLOCK_RESPAWN_ANCHOR_CHARGE, 0.55f, 1.4f);
+      RiftCues.ringRig(this, chest, p, 1.1D, 0.3D);
+    });
   }
 
   @Handle(priority = EventPriority.MONITOR)
@@ -294,13 +343,13 @@ public class RiftBlink extends SimpleAdaptation<RiftBlink.Config> implements Rif
 
   /** The predicted blink's tuning: this level's reach and the server's landing and cooldown rules. */
   private MotionTuning kernelTuning(PlayerRef player) {
-    int level = getLevel(player);
+    int level = getActiveLevel(player);
     Map<String, Double> scalars = new HashMap<>();
     scalars.put(RiftBlinkKernel.DISTANCE, getBlinkDistance(level));
     scalars.put(RiftBlinkKernel.MIN_DISTANCE, getConfig().minBlinkDistance);
     scalars.put(RiftBlinkKernel.CARRY, momentumCarry() * momentumMultiplier(preference(player, MOMENTUM)));
     scalars.put(RiftBlinkKernel.SNAP, (double) landingSnapDepth(getConfig().groundSnapDepth, preference(player, LANDING)));
-    scalars.put(RiftBlinkKernel.COOLDOWN, (double) Math.max(0L, getConfig().cooldownMillis / 50L));
+    scalars.put(RiftBlinkKernel.COOLDOWN, kernelCooldownTicks(player));
     scalars.put(RiftBlinkKernel.PHASE, (double) phaseMode(getConfig().allowPhasing, preference(player, PHASING)));
     for (Map.Entry<String, Map<Id, ToDoubleFunction<PlayerRef>>> entry : CONTRIBUTIONS.entrySet()) {
       for (ToDoubleFunction<PlayerRef> contribution : entry.getValue().values()) {
@@ -358,18 +407,19 @@ public class RiftBlink extends SimpleAdaptation<RiftBlink.Config> implements Rif
       }
       Loc origin = predictedOrigin(p.location(), offset, result);
       Loc arrival = admitPredicted(this, p, origin, p.location());
-      if (arrival == null) {
+      if (arrival == null || (riftwalker(p) != null && chargesLeft(p) <= 0)) {
         fizzleFx(this, p);
         p.teleport(origin, TeleportCause.PLUGIN);
         return;
       }
-      lastBlink.mark(p.uuid(), Math.max(0L, getConfig().cooldownMillis));
+      spendBlink(p);
+      strikeLine(p, origin, arrival);
       awardUsageBaselineXp(p, getLevel(p));
       if (getActiveSiblingLevel(p, Id.adapt("rift/resist")) > 0) {
         RiftResist.riftResistStackAdd(this, p, 10, 5);
       }
       p.setFallDistance(0);
-      double damage = getPearlDamage(getLevel(p));
+      double damage = selfDamage(p);
       if (Double.isFinite(damage) && damage > 0D) {
         p.damage(damage, ENDER_PEARL_DAMAGE);
       }
@@ -382,7 +432,7 @@ public class RiftBlink extends SimpleAdaptation<RiftBlink.Config> implements Rif
   }
 
   private boolean isBlinkEligible(PlayerRef player) {
-    if (player.gameMode() != GameMode.SURVIVAL) {
+    if (!player.gameMode().isSurvivalLike()) {
       return false;
     }
     PlayerProfile owner = getPlayer(player);
@@ -404,8 +454,122 @@ public class RiftBlink extends SimpleAdaptation<RiftBlink.Config> implements Rif
     return direct != null && (!AdaptApi.scheduler().isRegionized() || AdaptApi.scheduler().owns(direct)) ? direct.location() : null;
   }
 
-  private boolean isOnCooldown(UUID id) {
-    return pendingBlinks.containsKey(id) || !lastBlink.isReady(id, Math.max(0L, getConfig().cooldownMillis));
+  private boolean isOnCooldown(PlayerRef p) {
+    UUID id = p.uuid();
+    if (pendingBlinks.containsKey(id)) {
+      return true;
+    }
+    return riftwalker(p) != null ? chargesLeft(p) <= 0 : !lastBlink.isReady(id, Math.max(0L, getConfig().cooldownMillis));
+  }
+
+  /** The Rift skill when the player masterworked it, else null. */
+  private @Nullable SkillRift riftwalker(PlayerRef p) {
+    return getSkill() instanceof SkillRift rift && masterworked(p) ? rift : null;
+  }
+
+  /** Blink charges a masterworked player has ready: each spent charge returns one cooldown after it was spent. */
+  private int chargesLeft(PlayerRef p) {
+    SkillRift rift = riftwalker(p);
+    if (rift == null) {
+      return 0;
+    }
+    List<Long> spent = recharging.get(p.uuid());
+    if (spent == null) {
+      return rift.blinkCharges();
+    }
+    long now = System.currentTimeMillis();
+    spent.removeIf((Long readyAt) -> readyAt <= now);
+    return Math.max(0, rift.blinkCharges() - spent.size());
+  }
+
+  /** Books a finished blink: one charge for a masterworked player, the cooldown for everyone else. */
+  private void spendBlink(PlayerRef p) {
+    long cooldownMillis = Math.max(0L, getConfig().cooldownMillis);
+    SkillRift rift = riftwalker(p);
+    if (rift == null) {
+      lastBlink.mark(p.uuid(), cooldownMillis);
+      return;
+    }
+    long now = System.currentTimeMillis();
+    List<Long> spent = recharging.computeIfAbsent(p.uuid(), (UUID id) -> new CopyOnWriteArrayList<>());
+    spent.removeIf((Long readyAt) -> readyAt <= now);
+    spent.add(now + cooldownMillis);
+    HudStatus.charges(p.uuid(), this, Math.max(0, rift.blinkCharges() - spent.size()), rift.blinkCharges(), now, cooldownMillis);
+  }
+
+  /** Capstone: killing a creature your blink crossed gives one charge back. */
+  @Handle(priority = EventPriority.MONITOR)
+  public void on(EntityDeathEvent e) {
+    PlayerRef killer = e.killer();
+    String blinker = e.entity().data().get(BLINKED_BY);
+    if (killer == null || blinker == null || !blinker.equals(killer.uuid().toString()) || !capstone(killer)) {
+      return;
+    }
+    e.entity().data().remove(BLINKED_BY);
+    SkillRift rift = riftwalker(killer);
+    List<Long> spent = recharging.get(killer.uuid());
+    if (rift == null || spent == null) {
+      return;
+    }
+    long now = System.currentTimeMillis();
+    spent.removeIf((Long readyAt) -> readyAt <= now);
+    if (spent.isEmpty()) {
+      return;
+    }
+    spent.remove(Collections.max(spent));
+    HudStatus.charges(killer.uuid(), this, Math.max(0, rift.blinkCharges() - spent.size()), rift.blinkCharges(), now,
+        Math.max(0L, getConfig().cooldownMillis));
+  }
+
+  /** Ticks the predicted blink waits after a blink: a short gap while charges remain, else until one returns. */
+  private double kernelCooldownTicks(PlayerRef p) {
+    long cooldownTicks = Math.max(0L, getConfig().cooldownMillis / 50L);
+    if (riftwalker(p) == null) {
+      return cooldownTicks;
+    }
+    if (chargesLeft(p) > 1) {
+      return Math.min(cooldownTicks, CHARGE_GAP_TICKS);
+    }
+    List<Long> spent = recharging.get(p.uuid());
+    long now = System.currentTimeMillis();
+    long soonest = spent == null ? now : spent.stream().mapToLong(Long::longValue).min().orElse(now);
+    return Math.max(CHARGE_GAP_TICKS, Math.min(cooldownTicks, (soonest - now) / 50L));
+  }
+
+  /** Masterwork perk: creatures on the line a blink crossed take damage and glow. */
+  private void strikeLine(PlayerRef p, Loc origin, Loc arrival) {
+    SkillRift rift = riftwalker(p);
+    if (rift == null || !origin.sameWorld(arrival)) {
+      return;
+    }
+    Vec3 start = origin.position();
+    Vec3 line = arrival.position().subtract(start);
+    double length = line.length();
+    if (length < 1.0E-3D) {
+      return;
+    }
+    Vec3 middle = start.add(line.multiply(0.5D));
+    double reach = (length * 0.5D) + LINE_WIDTH;
+    for (EntityRef entity : origin.world().nearbyEntities(middle, reach, reach, reach)) {
+      if (!(entity instanceof LivingRef living) || living.uuid().equals(p.uuid()) || !canDamageTarget(p, living)) {
+        continue;
+      }
+      Vec3 offset = living.location().position().subtract(start);
+      double along = Math.max(0D, Math.min(length, offset.dot(line) / length));
+      if (offset.subtract(line.multiply(along / length)).lengthSquared() > LINE_WIDTH * LINE_WIDTH) {
+        continue;
+      }
+      AdaptApi.scheduler().runEntity(living, () -> {
+        if (!living.isValid() || living.isDead()) {
+          return;
+        }
+        if (capstone(p)) {
+          living.data().set(BLINKED_BY, p.uuid().toString());
+        }
+        living.damage(rift.blinkLineDamage(), p);
+        living.addEffect(EffectInstance.of(GLOWING, rift.blinkGlowTicks(), 0).withAmbient(true).withParticles(false));
+      });
+    }
   }
 
   private Vec3 movementDirection(PlayerRef player) {
@@ -424,9 +588,14 @@ public class RiftBlink extends SimpleAdaptation<RiftBlink.Config> implements Rif
     return Double.isFinite(distance) ? Math.max(0D, Math.min(128D, distance)) : 0D;
   }
 
+  /** The damage a blink deals its own player: none once Rift is masterworked. */
+  private double selfDamage(PlayerRef p) {
+    return riftwalker(p) != null ? 0D : getPearlDamage(getActiveLevel(p));
+  }
+
   private double getPearlDamage(int level) {
     return calculatePearlDamage(
-        level,
+        costLevel(level),
         getConfig().pearlDamageBase,
         getConfig().pearlDamageReductionPerLevel,
         getConfig().minimumPearlDamage
@@ -435,7 +604,7 @@ public class RiftBlink extends SimpleAdaptation<RiftBlink.Config> implements Rif
 
   private void attemptBlink(PlayerRef p, Vec3 direction, EntityDamageByEntityEvent incomingAttack) {
     UUID id = p.uuid();
-    if (isOnCooldown(id)) {
+    if (isOnCooldown(p)) {
       return;
     }
 
@@ -446,7 +615,8 @@ public class RiftBlink extends SimpleAdaptation<RiftBlink.Config> implements Rif
 
     boolean started = false;
     try {
-      started = startBlink(p, direction, incomingAttack, ticket);
+      LivingRef swapTarget = incomingAttack == null ? swapTarget(p) : null;
+      started = swapTarget != null ? startSwap(p, swapTarget, ticket) : startBlink(p, direction, incomingAttack, ticket);
     } catch (RuntimeException failure) {
       AdaptApi.log().error("RiftBlink failed", failure);
       AdaptApi.log().error("Rift Blink failed to prepare a destination for " + id + ".", null);
@@ -460,7 +630,7 @@ public class RiftBlink extends SimpleAdaptation<RiftBlink.Config> implements Rif
   private boolean startBlink(PlayerRef p, Vec3 direction, EntityDamageByEntityEvent incomingAttack, UUID ticket) {
     UUID id = p.uuid();
     Loc origin = p.location();
-    Loc destination = RiftBlinkPath.find(p, direction, new RiftBlinkPath.Shape(getBlinkDistance(getLevel(p)),
+    Loc destination = RiftBlinkPath.find(p, direction, new RiftBlinkPath.Shape(getBlinkDistance(getActiveLevel(p)),
         getConfig().minBlinkDistance,
         (double verticalAim) -> phaseForDirection(getConfig().allowPhasing, preference(p, PHASING), p.isSneaking(), verticalAim),
         preference(p, TARGETING), preference(p, LANDING), getConfig().groundSnapDepth, getConfig().verticalSearchHeight));
@@ -479,12 +649,12 @@ public class RiftBlink extends SimpleAdaptation<RiftBlink.Config> implements Rif
     if (destination == null) {
       return false;
     }
-    if (!RiftBlinkPath.validCandidate(p, origin, destination, getBlinkDistance(getLevel(p)), getConfig().minBlinkDistance)
+    if (!RiftBlinkPath.validCandidate(p, origin, destination, getBlinkDistance(getActiveLevel(p)), getConfig().minBlinkDistance)
         || !canInteract(p, destination) || !checkRegion(p, destination)) {
       return false;
     }
 
-    BlinkOperation operation = new BlinkOperation(id, ticket, origin, destination, carry, getPearlDamage(getLevel(p)), attack);
+    BlinkOperation operation = new BlinkOperation(id, ticket, origin, destination, carry, selfDamage(p), attack);
     departFx(this, p, operation.origin(), operation.requestedDestination());
 
     CompletableFuture<Boolean> teleport;
@@ -509,6 +679,69 @@ public class RiftBlink extends SimpleAdaptation<RiftBlink.Config> implements Rif
     return true;
   }
 
+  private boolean hasFreshSwapTag(PlayerRef p) {
+    SwapTag tag = swapTags.get(p.uuid());
+    return tag != null && tag.expiresAt() >= System.currentTimeMillis() && masterworked(p);
+  }
+
+  /** The tagged creature when the tag is fresh, alive, within blink reach and still allowed; clears the tag. */
+  private @Nullable LivingRef swapTarget(PlayerRef p) {
+    SwapTag tag = swapTags.remove(p.uuid());
+    if (tag == null || tag.expiresAt() < System.currentTimeMillis() || !masterworked(p)) {
+      return null;
+    }
+    LivingRef target = tag.target();
+    if (!target.isValid() || target.isDead() || !AdaptApi.scheduler().owns(target)
+        || !target.location().sameWorld(p.location())
+        || target.location().distance(p.location()) > getBlinkDistance(getActiveLevel(p)) || !swappable(p, target)) {
+      return null;
+    }
+    return target;
+  }
+
+  /** Creatures only, never players, tamed pets of the caster or protected friendlies; PvE and region allowed at both ends. */
+  private boolean swappable(PlayerRef p, LivingRef target) {
+    if (target instanceof PlayerRef || target.uuid().equals(p.uuid()) || isProtectedFriendly(p, target)
+        || p.uuid().equals(target.tameOwner())) {
+      return false;
+    }
+    Loc there = target.location();
+    Loc here = p.location();
+    return canPVE(p, there) && canPVE(p, here) && canInteract(p, there) && checkRegion(p, there);
+  }
+
+  /** Blinks into the tagged creature's spot and sends it to the caster's, booked and paid as a normal blink. */
+  private boolean startSwap(PlayerRef p, LivingRef target, UUID ticket) {
+    Loc origin = p.location();
+    Loc destination = Integrations.announceTeleport(p, this, origin,
+        target.location().withRotation(origin.yaw(), origin.pitch())).orElse(null);
+    if (destination == null) {
+      return false;
+    }
+    BlinkOperation operation = new BlinkOperation(p.uuid(), ticket, origin, destination, new Vec3(0D, 0D, 0D),
+        selfDamage(p), null);
+    departFx(this, p, origin, destination);
+    RiftFidelity.clearMark(p, SWAP_MARK);
+    CompletableFuture<Boolean> teleport;
+    try {
+      RiftTeleports.blinking(p, destination);
+      teleport = p.teleport(destination, TeleportCause.PLUGIN);
+    } catch (RuntimeException exception) {
+      AdaptApi.log().error("RiftBlink failed", exception);
+      return false;
+    }
+    if (teleport == null) {
+      return false;
+    }
+    teleport.whenComplete((Boolean success, Throwable failure) -> {
+      if (failure == null && Boolean.TRUE.equals(success)) {
+        AdaptApi.scheduler().runEntity(target, () -> target.teleport(origin, TeleportCause.PLUGIN));
+      }
+      finishBlink(p, operation, success, failure);
+    });
+    return true;
+  }
+
   private void finishBlink(PlayerRef p, BlinkOperation operation, Boolean success, Throwable failure) {
     if (failure != null) {
       AdaptApi.log().error("RiftBlink failed", failure);
@@ -530,7 +763,8 @@ public class RiftBlink extends SimpleAdaptation<RiftBlink.Config> implements Rif
         return;
       }
 
-      lastBlink.mark(operation.playerId(), Math.max(0L, getConfig().cooldownMillis));
+      spendBlink(p);
+      strikeLine(p, operation.origin(), p.location());
       awardUsageBaselineXp(p, getLevel(p));
       if (getActiveSiblingLevel(p, Id.adapt("rift/resist")) > 0) {
         RiftResist.riftResistStackAdd(this, p, 10, 5);
@@ -726,6 +960,8 @@ public class RiftBlink extends SimpleAdaptation<RiftBlink.Config> implements Rif
     boolean allowPhasing = true;
     @ConfigDoc(value = "Maximum extra blocks searched upward for a landing when verticality is preferred, bounded from 0 to 16.", impact = "Higher values allow higher visible ledges within the normal blink range.")
     int verticalSearchHeight = 6;
+    @ConfigDoc(value = "How long a sneak-hit swap tag waits for the next blink, in milliseconds, for a player who masterworked Rift.", impact = "Higher values keep the tag longer.")
+    long masterworkSwapTagMillis = 30000;
 
     public Config() {
       baseCost = 7;
@@ -745,6 +981,9 @@ public class RiftBlink extends SimpleAdaptation<RiftBlink.Config> implements Rif
   public enum ReactiveDirection { LOOK, AWAY_FROM_ATTACKER, MOMENTUM }
 
   private record MotionSample(double x, double y, double z, int tick) { }
+
+  private record SwapTag(LivingRef target, long expiresAt) {
+  }
 
   private record PendingAttack(UUID ticket, EntityDamageEvent hit, double damage) {
   }

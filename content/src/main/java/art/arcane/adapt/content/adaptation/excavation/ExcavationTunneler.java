@@ -58,10 +58,8 @@ public class ExcavationTunneler extends SimpleAdaptation<ExcavationTunneler.Conf
   public static final PlayerPreference<ExcavationPreferences.Materials> MATERIALS = ExcavationPreferences.materials("materials", Text.key("adapt.excavation.preferences.excavationtunneler.materials"));
   public static final PlayerPreference<CommonPreferences.Scale> BLOCKS = CommonPreferences.scale("block-limit", Text.key("adapt.excavation.preferences.excavationtunneler.block-limit"));
 
-  private final ExcavationPlane plane = new ExcavationPlane(this, (PlayerRef player, List<BlockRef> carved) -> {
-    addStat(player, "excavation.tunneler.blocks-tunneled", carved.size());
-    xp(player, carved.size() * getConfig().xpPerBonusBlock);
-  });
+  private final ExcavationPlane plane = new ExcavationPlane(this, this::carved);
+  private final ExcavationPlane widePlane = new ExcavationPlane(this, 2, this::carved);
 
   public ExcavationTunneler() {
     super(ID);
@@ -72,11 +70,16 @@ public class ExcavationTunneler extends SimpleAdaptation<ExcavationTunneler.Conf
         .icon(Id.minecraft("iron_shovel"))
         .key("challenge_excavation_tunneler_10k")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
     registerMilestone("challenge_excavation_tunneler_10k", "excavation.tunneler.blocks-tunneled", 10000, 600);
   }
 
+
+  private void carved(PlayerRef player, List<BlockRef> carved) {
+    addStat(player, "excavation.tunneler.blocks-tunneled", carved.size());
+    xp(player, carved.size() * getConfig().xpPerBonusBlock);
+  }
 
   @Override
   public List<PlayerPreference<?>> getPlayerPreferences() {
@@ -114,9 +117,11 @@ public class ExcavationTunneler extends SimpleAdaptation<ExcavationTunneler.Conf
     }
 
     int level = context.level();
-    int bonus = Math.max(1, (int) Math.floor(getBonusBlocks(level) * preference(p, BLOCKS).multiplier()));
-    plane.carve(p, e.block(), bonus, getConfig().durabilityCostPerBonusBlock,
-        (Id type) -> preference(p, MATERIALS).allows(type));
+    boolean masterworked = masterworked(p);
+    int blocks = masterworked ? getMasterworkBonusBlocks(level) : getBonusBlocks(level);
+    int bonus = Math.max(1, (int) Math.floor(blocks * preference(p, BLOCKS).multiplier()));
+    (masterworked ? widePlane : plane).carve(p, e.block(), bonus, getConfig().durabilityCostPerBonusBlock,
+        (Id type) -> preference(p, MATERIALS).allows(type), Groundbreaker.struckFace(this, p, e.block()));
   }
 
   private boolean isShovelable(Id type) {
@@ -125,6 +130,11 @@ public class ExcavationTunneler extends SimpleAdaptation<ExcavationTunneler.Conf
 
   public int getBonusBlocks(int level) {
     return Math.max(1, Math.min(8, (int) Math.floor(getLevelPercent(level) * getConfig().bonusBlocksMax)));
+  }
+
+  /** Bonus blocks of the masterworked 5 by 5 face: the level's share of the 24 around the dug block. */
+  private int getMasterworkBonusBlocks(int level) {
+    return Math.max(1, Math.min(24, (int) Math.floor(getLevelPercent(level) * getConfig().masterworkBonusBlocksMax)));
   }
 
 
@@ -161,6 +171,8 @@ public class ExcavationTunneler extends SimpleAdaptation<ExcavationTunneler.Conf
     int durabilityCostPerBonusBlock = 1;
     @ConfigDoc(value = "Controls Xp Per Bonus Block for the Excavation Tunneler adaptation.", impact = "Higher values usually increase intensity, limits, or frequency; lower values reduce it.")
     double xpPerBonusBlock = 1.5;
+    @ConfigDoc(value = "Bonus blocks at maximum level while the skill is masterworked, carving up to a 5 by 5 face.", impact = "Higher values carve more of the face, up to all 24 blocks around the dug one.")
+    double masterworkBonusBlocksMax = 24;
 
     public Config() {
       baseCost = 5;

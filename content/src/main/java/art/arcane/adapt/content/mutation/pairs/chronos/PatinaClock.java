@@ -12,6 +12,8 @@ import art.arcane.adapt.api.mutation.BlockUse;
 import art.arcane.adapt.api.mutation.MutationSlot;
 import art.arcane.adapt.api.mutation.Outcome;
 import art.arcane.adapt.api.text.Format;
+import art.arcane.adapt.api.world.UseDebounce;
+import art.arcane.adapt.content.adaptation.chronos.ChronosTimeInABottle;
 import art.arcane.adapt.content.mutation.pairs.PairAbility;
 import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.adapt.platform.event.EventPriority;
@@ -33,6 +35,7 @@ public final class PatinaClock extends AuraPulse<PatinaClock.Config> {
 
   public PatinaClock(MutationSlot slot) {
     super(slot, Config.class, Id.minecraft("copper_block"), 5000L);
+    requires(ChronosTimeInABottle.ID);
   }
 
   @Override
@@ -55,7 +58,7 @@ public final class PatinaClock extends AuraPulse<PatinaClock.Config> {
     BlockRef clicked = e.clickedBlock();
     if (e.isCancelled() || e.action() != InteractAction.RIGHT_CLICK_BLOCK || clicked == null || e.hand() == null
         || !ages(clicked) || AuraKit.stored(player, e.hand()) < getConfig().bottleSeconds
-        || getActiveLevel(player) <= 0 || !AuraKit.bottles(player)) {
+        || getActiveLevel(player) <= 0 || !AuraKit.bottles(player) || !UseDebounce.mayUse(e)) {
       return;
     }
     if (fire(player, null, clicked.location(), false, new Copper(List.of(clicked), true))) {

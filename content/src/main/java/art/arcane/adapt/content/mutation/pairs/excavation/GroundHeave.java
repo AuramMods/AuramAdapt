@@ -2,6 +2,7 @@ package art.arcane.adapt.content.mutation.pairs.excavation;
 
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
+import art.arcane.adapt.api.content.ReceiveCancelledEvents;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.FxArgs;
 import art.arcane.adapt.api.fx.FxEmitter;
@@ -12,6 +13,7 @@ import art.arcane.adapt.api.mutation.BlockUse;
 import art.arcane.adapt.api.mutation.MutationSlot;
 import art.arcane.adapt.api.mutation.Outcome;
 import art.arcane.adapt.api.text.Format;
+import art.arcane.adapt.content.adaptation.excavation.ExcavationEarthMover;
 import art.arcane.adapt.content.adaptation.excavation.ExcavationFidelity;
 import art.arcane.adapt.content.fx.TradeLooks;
 import art.arcane.adapt.content.mutation.pairs.PairAbility;
@@ -28,14 +30,15 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Excavation leading Agility, third ability: Earth Mover aimed at the ground under your own feet throws you up and
- * forward like a Super Jump. Soft Fall covers the landing on soft ground. The wave still goes out around you, since
- * the ability rides Earth Mover's gesture rather than replacing it.
+ * forward like a Super Jump. Soft Fall covers the landing on soft ground. A heave takes the click, so Burrow and
+ * Landshaper's slam leave it alone.
  */
 public final class GroundHeave extends PairAbility<GroundHeave.Config> {
   private static final double GRAVITY = 0.08D;
 
   public GroundHeave(MutationSlot slot) {
     super(slot, Config.class, Id.minecraft("piston"));
+    requires(ExcavationEarthMover.ID);
   }
 
   @Override
@@ -43,21 +46,22 @@ public final class GroundHeave extends PairAbility<GroundHeave.Config> {
     statLore(v, Format.f(byLevel(getConfig().heightByLevel, level), 0), 1);
   }
 
-  @Handle(priority = EventPriority.HIGH, ignoreCancelled = false)
+  @ReceiveCancelledEvents
+  @Handle(priority = EventPriority.HIGH)
   public void on(PlayerInteractEvent e) {
-    if (Launches.clicked(e)) {
-      heave(e.player(), e.clickedBlock());
+    if (Launches.clicked(e) && heave(e.player(), e.clickedBlock())) {
+      e.setCancelled(true);
     }
   }
 
-  private void heave(PlayerRef player, @Nullable BlockRef clicked) {
+  private boolean heave(PlayerRef player, @Nullable BlockRef clicked) {
     if (getActiveLevel(player) <= 0 || player.location().pitch() < getConfig().minPitch || !player.isOnGround()) {
-      return;
+      return false;
     }
     if (clicked != null && (clicked.x() != player.location().blockX() || clicked.z() != player.location().blockZ())) {
-      return;
+      return false;
     }
-    fire(player, null, player.location(), false);
+    return fire(player, null, player.location(), false);
   }
 
   @Override

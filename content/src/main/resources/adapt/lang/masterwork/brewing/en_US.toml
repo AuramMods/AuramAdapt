@@ -1,0 +1,53 @@
+# Masterwork text of brewing: [skill.brewing] masterwork_perk and masterwork_capstone, the names of its Masteries
+# ([skill.brewing.mastery_perk] <mastery> is a Mastery's joint effect), and [brewing.<adaptation>] masterwork
+
+[skill.brewing]
+masterwork_perk = "Volatile Mix: a splash or lingering potion you brewed that lands on a creature under a different brew of yours sets both off. Both spread {radius} blocks and act one level stronger for {time}."
+masterwork_capstone = "Two of the same brew on one target also burst: {radius} blocks, {levels} level stronger."
+
+[skill.brewing.mastery]
+poisoners_rack = "Poisoner's Rack"
+tonic_rack = "Tonic Rack"
+
+[skill.brewing.mastery_perk]
+poisoners_rack = "Splash potions of the six harmful brews leave a {radius}-block cloud for {time}."
+tonic_rack = "Every tonic you drink except Saturation lasts {share} longer."
+
+[brewing.lingering]
+masterwork = "Drinking your own brew while its effect still runs adds the new time to what is left."
+
+[brewing.super_heated]
+masterwork = "Soul fire, lit campfires and magma blocks touching the stand count as heat."
+
+[brewing.darkness]
+masterwork = "A Darkness splash you brewed no longer darkens you."
+
+[brewing.haste]
+masterwork = "Your strong Haste brew keeps the full length of the normal brew."
+
+[brewing.absorption]
+masterwork = "Your Absorption brews come out one level stronger at the same length."
+
+[brewing.fatigue]
+masterwork = "A Fatigue splash you brewed also stops what it hits from jumping and strips its sprint buildup."
+
+[brewing.hunger]
+masterwork = "A Hunger splash you brewed also empties the saturation of players it hits."
+
+[brewing.nausea]
+masterwork = "Mobs hit by a Nausea splash you brewed stumble off in a random direction."
+
+[brewing.blindness]
+masterwork = "Mobs hit by a Blindness splash you brewed lose their target."
+
+[brewing.resistance]
+masterwork = "Drinking your own Resistance brew clears Blindness, Darkness, Wither, Fatigue, Hunger and Nausea."
+
+[brewing.health_boost]
+masterwork = "Drinking your own Life brew fills the extra hearts it adds right away."
+
+[brewing.decay]
+masterwork = "A mob that dies withered by your Decay splash passes its remaining wither to the nearest mob."
+
+[brewing.saturation]
+masterwork = "Drinking your own Saturation brew also clears Hunger."

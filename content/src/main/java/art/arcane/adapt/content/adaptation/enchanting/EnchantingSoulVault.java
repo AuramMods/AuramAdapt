@@ -15,7 +15,6 @@ import art.arcane.adapt.platform.entity.PlayerInventoryRef;
 import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.adapt.platform.event.player.PlayerDeathEvent;
 import art.arcane.adapt.platform.item.ItemRef;
-import art.arcane.adapt.platform.value.Id;
 import art.arcane.adapt.platform.value.Loc;
 import org.jetbrains.annotations.Nullable;
 
@@ -34,7 +33,6 @@ import java.util.function.BooleanSupplier;
  * returns it on respawn or join. State lives in the owning adaptation's player storage.
  */
 public final class EnchantingSoulVault {
-  public static final Id ANVIL = Id.minecraft("anvil");
   private static final DataKey<String> TOKEN_KEY = DataKey.adapt("soul-link-token", DataCodecs.STRING);
   private static final String TOKEN_STORAGE_KEY = "soul-link-token";
   private static final String LAST_MARK_STORAGE_KEY = "soul-link-last-mark";
@@ -45,6 +43,7 @@ public final class EnchantingSoulVault {
   private final Feedback feedback;
   private final Set<UUID> pendingRestores = ConcurrentHashMap.newKeySet();
   private final Map<UUID, Loc> deathSpots = new ConcurrentHashMap<>();
+  private final Map<UUID, Integer> refusedSaves = new ConcurrentHashMap<>();
 
   public EnchantingSoulVault(Adaptation<?> owner, Feedback feedback) {
     this.owner = owner;
@@ -154,6 +153,7 @@ public final class EnchantingSoulVault {
 
     if (p.level() - cost < reserve) {
       e.drops().add(found);
+      refusedSaves.put(p.uuid(), cost + reserve);
       feedback.refused(p.location().add(0, 1.0D, 0));
       return;
     }
@@ -184,9 +184,16 @@ public final class EnchantingSoulVault {
     feedback.saved(p);
   }
 
-  public void restorePending(PlayerRef p) {
+  /** Returns a saved item on respawn or join; {@code toHand} puts it in an empty main hand instead of any free slot. */
+  public void restorePending(PlayerRef p, boolean toHand) {
     if (!p.isOnline()) {
       return;
+    }
+
+    Integer needed = refusedSaves.remove(p.uuid());
+    if (needed != null) {
+      HudStatus.show(p, TextFormat.RED + Text.key("adapt.enchanting.soul_link.failed")
+          .withMarkup("levels", String.valueOf(needed)).resolve());
     }
 
     String encoded = owner.getStorageString(p, PENDING_STORAGE_KEY, null);
@@ -208,7 +215,7 @@ public final class EnchantingSoulVault {
       return;
     }
 
-    if (!AdaptApi.scheduler().runEntity(p, () -> returnSaved(p, saved, encoded), 2)) {
+    if (!AdaptApi.scheduler().runEntity(p, () -> returnSaved(p, saved, encoded, toHand), 2)) {
       pendingRestores.remove(playerId);
     }
   }
@@ -216,14 +223,16 @@ public final class EnchantingSoulVault {
   public void forget(UUID playerId) {
     pendingRestores.remove(playerId);
     deathSpots.remove(playerId);
+    refusedSaves.remove(playerId);
   }
 
   public void clear() {
     pendingRestores.clear();
     deathSpots.clear();
+    refusedSaves.clear();
   }
 
-  private void returnSaved(PlayerRef p, ItemRef saved, String encoded) {
+  private void returnSaved(PlayerRef p, ItemRef saved, String encoded, boolean toHand) {
     try {
       // A player who rejoins on the death screen is still dead; delivering now would lose the item on respawn.
       if (!p.isOnline() || p.isDead() || !encoded.equals(owner.getStorageString(p, PENDING_STORAGE_KEY, null))) {
@@ -237,9 +246,13 @@ public final class EnchantingSoulVault {
         if (died != null && died.sameWorld(p.location())) {
           EnchantingCues.flyIn(saved, died, p);
         }
-        List<ItemRef> overflow = p.inventory().addItem(saved);
-        for (ItemRef item : overflow) {
-          droppedItems.add(p.world().dropItemNaturally(p.location().position(), item));
+        if (toHand && p.inventory().mainHand().isEmpty()) {
+          p.inventory().setMainHand(saved);
+        } else {
+          List<ItemRef> overflow = p.inventory().addItem(saved);
+          for (ItemRef item : overflow) {
+            droppedItems.add(p.world().dropItemNaturally(p.location().position(), item));
+          }
         }
 
         if (!owner.setStorage(p, PENDING_STORAGE_KEY, null)) {

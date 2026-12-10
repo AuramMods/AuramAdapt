@@ -18,6 +18,7 @@
 
 package art.arcane.adapt.content.adaptation.architect;
 
+import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.fx.FxCue;
 import art.arcane.adapt.api.fx.FxEmitter;
 import java.util.function.Predicate;
@@ -25,6 +26,7 @@ import org.jetbrains.annotations.Nullable;
 import art.arcane.adapt.content.fx.Looks;
 import art.arcane.adapt.content.input.BindingRoute;
 import art.arcane.adapt.content.skill.ArchitectDeclarations;
+import art.arcane.adapt.api.hud.HudStatus;
 import art.arcane.adapt.api.input.Subscription;
 import art.arcane.adapt.api.advancement.AdaptAdvancement;
 import art.arcane.adapt.api.config.ConfigDescription;
@@ -43,6 +45,7 @@ import art.arcane.adapt.api.text.Text;
 import art.arcane.adapt.api.text.TextFormat;
 import art.arcane.adapt.platform.advancement.AdvancementFrame;
 import art.arcane.adapt.platform.advancement.AdvancementVisibility;
+import art.arcane.adapt.content.adaptation.crafting.PortableStations;
 import art.arcane.adapt.platform.entity.CraftingStation;
 import art.arcane.adapt.platform.entity.Hand;
 import art.arcane.adapt.platform.entity.PlayerInventoryRef;
@@ -73,12 +76,12 @@ public class ArchitectStonecutterSavant extends SimpleAdaptation<ArchitectStonec
         .icon(Id.minecraft("stonecutter"))
         .key("challenge_architect_stonecutter_savant_50")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("stonecutter"))
             .key("challenge_architect_stonecutter_savant_500")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_architect_stonecutter_savant_50", "architect.stonecutter-savant.uses", 50, 300);
@@ -135,7 +138,11 @@ public class ArchitectStonecutterSavant extends SimpleAdaptation<ArchitectStonec
 
   private void open(PlayerRef p, @Nullable Predicate<PlayerRef> requirement) {
     PlayerInventoryRef inventory = p.inventory();
-    if (!hasStonecutter(inventory) || (BindingRoute.inputOn(this, p, OFFHAND) && !STONECUTTER.equals(inventory.offHand().type()))) {
+    boolean offhandOnly = getConfig().requireOffhand || BindingRoute.inputOn(this, p, OFFHAND);
+    if (!(hasStonecutter(inventory) || (masterworked(p) && carriesPacked(p))) || (offhandOnly && !STONECUTTER.equals(inventory.offHand().type()))) {
+      if (getActiveLevel(p) > 0) {
+        HudStatus.show(p, this, Text.key(offhandOnly ? "adapt.architect.stonecutter_savant.needs_offhand" : "adapt.architect.stonecutter_savant.needs"));
+      }
       return;
     }
     if (resolveInteractContext(p, p.location(), requirement) == null) {
@@ -143,7 +150,7 @@ public class ArchitectStonecutterSavant extends SimpleAdaptation<ArchitectStonec
     }
 
     withPlayerThread(p, () -> {
-      p.openStation(CraftingStation.STONECUTTER);
+      PortableStations.openWindow(this, p, CraftingStation.STONECUTTER);
       cue(p.location(), FxCue.of(ArchitectDeclarations.Cues.SAVANT_BLADE), FxPriority.GAMEPLAY, FxKind.AESTHETIC, p, (FxEmitter fallback) -> {
         Looks.gatherRig(this, p.location(), 0.7D, 1.6D, 10, fallback.color(), FxKind.AESTHETIC, p);
         fallback.chord(Sounds.BLOCK_GRINDSTONE_USE, 0.8f, 1.4f, Sounds.BLOCK_STONE_PLACE, 0.4f, 0.8f);
@@ -159,6 +166,13 @@ public class ArchitectStonecutterSavant extends SimpleAdaptation<ArchitectStonec
     }
 
     return !getConfig().requireOffhand && inventory.contains(STONECUTTER, 1);
+  }
+
+  /** Masterwork: a stonecutter packed in a shulker box, bundle or backpack the player carries also counts. */
+  private boolean carriesPacked(PlayerRef p) {
+    ArchitectSupplyLine supply = ArchitectBuilds.find(ArchitectSupplyLine.ID, ArchitectSupplyLine.class);
+    return !getConfig().requireOffhand && supply != null
+        && supply.carried(p, AdaptApi.platform().host().items().create(STONECUTTER, 1)) > 0;
   }
 
   @ConfigDescription("Sneak-punch the air with an empty hand while carrying a stonecutter to open it anywhere.")

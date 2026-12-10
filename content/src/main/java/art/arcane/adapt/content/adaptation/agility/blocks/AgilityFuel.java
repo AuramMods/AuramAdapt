@@ -34,7 +34,7 @@ public class AgilityFuel extends FuelBlock<AgilityFuel.Config> {
     double dx = to.x() - from.x();
     double dz = to.z() - from.z();
     double stride = getConfig().minStride;
-    if ((dx * dx) + (dz * dz) < stride * stride || !from.sameWorld(to)) {
+    if ((dx * dx) + (dz * dz) < stride * stride || !from.sameWorld(to) || e.player().vehicle() != null) {
       return;
     }
     lastStride.put(e.player().uuid(), System.currentTimeMillis());
@@ -60,7 +60,12 @@ public class AgilityFuel extends FuelBlock<AgilityFuel.Config> {
     return true;
   }
 
-  @ConfigDescription("Your momentum and 2 points of hunger (you stop).")
+  @Override
+  public Map<String, String> phraseValues() {
+    return Map.of("hunger", String.valueOf(getConfig().hunger));
+  }
+
+  @ConfigDescription("Your momentum while moving on foot and 2 points of hunger (you stop).")
   public static class Config extends FuelBlock.Config {
     @ConfigDoc(value = "Shortest horizontal step in one movement, in blocks, that counts as moving.", impact = "Higher values ask for a faster pace before momentum can be spent.")
     double minStride = 0.03D;

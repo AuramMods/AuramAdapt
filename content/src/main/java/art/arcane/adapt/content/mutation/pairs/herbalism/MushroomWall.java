@@ -59,6 +59,7 @@ public final class MushroomWall extends PairAbility<MushroomWall.Config> {
 
   public MushroomWall(MutationSlot slot) {
     super(slot, Config.class, Id.minecraft("red_mushroom_block"));
+    requires(HerbalismSporeBloom.ID);
   }
 
   @Override
@@ -162,7 +163,7 @@ public final class MushroomWall extends PairAbility<MushroomWall.Config> {
     walls.on(e);
   }
 
-  @Handle(priority = EventPriority.HIGHEST)
+  @Handle(priority = EventPriority.LOWEST)
   public void on(BlockBreakEvent e) {
     walls.on(e);
   }

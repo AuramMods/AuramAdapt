@@ -17,6 +17,7 @@ import art.arcane.adapt.api.mutation.BlockUse;
 import art.arcane.adapt.api.mutation.MutationSlot;
 import art.arcane.adapt.api.mutation.Outcome;
 import art.arcane.adapt.api.text.Format;
+import art.arcane.adapt.content.adaptation.agility.upgraded.Untouchable;
 import art.arcane.adapt.content.declare.AdaptIds;
 import art.arcane.adapt.content.mutation.pairs.PairAbility;
 import art.arcane.adapt.platform.entity.ArmorStandStyle;
@@ -42,6 +43,7 @@ public final class TuckAndVanish extends PairAbility<TuckAndVanish.Config> {
 
   public TuckAndVanish(MutationSlot slot) {
     super(slot, Config.class, Id.minecraft("leather_helmet"));
+    requires(Untouchable.ID);
   }
 
   @Override
@@ -70,7 +72,8 @@ public final class TuckAndVanish extends PairAbility<TuckAndVanish.Config> {
     int ticks = (int) byLevel(getConfig().unseenTicksByLevel, use.level());
     if (DecoyPort.current().available()) {
       Optional<Decoy> shadow = DecoyPort.current().spawn(player, player.location(), DecoySpec.builder(AdaptIds.EntityStyles.SHADOW_DECOY)
-          .lifetimeTicks(ticks).mimicEquipment().lureRadius(getConfig().hunterRadius).hitsToBreak(3).build());
+          .lifetimeTicks(ticks).mimicEquipment().lureRadius(getConfig().hunterRadius, (MobRef mob) -> hunts(mob, player))
+          .hitsToBreak(3).build());
       if (shadow.isPresent()) {
         shadow.get().entity().setVelocity(player.velocity());
         retarget(player, shadow.get().entity());
@@ -101,6 +104,12 @@ public final class TuckAndVanish extends PairAbility<TuckAndVanish.Config> {
         mob.setTarget(decoy instanceof LivingRef living ? living : null);
       }
     }
+  }
+
+  /** Whether {@code mob} hunts {@code player}: the hunters the decoy draws, as the roll turns them on it. */
+  public static boolean hunts(MobRef mob, PlayerRef player) {
+    LivingRef target = mob.target();
+    return target != null && target.uuid().equals(player.uuid());
   }
 
   @ConfigDescription("A roll leaves a decoy behind and hides you while hunters go for it.")

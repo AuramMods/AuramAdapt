@@ -55,7 +55,9 @@ import art.arcane.adapt.platform.value.Id;
 import art.arcane.adapt.platform.value.Loc;
 import art.arcane.adapt.platform.value.Rgb;
 import art.arcane.adapt.platform.value.Vec3;
+import art.arcane.adapt.platform.world.Environment;
 import art.arcane.adapt.platform.world.WorldRef;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Arrays;
 import java.util.List;
@@ -67,9 +69,9 @@ public class DiscoveryCartographerPulse extends SimpleAdaptation<DiscoveryCartog
   public static final PlayerPreference<DiscoveryPreferences.Palette> COLOR = DiscoveryPreferences.palette("color", Text.key("adapt.discovery.preferences.discoverycartographerpulse.color"));
   public static final PlayerPreference<CommonPreferences.Toggle> LINE = CommonPreferences.toggle("direction-line", Text.key("adapt.discovery.preferences.discoverycartographerpulse.direction-line"), CommonPreferences.Toggle.ON);
 
-  /** Every structure type the pulse can lock onto: one per structure choice, Jigsaw for the default. */
+  /** Every structure type the pulse can lock onto: one per structure choice, which covers each dimension's default. */
   public static final List<Id> SEARCHED_TYPES = Arrays.stream(DiscoveryPreferences.Structures.values())
-      .map(DiscoveryCartographerPulse::searchedType).distinct().toList();
+      .map((DiscoveryPreferences.Structures choice) -> searchedType(choice, Environment.NORMAL)).distinct().toList();
   private static final int MAX_SEARCH_RADIUS_CHUNKS = 96;
   private static final Id COMPASS = Id.minecraft("compass");
   private static final Id LINE_BLOCK = Id.minecraft("cyan_stained_glass");
@@ -84,12 +86,12 @@ public class DiscoveryCartographerPulse extends SimpleAdaptation<DiscoveryCartog
         .icon(Id.minecraft("compass"))
         .key("challenge_discovery_cartographer_100")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("filled_map"))
             .key("challenge_discovery_cartographer_1k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_discovery_cartographer_100", "discovery.cartographer-pulse.pulses", 100, 300);
@@ -157,14 +159,16 @@ public class DiscoveryCartographerPulse extends SimpleAdaptation<DiscoveryCartog
       return;
     }
 
-    Loc target = locateNearestStructure(p, p.world(), p.location(), getSearchRange(level));
+    int range = masterworked(p) ? (int) Math.round(getSearchRange(level) * getConfig().masterworkSearchRangeMultiplier)
+        : getSearchRange(level);
+    Loc target = locateNearestStructure(p, p.world(), p.location(), range);
     cooldowns.mark(p.uuid(), cooldownMillis);
     if (target == null) {
       cue(p.eyeLocation(), new FxCue(DiscoveryDeclarations.CUE_MAP_FIZZLE, FxArgs.builder().id("sound", Sounds.BLOCK_NOTE_BLOCK_BASS)
               .number("pitch", 0.5D).build()), FxPriority.TRANSITION, FxKind.FUNCTIONAL, p, (FxEmitter fallback) -> fallback
           .particle(Particles.SMOKE, 2, 0, 0, 0, 0.05, 0.01)
           .sound(Sounds.BLOCK_NOTE_BLOCK_BASS, 0.5F, 0.5F));
-      report(p, TextFormat.GRAY, Text.key("adapt.discovery.cartographer_pulse.not_found").withMarkup("range", Format.f(getSearchRange(level))));
+      report(p, TextFormat.GRAY, Text.key("adapt.discovery.cartographer_pulse.not_found").withMarkup("range", Format.f(range)));
       return;
     }
 
@@ -219,11 +223,14 @@ public class DiscoveryCartographerPulse extends SimpleAdaptation<DiscoveryCartog
     }
   }
 
+  /** Lets the player pulse again at once. */
+  public void clearCooldown(UUID playerId) {
+    cooldowns.clear(playerId);
+  }
+
   @Handle(priority = EventPriority.MONITOR)
   public void on(PlayerQuitEvent event) {
-    UUID playerId = event.player().uuid();
-    cooldowns.clear(playerId);
-    MarkViews.clearViewer(getId().toString(), playerId);
+    MarkViews.clearViewer(getId().toString(), event.player().uuid());
   }
 
   @Override
@@ -232,17 +239,39 @@ public class DiscoveryCartographerPulse extends SimpleAdaptation<DiscoveryCartog
     super.unregister();
   }
 
-  public Loc locateNearestStructure(PlayerRef player, WorldRef world, Loc from, int rangeBlocks) {
+  public @Nullable Loc locateNearestStructure(PlayerRef player, WorldRef world, Loc from, int rangeBlocks) {
     int radiusChunks = Math.max(1, Math.min(MAX_SEARCH_RADIUS_CHUNKS, (int) Math.ceil(rangeBlocks / 16D)));
     try {
-      return world.locateNearestStructure(from, searchedType(preference(player, STRUCTURES)), radiusChunks, false);
+      return withinRange(from, world.locateNearestStructure(from, searchedType(preference(player, STRUCTURES), world.environment()),
+          radiusChunks, false), rangeBlocks);
     } catch (Throwable t) {
       return null;
     }
   }
 
-  private static Id searchedType(DiscoveryPreferences.Structures choice) {
-    return choice.type() == null ? DiscoveryStructures.JIGSAW : choice.type();
+  /**
+   * The found structure when it lies within {@code rangeBlocks} horizontally of {@code from}, else null. The game reads a
+   * search radius as rings of its structure placement grid, so a find can lie far past the radius it was given.
+   */
+  public static @Nullable Loc withinRange(Loc from, @Nullable Loc found, double rangeBlocks) {
+    if (found == null) {
+      return null;
+    }
+    double dx = found.x() - from.x();
+    double dz = found.z() - from.z();
+    return (dx * dx) + (dz * dz) <= rangeBlocks * rangeBlocks ? found : null;
+  }
+
+  /** The chosen structure kind, or by default the one of the dimension: fortresses, end cities, else settlements. */
+  static Id searchedType(DiscoveryPreferences.Structures choice, Environment environment) {
+    if (choice.type() != null) {
+      return choice.type();
+    }
+    return switch (environment) {
+      case NETHER -> DiscoveryStructures.FORTRESS;
+      case THE_END -> DiscoveryStructures.END_CITY;
+      case NORMAL, CUSTOM -> DiscoveryStructures.JIGSAW;
+    };
   }
 
   public int getSearchRange(int level) {
@@ -268,6 +297,8 @@ public class DiscoveryCartographerPulse extends SimpleAdaptation<DiscoveryCartog
     double xpPerPulse = 25;
     @ConfigDoc(value = "Food points consumed per compass pulse.", impact = "Higher values make each pulse cost more hunger; 0 disables the cost.")
     int hungerCost = 2;
+    @ConfigDoc(value = "Masterwork: multiplier on the search range of a masterworked pulse.", impact = "Higher values let masterworked players find structures farther away.")
+    double masterworkSearchRangeMultiplier = 1.5;
 
     public Config() {
       baseCost = 2;

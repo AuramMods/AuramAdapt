@@ -174,6 +174,22 @@ class EnchantingUpgradesRuntimeTest {
   }
 
   @Test
+  void arcaneHandKeepsTheBookInHandWhenASplitLacksTheLevels() {
+    mutate();
+    learn(ArcaneHand.class, 1);
+    player.setLevel(0);
+    player.setSneaking(true);
+    FakeItem book = book(SHARPNESS, 3);
+    book.setStoredEnchantment(UNBREAKING, 2);
+    FakeItemEntity dropped = platform.world().add(new FakeItemEntity(player.location(), book));
+
+    PlayerDropItemEvent drop = adapt.post(new PlayerDropItemEvent(player, dropped));
+
+    assertThat(drop.isCancelled()).isTrue();
+    assertThat(player.actionBars()).anySatisfy((String bar) -> assertThat(bar).contains("Needs"));
+  }
+
+  @Test
   void arcaneHandSplitsADroppedBookWhileSneakingWithNoAnvilInSight() {
     mutate();
     ArcaneHand hand = learn(ArcaneHand.class, 1);
@@ -202,7 +218,8 @@ class EnchantingUpgradesRuntimeTest {
     assertThat(offers).extracting(EnchantOffer::cost).containsExactly(
         Math.min(30, 5 + power), Math.min(30, 10 + power), Math.min(30, 15 + power));
     assertThat(player.actionBars()).isNotEmpty();
-    assertThat(player.actionBars().getLast()).contains("sharpness").contains("unbreaking");
+    assertThat(player.actionBars().getLast()).contains("<lang:enchantment.minecraft.sharpness>")
+        .contains("<lang:enchantment.minecraft.unbreaking>");
     assertThat(player.actionBars().getLast().split("\\|")).hasSize(3);
   }
 
@@ -333,7 +350,9 @@ class EnchantingUpgradesRuntimeTest {
     ItemRef ascended = player.inventory().mainHand();
     assertThat(click.isCancelled()).isTrue();
     assertThat(ascended.enchantmentLevel(SHARPNESS)).isEqualTo(6);
-    assertThat(ascended.lore()).anySatisfy((String line) -> assertThat(line).contains("Ascended").contains("sharpness"));
+    assertThat(ascended.lore()).anySatisfy((String line) -> assertThat(line).contains("Ascended")
+        .contains("<lang:enchantment.minecraft.sharpness>"));
+    assertThat(player.actionBars()).anySatisfy((String bar) -> assertThat(bar).contains("<lang:enchantment.minecraft.sharpness>"));
     assertThat(player.level()).isEqualTo(40 - soulforged.getAscensionCost(1));
   }
 
@@ -350,6 +369,20 @@ class EnchantingUpgradesRuntimeTest {
 
     assertThat(player.inventory().mainHand().enchantmentLevel(SHARPNESS)).isEqualTo(5);
     assertThat(player.level()).isEqualTo(40);
+  }
+
+  @Test
+  void soulforgedSaysWhenNothingOnTheLinkedItemCanAscend() {
+    mutate();
+    learn(Soulforged.class, 3);
+    player.setLevel(40);
+    player.setSneaking(true);
+    player.inventory().setMainHand(FakeItem.tool("diamond_sword", 1561).enchant("sharpness", 5));
+    linkHeld();
+
+    punchTable();
+
+    assertThat(player.actionBars()).anySatisfy((String bar) -> assertThat(bar).contains("Nothing on this item can ascend"));
   }
 
   @Test
@@ -602,9 +635,11 @@ class EnchantingUpgradesRuntimeTest {
     FakeInventory grindstone = new FakeInventory();
     grindstone.setItem(0, enchanted);
     player.openMenu(grindstone, null);
+    ItemRef result = FakeItem.tool(enchanted.type().path(), 250);
     adapt.post(new InventoryClickEvent(player, InventoryKind.GRINDSTONE, InventoryKind.GRINDSTONE, 2, 2,
-        SlotKind.RESULT, ClickKind.LEFT, InventoryAction.PICKUP_ALL, -1, FakeItem.tool(enchanted.type().path(), 250), FakeItem.empty()));
+        SlotKind.RESULT, ClickKind.LEFT, InventoryAction.PICKUP_ALL, -1, result, FakeItem.empty()));
     grindstone.setItem(0, null);
+    player.inventory().setCursor(result.copy());
     platform.scheduler().advance(1);
   }
 

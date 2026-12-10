@@ -269,8 +269,9 @@ lore2 = "Most drops per pull"
 
 [mutated.signature.stealth.golemancy.second]
 name = "Overflow Snatch"
-description = "When your inventory is full, Item Snatch sends what it grabs to your nearest Gatherer golem, which takes it home."
+description = "When your inventory is full, Item Snatch sends what it grabs to your nearest Gatherer golem, which takes it home. Only while you sneak: the drops land at the golem's feet, and a Gatherer at work takes them home."
 lore1 = "Gatherer golem reach (blocks)"
+usage = "Sneak with a full inventory"
 
 [mutated.signature.stealth.nether.second]
 name = "Lava Snatch"
@@ -319,7 +320,7 @@ lore1 = "Share of the hit blocked"
 
 [mutated.signature.stealth.pickaxe.first]
 name = "Burglar's Pick"
-description = "Trap Sense traps you mine drop as items without going off: tripwires and pressure plates, then empty trapped chests, then sculk sensors and shriekers."
+description = "Trap Sense traps you mine drop as items without going off: tripwires and pressure plates, then empty trapped chests, then sculk sensors and shriekers with Silk Touch."
 usage = "Sneak and mine a trap Trap Sense shows you, with a pickaxe."
 lore1 = "Trap groups you can take"
 

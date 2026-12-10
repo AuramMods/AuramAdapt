@@ -18,6 +18,7 @@
 
 package art.arcane.adapt.content.adaptation.blocking;
 
+import art.arcane.adapt.content.skill.SkillBlocking;
 import art.arcane.adapt.content.fx.GearRigs;
 import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.advancement.AdaptAdvancement;
@@ -43,6 +44,7 @@ import art.arcane.adapt.content.skill.BlockingDeclarations;
 import art.arcane.adapt.platform.advancement.AdvancementFrame;
 import art.arcane.adapt.platform.advancement.AdvancementVisibility;
 import art.arcane.adapt.platform.entity.EffectInstance;
+import art.arcane.adapt.platform.entity.EntityRef;
 import art.arcane.adapt.platform.entity.LivingRef;
 import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.adapt.platform.event.EventPriority;
@@ -54,6 +56,7 @@ import art.arcane.adapt.platform.value.Loc;
 import art.arcane.adapt.platform.value.Vec3;
 
 import java.util.List;
+import java.util.Map;
 
 public class BlockingPerfectGuard extends SimpleAdaptation<BlockingPerfectGuard.Config> {
   public static final Id ID = Id.adapt("blocking/perfect_guard");
@@ -69,12 +72,12 @@ public class BlockingPerfectGuard extends SimpleAdaptation<BlockingPerfectGuard.
         .icon(Id.minecraft("shield"))
         .key("challenge_blocking_perfect_100")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .child(AdaptAdvancement.builder()
             .icon(Id.minecraft("netherite_sword"))
             .key("challenge_blocking_perfect_1k")
             .frame(AdvancementFrame.CHALLENGE)
-            .visibility(AdvancementVisibility.VANILLA)
+            .visibility(AdvancementVisibility.PARENT_GRANTED)
             .build())
         .build());
     registerMilestone("challenge_blocking_perfect_100", "blocking.perfect-guard.hits-negated", 100, 600);
@@ -104,32 +107,28 @@ public class BlockingPerfectGuard extends SimpleAdaptation<BlockingPerfectGuard.
       return;
     }
 
-    int level = getActiveLevel(defender);
-    if (level <= 0 || !BlockingShields.held(this, defender)) {
-      return;
-    }
-
     long now = System.currentTimeMillis();
-    if (!parry.timed(defender, getWindowMillis(level), now)) {
+    if (!parries(defender, e.damager(), now)) {
       return;
     }
 
-    if (getStorageLong(defender, "perfectGuardNext", 0L) > now) {
-      return;
-    }
-
+    int level = getActiveLevel(defender);
     LivingRef attacker = BlockingParry.attacker(e.damager());
-    if (!BlockingParry.faces(defender, e.damager(), getConfig().minFacingAlignment)) {
-      return;
-    }
-
     e.setCancelled(true);
     parry.consume(defender);
-    setStorage(defender, "perfectGuardNext", now + getConfig().cooldownMillis);
-    HudStatus.cooldown(defender.uuid(), this, now, getConfig().cooldownMillis);
+    boolean masterworked = masterworked(defender);
+    long cooldownMillis = masterworked ? getConfig().masterworkCooldownMillis : getConfig().cooldownMillis;
+    setStorage(defender, "perfectGuardNext", now + cooldownMillis);
+    if (!masterworked || cooldownMillis > 0) {
+      HudStatus.cooldown(defender.uuid(), this, now, cooldownMillis);
+    }
     xp(defender, getConfig().xpOnNegate);
     addStat(defender, "blocking.perfect-guard.hits-negated", 1);
     parryFlash(this, defender);
+    Turnabout.sendBack(this, defender, e.damager());
+    if (masterworked) {
+      masterworkFollowUps(defender, attacker);
+    }
 
     if (!preferenceEnabled(defender, BlockingPreferences.STAGGER) || attacker == null || !canDamageTarget(defender, attacker)) {
       return;
@@ -140,15 +139,47 @@ public class BlockingPerfectGuard extends SimpleAdaptation<BlockingPerfectGuard.
     int staggerTicks = getStaggerTicks(level);
     int staggerAmplifier = getStaggerAmplifier(level);
     double knockback = getConfig().staggerKnockback;
-    AdaptApi.scheduler().runEntity(staggered, () -> applyStagger(defender, staggered, origin, staggerTicks, staggerAmplifier, knockback));
+    AdaptApi.scheduler().runEntity(staggered, () -> applyStagger(defender, staggered, origin, staggerTicks, staggerAmplifier, knockback, !masterworked));
   }
 
-  private void applyStagger(PlayerRef defender, LivingRef attacker, Loc origin, int staggerTicks, int staggerAmplifier, double knockback) {
+  /** Whether a hit on {@code defender} from {@code damager} at {@code now} lands in a ready Perfect Guard it faces. */
+  boolean parries(PlayerRef defender, EntityRef damager, long now) {
+    int level = getActiveLevel(defender);
+    return level > 0 && BlockingShields.held(this, defender)
+        && parry.timed(defender, getWindowMillis(level) + Turnabout.easing(this, defender), now)
+        && getStorageLong(defender, "perfectGuardNext", 0L) <= now
+        && BlockingParry.faces(defender, damager, getConfig().minFacingAlignment);
+  }
+
+  /** Masterwork: a landed parry opens the Riposte, readies Bulwark Bash and sets off Counter Guard's strike-back. */
+  private void masterworkFollowUps(PlayerRef defender, LivingRef attacker) {
+    if (getSkill() instanceof SkillBlocking blocking) {
+      blocking.openRiposte(defender);
+    }
+    for (Adaptation<?> adaptation : getSkill().getAdaptations()) {
+      if (adaptation instanceof BlockingBulwarkBash bash) {
+        bash.readyBash(defender);
+      } else if (adaptation instanceof BlockingCounterGuard counter && attacker != null) {
+        counter.perfectStrike(defender, attacker);
+      }
+    }
+  }
+
+  /**
+   * Staggers the parried attacker. A masterworked defender does not weaken it: Weakness takes a weak attacker's hits
+   * down to nothing, and the Riposte answers hits that land.
+   */
+  private void applyStagger(PlayerRef defender, LivingRef attacker, Loc origin, int staggerTicks, int staggerAmplifier, double knockback, boolean weaken) {
     if (!attacker.isValid()) {
       return;
     }
 
-    stagger(attacker, origin, staggerTicks, staggerAmplifier, knockback);
+    if (weaken) {
+      stagger(attacker, origin, staggerTicks, staggerAmplifier, knockback);
+    } else {
+      attacker.addEffect(EffectInstance.of(SLOWNESS, staggerTicks, staggerAmplifier).withParticles(false));
+      push(attacker, origin, knockback);
+    }
 
     cue(attacker.location().add(0, 1.0D, 0), new FxCue(BlockingDeclarations.CUE_STAGGER, FxArgs.builder().vector("direction", attacker.location().position().subtract(defender.location().position())).build()), FxPriority.COMBAT, FxKind.AESTHETIC, defender, (FxEmitter fallback) -> fallback
         .burst(Particles.CRIT, 6, 0.3D)
@@ -187,6 +218,11 @@ public class BlockingPerfectGuard extends SimpleAdaptation<BlockingPerfectGuard.
     });
   }
 
+  /** The Turnabout joint effect's values. */
+  public Map<String, String> turnaboutValues() {
+    return Map.of("window", Format.duration((double) getConfig().masteryTurnaboutWindowMillis, 1));
+  }
+
   public long getWindowMillis(int level) {
     return Math.round(getConfig().windowMillisBase + (getLevelPercent(level) * getConfig().windowMillisFactor));
   }
@@ -220,8 +256,12 @@ public class BlockingPerfectGuard extends SimpleAdaptation<BlockingPerfectGuard.
     double minFacingAlignment = 0.15;
     @ConfigDoc(value = "Controls Cooldown Millis for the Blocking Perfect Guard adaptation.", impact = "Higher values space out how often a perfect guard can fire and bound abuse.")
     long cooldownMillis = 1500;
+    @ConfigDoc(value = "Cooldown between parries while Blocking is masterworked, in milliseconds.", impact = "Higher values space out masterworked parries; 0 lets every timed raise parry.")
+    long masterworkCooldownMillis = 0;
     @ConfigDoc(value = "Controls Xp On Negate for the Blocking Perfect Guard adaptation.", impact = "Higher values usually increase intensity, limits, or frequency; lower values reduce it.")
     double xpOnNegate = 14;
+    @ConfigDoc(value = "Mastery Turnabout: how much longer the Perfect Guard timing window is, in milliseconds.", impact = "Higher values make a Perfect Guard easier to time.")
+    long masteryTurnaboutWindowMillis = 100L;
 
     public Config() {
       baseCost = 5;

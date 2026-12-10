@@ -39,6 +39,7 @@ public final class RedHaymaker extends PairAbility<RedHaymaker.Config> {
   private static final Id DRIP = LayerLook.declare(Id.adapt("unarmed/bleed_drip"), LayerLook.crack(LayerLook.Anchor.CHEST));
   public RedHaymaker(MutationSlot slot) {
     super(slot, Config.class, Id.minecraft("redstone"));
+    requires(UnbrokenCombo.ID, CrimsonTide.ID);
   }
 
   @Override
@@ -86,7 +87,7 @@ public final class RedHaymaker extends PairAbility<RedHaymaker.Config> {
     for (int second = 1; second <= seconds; second++) {
       AdaptApi.scheduler().runEntity(victim, () -> {
         if (victim.isValid() && !victim.isDead()) {
-          AbilityDamage.deal(victim, perSecond, player);
+          AbilityDamage.repeat(victim, perSecond, player);
         }
       }, second * 20L);
     }

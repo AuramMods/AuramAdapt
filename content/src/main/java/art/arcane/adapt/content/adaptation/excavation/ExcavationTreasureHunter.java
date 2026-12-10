@@ -64,7 +64,7 @@ public class ExcavationTreasureHunter extends SimpleAdaptation<ExcavationTreasur
         .icon(Id.minecraft("emerald"))
         .key("challenge_excavation_treasure_500")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
     registerMilestone("challenge_excavation_treasure_500", "excavation.treasure-hunter.treasures-found", 500, 500);
   }
@@ -102,7 +102,7 @@ public class ExcavationTreasureHunter extends SimpleAdaptation<ExcavationTreasur
       return;
     }
 
-    ExcavationFinds.unearthTreasure(this, p, e.block().center(), roll);
+    ExcavationFinds.unearthTreasure(this, p, e.block().center(), roll, mastery(p, GravediggersLot.ID));
     addStat(p, "excavation.treasure-hunter.treasures-found", 1);
     xp(p, getConfig().xpPerTreasure);
   }

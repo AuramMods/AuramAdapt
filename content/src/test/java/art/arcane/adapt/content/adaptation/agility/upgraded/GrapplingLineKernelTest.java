@@ -140,6 +140,7 @@ class GrapplingLineKernelTest {
 
     assertThat(wear()).isZero();
     assertThat(entered).containsExactly(AgilityKernels.IDLE);
+    assertThat(player.actionBars()).anySatisfy((String bar) -> assertThat(bar).contains("Protected"));
   }
 
   private void bite() {
@@ -162,6 +163,13 @@ class GrapplingLineKernelTest {
     String usage = Text.key("adapt.tool.agility.grappling_line.usage").resolve();
 
     assertThat(String.join("\n", line.create(CustomItem.Plain.INSTANCE).lore())).doesNotContain(usage);
+  }
+
+  @Test
+  void theHoldToSwingLineIsShownWhereTheKernelSwings() {
+    String usage = Text.key("adapt.tool.agility.grappling_line.usage_held").resolve();
+
+    assertThat(String.join("\n", line.create(CustomItem.Plain.INSTANCE).lore())).contains(usage);
   }
 
   private int wear() {

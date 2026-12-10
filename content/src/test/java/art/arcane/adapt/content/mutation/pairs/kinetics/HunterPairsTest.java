@@ -1,12 +1,15 @@
 package art.arcane.adapt.content.mutation.pairs.kinetics;
 
 import art.arcane.adapt.api.mutation.AbilitySlot;
+import art.arcane.adapt.content.adaptation.kinetics.KineticsDeadZone;
+import art.arcane.adapt.content.mutation.pairs.PairAbility;
 import art.arcane.adapt.content.skill.SkillHunter;
 import art.arcane.adapt.platform.event.entity.DamageCause;
 import art.arcane.adapt.platform.event.entity.EntityDamageByEntityEvent;
 import art.arcane.adapt.platform.event.entity.EntityDamageEvent;
 import art.arcane.adapt.platform.event.entity.FinalDamage;
 import art.arcane.adapt.platform.value.Id;
+import art.arcane.adapt.platform.value.Vec3;
 import art.arcane.adapt.testkit.FakeItem;
 import art.arcane.adapt.testkit.FakeLiving;
 import art.arcane.adapt.content.adaptation.hunter.upgraded.ApexPredator;
@@ -77,6 +80,25 @@ class HunterPairsTest {
   }
 
   @Test
+  void desperateZonesShoveOutlastsTheSlowdownOfTheAttackersOwnHit() {
+    k.learn(AbilitySlot.SECOND, 3, DesperateZone.class);
+    k.holdSpear();
+    k.bench.player.setHealth(2D);
+    FakeLiving far = k.zombie(0.5D, 3.3D);
+    KineticsDeadZone zone = PairAbility.owned(KineticsDeadZone.ID, KineticsDeadZone.class);
+    double force = zone.getShoveForce(KineticsKit.learned(KineticsDeadZone.ID, k.bench.player));
+
+    k.bench.adapt.post(new EntityDamageByEntityEvent(k.bench.player, far, far, DamageCause.ENTITY_ATTACK,
+        Id.minecraft("mob_attack"), 2D, false, FinalDamage.IDENTITY));
+    // A melee hit with knockback slows its attacker straight after the damage event, to 60% of its ground speed.
+    Vec3 hitting = far.velocity();
+    far.setVelocity(new Vec3(hitting.x() * 0.6D, hitting.y(), hitting.z() * 0.6D));
+    k.bench.advance(1);
+
+    assertThat(far.velocity().z()).isCloseTo(force, within(1.0E-9D));
+  }
+
+  @Test
   void desperateZoneDoesNothingAtFullHealth() {
     k.learn(AbilitySlot.SECOND, 3, DesperateZone.class);
     k.holdSpear();
@@ -117,6 +139,30 @@ class HunterPairsTest {
     EntityDamageByEntityEvent hit = k.bench.kit.hit(k.bench.player, zombie, 6D, false);
 
     assertThat(hit.damage()).isEqualTo(6D);
+  }
+
+  @Test
+  void coiledFrameSpendsStoredHitsOnlyOnAnUncancelledBukkitSmash() {
+    k.learn(AbilitySlot.THIRD, 2, CoiledFrame.class);
+    k.bench.upgrade("hunter", BloodFrenzy.class, 1);
+    k.holdMace();
+    k.brace();
+    for (int i = 0; i < 3; i++) {
+      k.bench.adapt.post(new EntityDamageEvent(k.bench.player, DamageCause.ENTITY_ATTACK, Id.minecraft("mob_attack"), 2D,
+          FinalDamage.IDENTITY));
+    }
+    try (var platform = k.bukkit()) {
+      var cancelled = k.damage(zombie, "mace_smash", 6D);
+      cancelled.setCancelled(true);
+      assertThat(k.bench.adapt.post(cancelled).damage()).isEqualTo(6D);
+      assertThat(k.bench.adapt.post(k.damage(zombie, "player_attack", 6D)).damage()).isEqualTo(6D);
+
+      var hit = k.bench.adapt.post(k.damage(zombie, "mace_smash", 6D));
+      k.bench.adapt.post(hit);
+      k.smash(zombie, 4F);
+      assertThat(hit.damage()).isEqualTo(10D);
+      assertThat(k.bench.adapt.post(k.damage(zombie, "mace_smash", 6D)).damage()).isEqualTo(6D);
+    }
   }
 
   private void hitBy(FakeLiving attacker) {

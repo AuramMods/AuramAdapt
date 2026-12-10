@@ -21,6 +21,7 @@ package art.arcane.adapt.content.adaptation.ranged;
 import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.advancement.AdaptAdvancement;
 import art.arcane.adapt.api.config.ConfigDescription;
+import art.arcane.adapt.api.config.ConfigDoc;
 import art.arcane.adapt.api.content.AdaptationConfig;
 import art.arcane.adapt.api.content.SimpleAdaptation;
 import art.arcane.adapt.api.content.StatLines;
@@ -35,9 +36,12 @@ import art.arcane.adapt.api.fx.Sounds;
 import art.arcane.adapt.api.preference.CommonPreferences;
 import art.arcane.adapt.api.preference.PlayerPreference;
 import art.arcane.adapt.api.text.TextFormat;
+import art.arcane.adapt.api.world.BlockClicks;
 import art.arcane.adapt.content.item.BoundSnowBall;
 import art.arcane.adapt.platform.advancement.AdvancementFrame;
 import art.arcane.adapt.platform.advancement.AdvancementVisibility;
+import art.arcane.adapt.platform.entity.EntityRef;
+import art.arcane.adapt.platform.entity.LivingRef;
 import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.adapt.platform.entity.ProjectileRef;
 import art.arcane.adapt.platform.event.EventPriority;
@@ -50,6 +54,7 @@ import art.arcane.adapt.platform.event.entity.EntityRemoveEvent;
 import art.arcane.adapt.platform.event.entity.ProjectileHitEvent;
 import art.arcane.adapt.platform.event.entity.ProjectileLaunchEvent;
 import art.arcane.adapt.platform.event.player.PlayerInteractEvent;
+import art.arcane.adapt.platform.event.player.UseResult;
 import art.arcane.adapt.platform.event.world.ChunkEvent;
 import art.arcane.adapt.platform.recipe.Ingredient;
 import art.arcane.adapt.platform.recipe.RecipeSpec;
@@ -57,6 +62,7 @@ import art.arcane.adapt.api.projectile.ThrownHit;
 import art.arcane.adapt.api.projectile.ThrownPort;
 import art.arcane.adapt.api.projectile.ThrownSpec;
 import art.arcane.adapt.content.declare.AdaptIds;
+import art.arcane.adapt.platform.value.Box;
 import art.arcane.adapt.platform.value.Id;
 import art.arcane.adapt.platform.value.Loc;
 import art.arcane.adapt.platform.world.WorldRef;
@@ -70,6 +76,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public class RangedWebBomb extends SimpleAdaptation<RangedWebBomb.Config> {
   public static final Id ID = Id.adapt("ranged/webshot");
   private static final Id COBWEB = Id.minecraft("cobweb");
+  private static final double WEB_REACH = 1.5D;
   private final Map<UUID, UUID> activeSnowballs = new ConcurrentHashMap<>();
   private final RangedWebs webs = new RangedWebs(this);
 
@@ -89,7 +96,7 @@ public class RangedWebBomb extends SimpleAdaptation<RangedWebBomb.Config> {
         .icon(Id.minecraft("cobweb"))
         .key("challenge_ranged_web_200")
         .frame(AdvancementFrame.CHALLENGE)
-        .visibility(AdvancementVisibility.VANILLA)
+        .visibility(AdvancementVisibility.PARENT_GRANTED)
         .build());
     registerMilestone("challenge_ranged_web_200", "ranged.web-bomb.mobs-trapped", 200, 300);
   }
@@ -104,7 +111,11 @@ public class RangedWebBomb extends SimpleAdaptation<RangedWebBomb.Config> {
     if (event.action().isRightClick()
         && event.item() != null && BoundSnowBall.isBindableItem(event.item())
         && preferenceEnabled(event.player(), RangedPreferences.SNEAK) && !event.player().isSneaking()) {
-      event.setCancelled(true);
+      if (BlockClicks.opensBlock(event)) {
+        event.setUseItem(UseResult.DENY);
+      } else {
+        event.setCancelled(true);
+      }
     }
   }
 
@@ -121,7 +132,7 @@ public class RangedWebBomb extends SimpleAdaptation<RangedWebBomb.Config> {
   }
 
 
-  @Handle(priority = EventPriority.NORMAL, ignoreCancelled = false)
+  @Handle(priority = EventPriority.NORMAL)
   public void on(ProjectileHitEvent e) {
     ProjectileRef snowball = e.projectile();
     if (!snowball.type().equals(RangedProjectiles.SNOWBALL)) {
@@ -179,11 +190,31 @@ public class RangedWebBomb extends SimpleAdaptation<RangedWebBomb.Config> {
       }
     }
 
+    if (masterworked(p)) {
+      int pinTicks = (int) durationTicks;
+      AdaptApi.scheduler().runAt(center, () -> pinCaught(p, center, pinTicks));
+    }
+
     AdaptApi.scheduler().runAt(center, () -> cue(center, FxCue.of(RangedFidelity.CUE_WEB_ROT), FxPriority.TRANSITION,
             FxKind.AESTHETIC, p, (FxEmitter fallback) -> fallback
                 .burst(Particles.SMOKE, 6, 0.3D)
                 .sound(Sounds.BLOCK_ROOTED_DIRT_BREAK, 0.7F, 1.0F)),
         RangedWebs.delayTicksUntil(expiresAt, System.currentTimeMillis()));
+  }
+
+  /** Masterwork: pins every creature standing in the web cluster around {@code center} for as long as the webs last. */
+  private void pinCaught(PlayerRef p, Loc center, int durationTicks) {
+    if (!AdaptApi.scheduler().ownsArea(center, WEB_REACH, WEB_REACH)) {
+      return;
+    }
+    for (EntityRef entity : center.world().entitiesIn(Box.around(center.position(), WEB_REACH, WEB_REACH, WEB_REACH),
+        (EntityRef candidate) -> candidate instanceof LivingRef)) {
+      if (!(entity instanceof LivingRef target) || target.uuid().equals(p.uuid())
+          || p.uuid().equals(target.tameOwner()) || isProtectedFriendly(p, target)) {
+        continue;
+      }
+      AdaptApi.scheduler().runEntity(target, () -> RangedSnares.pin(this, target, getConfig().masterworkPinAmplifier, durationTicks));
+    }
   }
 
   /** Throws the web ball as a tumbling thrown item where those exist; it lands through {@link #landed}. */
@@ -263,7 +294,7 @@ public class RangedWebBomb extends SimpleAdaptation<RangedWebBomb.Config> {
     }
   }
 
-  @Handle(priority = EventPriority.MONITOR, ignoreCancelled = false)
+  @Handle(priority = EventPriority.MONITOR)
   public void on(EntityRemoveEvent e) {
     if (e.entity().type().equals(RangedProjectiles.SNOWBALL)) {
       activeSnowballs.remove(e.entity().uuid());
@@ -277,31 +308,31 @@ public class RangedWebBomb extends SimpleAdaptation<RangedWebBomb.Config> {
     }
   }
 
-  @Handle(priority = EventPriority.MONITOR, ignoreCancelled = false)
+  @Handle(priority = EventPriority.MONITOR)
   public void on(ChunkEvent event) {
     webs.onChunk(event);
   }
 
   //prevent piston from moving blocks // Dupe fix
-  @Handle(priority = EventPriority.HIGHEST, ignoreCancelled = false)
+  @Handle(priority = EventPriority.HIGHEST)
   public void on(BlockPistonEvent e) {
     webs.onPiston(e);
   }
 
   //prevent TNT from destroying blocks // Dupe fix
-  @Handle(priority = EventPriority.HIGHEST, ignoreCancelled = false)
+  @Handle(priority = EventPriority.HIGHEST)
   public void on(BlockExplodeEvent e) {
     webs.onExplode(e);
   }
 
   //prevent block from being destroyed // Dupe fix
-  @Handle(priority = EventPriority.HIGHEST, ignoreCancelled = false)
+  @Handle(priority = EventPriority.LOWEST)
   public void on(BlockBreakEvent e) {
     webs.onBreak(e);
   }
 
   //prevent Entities from destroying blocks // Dupe fix
-  @Handle(priority = EventPriority.HIGHEST, ignoreCancelled = false)
+  @Handle(priority = EventPriority.HIGHEST)
   public void on(EntityExplodeEvent e) {
     webs.onExplode(e);
   }
@@ -321,6 +352,9 @@ public class RangedWebBomb extends SimpleAdaptation<RangedWebBomb.Config> {
 
   @ConfigDescription("Throw a crafted web snare to trap targets in cobwebs.")
   protected static class Config extends AdaptationConfig {
+    @ConfigDoc(value = "Slowness strength of the pin on creatures caught in the webs while the skill is masterworked; each step removes 15% movement speed.", impact = "Higher values hold caught creatures more firmly.")
+    int masterworkPinAmplifier = 4;
+
     public Config() {
       baseCost = 3;
       costFactor = 0.6;

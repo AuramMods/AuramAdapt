@@ -35,6 +35,7 @@ public final class PackBrace extends PairAbility<PackBrace.Config> {
   private static final Id LAYER_BRACE = LayerLook.declare(Id.adapt("kinetics/pack_brace"), LayerLook.tint(Id.minecraft("stone"), 0xCCB0B0B0));
   public PackBrace(MutationSlot slot) {
     super(slot, Config.class, Id.minecraft("iron_horse_armor"));
+    requires(KineticsQuakeGuard.ID);
   }
 
   @Override
@@ -43,7 +44,7 @@ public final class PackBrace extends PairAbility<PackBrace.Config> {
     statLore(v, Format.pc(byLevel(getConfig().shareByLevel, level), 0), 2);
   }
 
-  @Handle(priority = EventPriority.MONITOR, ignoreCancelled = false)
+  @Handle(priority = EventPriority.MONITOR)
   public void on(EntityAttemptSmashAttackEvent e) {
     PlayerRef p = KineticsKit.smasher(e);
     if (p != null && getActiveLevel(p) > 0 && KineticsKit.learned(KineticsQuakeGuard.ID, p) > 0) {

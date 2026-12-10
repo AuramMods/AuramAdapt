@@ -24,7 +24,10 @@ import art.arcane.adapt.api.mutation.SkillUpgrade;
 import art.arcane.adapt.api.player.PlayerProfile;
 import art.arcane.adapt.api.preference.CommonPreferences;
 import art.arcane.adapt.api.preference.PlayerPreference;
+import art.arcane.adapt.api.hud.HudStatus;
 import art.arcane.adapt.api.text.Format;
+import art.arcane.adapt.api.text.Text;
+import art.arcane.adapt.api.text.TextFormat;
 import art.arcane.adapt.content.adaptation.kinetics.KineticsBreachwright;
 import art.arcane.adapt.content.adaptation.kinetics.KineticsCushion;
 import art.arcane.adapt.content.adaptation.kinetics.KineticsDive;
@@ -103,6 +106,7 @@ public class Comet extends SkillUpgrade<Comet.Config> {
     statLore(v, Format.pc(getFormSize(level), 0), 5);
     statLore(v, "+" + Format.f(getTitanRadius(level), 1), 6);
     statLore(v, Format.pc(getPocketLandingCut(level), 0), 7);
+    statLore(v, Format.f(getConfig().minFallDistance, 1), 8);
   }
 
   @Override
@@ -138,7 +142,7 @@ public class Comet extends SkillUpgrade<Comet.Config> {
     }
   }
 
-  /** Shifts the player's form by where they look; false when Comet does not take the input. */
+  /** Shifts the player's form as their Mass Shift Selection setting picks; false when Comet does not take the input. */
   private boolean shiftForm(PlayerRef p) {
     if (!p.isOnGround()) {
       return false;
@@ -149,13 +153,15 @@ public class Comet extends SkillUpgrade<Comet.Config> {
       return false;
     }
 
-    int next = KineticsMassShift.formForPitch(p.location().pitch(), KineticsMassShift.LOOK_PITCH_THRESHOLD);
+    int next = KineticsMassShift.nextForm(selection(p), form(p), p.location().pitch());
     if (next == form(p)) {
       return true;
     }
 
     long cooldownMillis = (long) getConfig().formSwitchCooldownMillis;
     if (!formCooldowns.isReady(p.uuid(), cooldownMillis)) {
+      HudStatus.show(p, TextFormat.RED + Text.key("adapt.upgrade.kinetics.comet.ready_in")
+          .withMarkup("time", Format.duration(formCooldowns.remaining(p.uuid(), cooldownMillis), 0)).resolve());
       fx(p, FxPriority.GAMEPLAY, FxKind.FUNCTIONAL, p).sound(Sounds.BLOCK_NOTE_BLOCK_BASS, 0.5F, 0.6F);
       return true;
     }
@@ -211,7 +217,7 @@ public class Comet extends SkillUpgrade<Comet.Config> {
     }
 
     PlayerRef p = e.player();
-    if (p.isOnGround()) {
+    if (p.isOnGround() || p.vehicle() != null) {
       dive.end(p);
       return;
     }
@@ -219,7 +225,7 @@ public class Comet extends SkillUpgrade<Comet.Config> {
     refreshDive(p, to.y() - e.from().y());
   }
 
-  @Handle(priority = EventPriority.MONITOR, ignoreCancelled = false)
+  @Handle(priority = EventPriority.MONITOR)
   public void on(EntityAttemptSmashAttackEvent e) {
     if (!KineticsWindburst.smashLands(e.originalResult(), e.result()) || !(e.entity() instanceof PlayerRef p)) {
       return;
@@ -315,6 +321,15 @@ public class Comet extends SkillUpgrade<Comet.Config> {
   }
 
   private record Strength(long dispatchId, double share) {
+  }
+
+  private KineticsMassShift.Selection selection(PlayerRef p) {
+    for (Adaptation<?> adaptation : getSkill().getAdaptations()) {
+      if (adaptation instanceof KineticsMassShift massShift) {
+        return massShift.preference(p, KineticsMassShift.SELECTION);
+      }
+    }
+    return KineticsMassShift.Selection.LOOK;
   }
 
   int form(PlayerRef p) {
