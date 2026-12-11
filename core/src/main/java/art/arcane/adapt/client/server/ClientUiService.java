@@ -22,6 +22,7 @@ import art.arcane.adapt.engine.adaptation.AdaptationLevelActions;
 import art.arcane.adapt.engine.skill.SkillRegistry;
 import art.arcane.adapt.engine.world.AdaptPlayer;
 import art.arcane.adapt.engine.world.AdaptServer;
+import art.arcane.adapt.engine.world.PlayerData;
 import art.arcane.adapt.engine.asset.AssetCatalog;
 import art.arcane.adapt.engine.asset.AssetSubscription;
 import art.arcane.adapt.client.link.ClientFrameHandler;
@@ -360,13 +361,14 @@ public final class ClientUiService implements ClientFrameHandler {
   }
 
   private void schedule(PlayerRef player, Viewer viewer, int delayTicks) {
+    viewer.dirty.set(true);
     if (!viewer.scheduled.compareAndSet(false, true)) {
       return;
     }
     Runnable release = () -> viewer.scheduled.set(false);
     boolean queued = Tasks.runEntity(player, () -> {
       viewer.scheduled.set(false);
-      if (viewers.get(player.uuid()) == viewer && player.isOnline()) {
+      if (viewer.dirty.get() && viewers.get(player.uuid()) == viewer && player.isOnline()) {
         sync(player, viewer);
       }
     }, delayTicks, release);
@@ -469,6 +471,7 @@ public final class ClientUiService implements ClientFrameHandler {
     if (registry == null || adaptPlayer == null || !adaptPlayer.isRuntimeReady()) {
       return;
     }
+    viewer.dirty.set(false);
     UUID playerId = player.uuid();
     LocalizationSnapshot texts = AdaptLanguage.snapshot(playerId);
     List<SkillPair> mutations = adaptPlayer.getData().getMutations();
@@ -488,7 +491,8 @@ public final class ClientUiService implements ClientFrameHandler {
     }
     viewer.fingerprint = PlayerViews.fingerprint(adaptPlayer.getData());
     viewer.accessDueAt = M.ms() + ACCESS_REFRESH_MS;
-    PlayerView view = PlayerViews.build(registry, adaptPlayer);
+    List<PlayerData.HeldAdaptation> held = adaptPlayer.getData().heldAdaptations();
+    PlayerView view = PlayerViews.build(registry, adaptPlayer, adaptPlayer.getData().usedPower(held));
     PlayerView previous = viewer.view;
     if (previous == null) {
       if (!sessions.send(playerId, new ServerFrame.Player(view))) {
@@ -510,7 +514,7 @@ public final class ClientUiService implements ClientFrameHandler {
     xpGuides(playerId, viewer, registry, mutations);
     groupLabels(playerId, viewer, registry);
     shortNames(playerId, viewer, registry, mutations);
-    spending(playerId, viewer, registry, adaptPlayer);
+    spending(playerId, viewer, registry, adaptPlayer, held);
     assetManifest(playerId, viewer, registry);
   }
 
@@ -556,12 +560,13 @@ public final class ClientUiService implements ClientFrameHandler {
   }
 
   /** Sends what the player spends knowledge and power on, and the inactive skills policy, when either changed. */
-  private void spending(UUID playerId, Viewer viewer, SkillRegistry registry, AdaptPlayer adaptPlayer) {
+  private void spending(UUID playerId, Viewer viewer, SkillRegistry registry, AdaptPlayer adaptPlayer,
+                        List<PlayerData.HeldAdaptation> held) {
     if (!sessions.has(playerId, ClientProtocol.SPENDING)) {
       return;
     }
     ServerFrame.Spending spending = new ServerFrame.Spending(AdaptConfig.get().getGui().isShowInactiveSkills(),
-        SpendViews.build(registry, adaptPlayer));
+        SpendViews.build(registry, adaptPlayer, held));
     if (spending.equals(viewer.spending)) {
       return;
     }
@@ -854,6 +859,7 @@ public final class ClientUiService implements ClientFrameHandler {
   }
 
   private static final class Viewer {
+    private final AtomicBoolean dirty = new AtomicBoolean();
     private final AtomicBoolean scheduled = new AtomicBoolean();
     private volatile CustomItemCatalog.Key itemsKey;
     private volatile long catalogRevision = Long.MIN_VALUE;

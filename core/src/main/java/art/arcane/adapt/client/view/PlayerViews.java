@@ -41,25 +41,33 @@ public final class PlayerViews {
   }
 
   public static PlayerView build(SkillRegistry registry, AdaptPlayer player) {
+    return build(registry, player, player.getData().getUsedPower());
+  }
+
+  public static PlayerView build(SkillRegistry registry, AdaptPlayer player, int usedPower) {
     PlayerData data = player.getData();
     List<SkillLineView> skills = new ArrayList<>();
     Map<String, Integer> levels = new HashMap<>();
     List<PreferenceValue> preferences = new ArrayList<>();
     PlayerRef ref = player.getPlayer();
     boolean masterworkPermitted = ref != null && ref.hasPermission(MasterworkGui.PERMISSION);
+    PlayerSkillLine preview = null;
     for (Skill<?> registered : registry.getSkills()) {
       Skill<?> skill = SkillMutations.listedSkill(registry, data, registered);
       if (skill == null) {
         continue;
       }
       PlayerSkillLine stored = data.getSkillLineNullable(SkillHost.lineKey(skill));
-      PlayerSkillLine line = stored == null ? new PlayerSkillLine() : stored;
+      if (stored == null && preview == null) {
+        preview = new PlayerSkillLine();
+      }
+      PlayerSkillLine line = stored == null ? preview : stored;
       skills.add(new SkillLineView(SkillHost.lineKey(skill), line.getXp(), line.getLevel(), line.getLevelProgress(),
           line.getXPForLevelUpAbsolute(), line.getKnowledge(), masterwork(skill, data, masterworkPermitted)));
       preferences.add(new PreferenceValue(
           new PreferenceKey(PreferenceOwner.SKILL, SkillHost.lineKey(skill), CommonPreferences.SKILL_ENABLED.id()),
           PlayerPreferences.resolve(skill, data, CommonPreferences.SKILL_ENABLED).name()));
-      for (Adaptation<?> adaptation : skill.getAdaptations()) {
+      for (Adaptation<?> adaptation : stored == null ? List.<Adaptation<?>>of() : skill.getAdaptations()) {
         int level = paidLevel(stored, adaptation.getId().toString());
         if (level <= 0) {
           continue;
@@ -89,7 +97,7 @@ public final class PlayerViews {
     preferences.sort(Comparator.comparing(PreferenceValue::key));
     PlayerAccess access = ref == null ? PlayerAccess.NONE
         : LanguageAudience.call(ref.uuid(), () -> access(registry, player, ref));
-    return new PlayerView(header(data), skills, levels, preferences, access, data.getMasteries().stream().map(Id::toString).toList(),
+    return new PlayerView(header(data, usedPower), skills, levels, preferences, access, data.getMasteries().stream().map(Id::toString).toList(),
         capstones(registry, data));
   }
 
@@ -196,10 +204,10 @@ public final class PlayerViews {
     return skillRows;
   }
 
-  private static PlayerHeader header(PlayerData data) {
+  private static PlayerHeader header(PlayerData data, int usedPower) {
     double exact = XP.getLevelForXp(data.getMasterXp());
     double progress = Math.min(1D, Math.max(0D, exact - Math.floor(exact)));
-    return new PlayerHeader(data.getLevel(), progress, data.getUsedPower(), data.getMaxPower(), data.getWisdom());
+    return new PlayerHeader(data.getLevel(), progress, usedPower, data.getMaxPower(), data.getWisdom());
   }
 
   private static int paidLevel(PlayerSkillLine line, String adaptationId) {

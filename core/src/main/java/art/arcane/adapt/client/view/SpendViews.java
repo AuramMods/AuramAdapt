@@ -26,9 +26,13 @@ public final class SpendViews {
    * at their free level. A raised kept original appears twice: its paid levels as learned, its free level as kept.
    */
   public static List<SpendView> build(SkillRegistry registry, AdaptPlayer player) {
+    return build(registry, player, player.getData().heldAdaptations());
+  }
+
+  public static List<SpendView> build(SkillRegistry registry, AdaptPlayer player, List<PlayerData.HeldAdaptation> heldAdaptations) {
     PlayerData data = player.getData();
     List<SpendView> spends = new ArrayList<>();
-    for (PlayerData.HeldAdaptation held : data.heldAdaptations()) {
+    for (PlayerData.HeldAdaptation held : heldAdaptations) {
       int floor = SkillUpgrades.keptFloor(held.adaptation(), data);
       PlayerSkillLine line = data.getSkillLineNullable(held.line());
       PlayerAdaptation stored = line == null ? null : line.getAdaptation(held.adaptation().getId().toString());

@@ -453,9 +453,20 @@ class ClientUiServiceTest {
       ClientUiService.refresh(profile);
       platform.scheduler().advance(2);
 
-      views.verify(() -> PlayerViews.build(registry, profile), never());
+      views.verify(() -> PlayerViews.build(eq(registry), eq(profile), org.mockito.ArgumentMatchers.anyInt()), never());
     }
     assertThat(link.frames(player.uuid())).isEmpty();
+  }
+
+  @Test
+  void anImmediatePreferenceSyncConsumesAnAlreadyQueuedPlayerChange() throws ClientProtocolException {
+    hello(ClientProtocol.ALL);
+    try (MockedStatic<PlayerViews> views = mockStatic(PlayerViews.class, CALLS_REAL_METHODS)) {
+      ClientUiService.changed(profile);
+      client(new ClientFrame.ResetPreference(PreferenceOwner.SKILL, "rift"));
+      platform.scheduler().advance(2);
+      views.verify(() -> PlayerViews.build(eq(registry), eq(profile), org.mockito.ArgumentMatchers.anyInt()), times(1));
+    }
   }
 
   @Test

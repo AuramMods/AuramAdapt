@@ -599,8 +599,13 @@ public class PlayerData {
 
   /** The power slots taken: one per held adaptation, and one per bought Mastery however many of its members are held. */
   public int getUsedPower() {
+    return usedPower(heldAdaptations());
+  }
+
+  /** Counts power slots for an already resolved set of held adaptations. */
+  public int usedPower(List<HeldAdaptation> heldAdaptations) {
     Set<Object> slots = new HashSet<>();
-    for (HeldAdaptation held : heldAdaptations()) {
+    for (HeldAdaptation held : heldAdaptations) {
       Mastery group = Masteries.boughtOf(this, held.adaptation());
       slots.add(group == null ? held.adaptation() : group);
     }
