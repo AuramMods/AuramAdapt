@@ -62,6 +62,8 @@ import static art.arcane.volmlib.util.localization.MessageArgument.untrusted;
  */
 public final class ConfigHotload {
   private static final long WATCHER_POLL_MS = 500L;
+  // Native events handle ordinary edits. These audits recover silently missed notifications.
+  private static final long WATCH_AUDIT_MS = 30_000L;
   private static final long HOTLOAD_COOLDOWN_MS = 3_000L;
   private static final int MAX_DIFF_MESSAGES_PER_FILE = 12;
   private static final int MAX_HOTLOAD_CONFIG_BYTES = 3 * 1024 * 1024;
@@ -73,7 +75,7 @@ public final class ConfigHotload {
       this::isManagedConfigFile,
       this::listKnownConfigFiles,
       this::readFileContent,
-      this::normalizeContent
+      this::normalizeContent, WATCH_AUDIT_MS, WATCH_AUDIT_MS
   );
   private TickedObject configTicker;
   private ExecutorService hotloadIo;
