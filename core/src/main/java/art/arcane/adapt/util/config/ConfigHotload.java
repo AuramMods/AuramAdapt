@@ -36,6 +36,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -67,6 +68,7 @@ public final class ConfigHotload {
   private static final long HOTLOAD_COOLDOWN_MS = 3_000L;
   private static final int MAX_DIFF_MESSAGES_PER_FILE = 12;
   private static final int MAX_HOTLOAD_CONFIG_BYTES = 3 * 1024 * 1024;
+  private static final ThreadLocal<byte[]> READ_BUFFER = ThreadLocal.withInitial(() -> new byte[8192]);
   private static final long HOTLOAD_IO_SHUTDOWN_MILLIS = 2_000L;
 
   private final AtomicBoolean hotloadPollInFlight = new AtomicBoolean();
@@ -663,11 +665,22 @@ public final class ConfigHotload {
     }
 
     try (InputStream input = Files.newInputStream(file.toPath())) {
-      byte[] content = input.readNBytes(MAX_HOTLOAD_CONFIG_BYTES + 1);
-      if (content.length > MAX_HOTLOAD_CONFIG_BYTES) {
-        throw new IOException("Config exceeds " + MAX_HOTLOAD_CONFIG_BYTES + " bytes: " + file);
+      byte[] buffer = READ_BUFFER.get();
+      int length = 0;
+      while (true) {
+        int count = input.read(buffer, length, buffer.length - length);
+        if (count < 0) {
+          return new String(buffer, 0, length, StandardCharsets.UTF_8);
+        }
+        length += count;
+        if (length > MAX_HOTLOAD_CONFIG_BYTES) {
+          throw new IOException("Config exceeds " + MAX_HOTLOAD_CONFIG_BYTES + " bytes: " + file);
+        }
+        if (length == buffer.length) {
+          buffer = Arrays.copyOf(buffer, Math.min(buffer.length * 2, MAX_HOTLOAD_CONFIG_BYTES + 1));
+          READ_BUFFER.set(buffer);
+        }
       }
-      return new String(content, StandardCharsets.UTF_8);
     } catch (IOException failure) {
       throw new UncheckedIOException("Failed to capture hotload content from " + file, failure);
     }
