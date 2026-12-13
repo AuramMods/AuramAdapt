@@ -1,6 +1,7 @@
 {
   "required": true,
   "minVersion": "0.8",
+  "plugin": "art.arcane.adapt.mod.transform.SurfaceReturnPlugin",
   "package": "art.arcane.adapt.mod.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
