@@ -1561,9 +1561,12 @@ public class SkillRegistry extends TickedObject {
         return;
       }
 
+      // Publish the initial catalog together. Folia and live transitions retain their tick budget.
+      boolean bootstrapOnly = deferredRecipeTransitions.isEmpty() && !Tasks.isFoliaThreading();
+      int limit = bootstrapOnly ? deferredBootstrapRecipeRegistration.size() : DEFERRED_SKILLS_PER_TICK;
       int processed = 0;
       long started = System.currentTimeMillis();
-      while (processed < DEFERRED_SKILLS_PER_TICK) {
+      while (processed < limit) {
         if (shouldDelayRecipeRegistrationForFolia()) {
           break;
         }
@@ -1588,7 +1591,7 @@ public class SkillRegistry extends TickedObject {
           continue;
         }
         registerRecipesNow(skill);
-        if (System.currentTimeMillis() - started > 8L) {
+        if (!bootstrapOnly && System.currentTimeMillis() - started > 8L) {
           break;
         }
       }
