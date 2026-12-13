@@ -192,21 +192,19 @@ public class SkillsGui {
     PlayerData data = adaptPlayer.getData();
     boolean debugMode = AdaptDebugMode.isActive(player);
     boolean inactive = AdaptConfig.get().getGui().isShowInactiveSkills();
-    List<Skill<?>> roster = new ArrayList<>();
+    List<RankedSkill> roster = new ArrayList<>();
     List<String> knownSkills = new ArrayList<>();
     for (Skill<?> registered : registry.getSkills()) {
       if (registered != null && registered.isEnabled() && registered.hasUsePermission(player)) {
-        roster.add(registered);
-        knownSkills.add(SkillHost.lineKey(registered));
+        String lineKey = SkillHost.lineKey(registered);
+        roster.add(new RankedSkill(registered, lineKey, registered.getId()));
+        knownSkills.add(lineKey);
       }
     }
-    Map<String, Integer> configuredOrder = GuiConfig.skillOrder(knownSkills);
-    roster.sort(Comparator.comparingInt((Skill<?> skill) -> GuiConfig.rankOf(configuredOrder, SkillHost.lineKey(skill)))
-        .thenComparing((Skill<?> skill) -> SkillMenus.sortKey(skill.getDisplayName()))
-        .thenComparing(Skill::getId));
+    sortSkills(roster, knownSkills, Comparator.comparing(entry -> entry.id));
     List<Seat> seats = new ArrayList<>();
-    for (Skill<?> registered : roster) {
-      Skill<?> listed = SkillMutations.listedSkill(registry, data, registered);
+    for (RankedSkill entry : roster) {
+      Skill<?> listed = SkillMutations.listedSkill(registry, data, entry.skill);
       if (listed == null) {
         if (inactive) {
           seats.add(Seat.EMPTY);
@@ -226,22 +224,23 @@ public class SkillsGui {
   /** The skills the skills menu lists for {@code player}, in the menu's order. */
   public static List<Skill<?>> visibleSkills(AdaptPlayer adaptPlayer, PlayerRef player) {
     List<Skill<?>> skills = new ArrayList<>();
-    for (SkillPageEntry entry : entries(adaptPlayer, player)) {
-      skills.add(entry.skill());
+    for (RankedSkill entry : entries(adaptPlayer, player)) {
+      skills.add(entry.skill);
     }
     return skills;
   }
 
-  private static List<SkillPageEntry> entries(AdaptPlayer adaptPlayer, PlayerRef player) {
+  private static List<RankedSkill> entries(AdaptPlayer adaptPlayer, PlayerRef player) {
     boolean debugMode = AdaptDebugMode.isActive(player);
     boolean showAll = debugMode || AdaptConfig.get().isGuiShowAllSkills();
-    List<SkillPageEntry> entries = new ArrayList<>();
+    List<RankedSkill> entries = new ArrayList<>();
     List<String> knownSkills = new ArrayList<>();
     for (Skill<?> registered : adaptPlayer.getServer().getSkillRegistry().getSkills()) {
       if (registered == null) {
         continue;
       }
-      knownSkills.add(SkillHost.lineKey(registered));
+      String registeredKey = SkillHost.lineKey(registered);
+      knownSkills.add(registeredKey);
       Skill<?> skill = SkillMutations.listedSkill(adaptPlayer.getServer().getSkillRegistry(), adaptPlayer.getData(), registered);
       if (skill == null) {
         continue;
@@ -249,8 +248,10 @@ public class SkillsGui {
       if (!skill.isEnabled()) {
         continue;
       }
-      boolean listed = AdaptPolicies.alwaysListed(skill.getId());
-      PlayerSkillLine line = resolveSkillLine(adaptPlayer.getData(), SkillHost.lineKey(skill), debugMode, showAll || listed);
+      Id id = skill.getId();
+      boolean listed = AdaptPolicies.alwaysListed(id);
+      String lineKey = skill == registered ? registeredKey : SkillHost.lineKey(skill);
+      PlayerSkillLine line = resolveSkillLine(adaptPlayer.getData(), lineKey, debugMode, showAll || listed);
       if (line == null) {
         continue;
       }
@@ -261,15 +262,10 @@ public class SkillsGui {
         continue;
       }
 
-      entries.add(new SkillPageEntry(skill, line, adaptationLevel));
+      entries.add(new RankedSkill(skill, lineKey, id));
     }
 
-    Map<String, Integer> configuredOrder = GuiConfig.skillOrder(knownSkills);
-    entries.sort(
-        Comparator.comparingInt((SkillPageEntry entry) -> GuiConfig.rankOf(configuredOrder, SkillHost.lineKey(entry.skill())))
-            .thenComparing((SkillPageEntry entry) -> SkillMenus.sortKey(entry.skill().getDisplayName()))
-            .thenComparing((SkillPageEntry entry) -> SkillHost.lineKey(entry.skill()), String.CASE_INSENSITIVE_ORDER)
-    );
+    sortSkills(entries, knownSkills, Comparator.comparing(entry -> entry.lineKey, String.CASE_INSENSITIVE_ORDER));
     return entries;
   }
 
@@ -319,8 +315,35 @@ public class SkillsGui {
     return line.getXp() > 0D || line.getKnowledge() > 0L || adaptationLevel > 0;
   }
 
-  private record SkillPageEntry(Skill<?> skill, PlayerSkillLine line,
-                                int adaptationLevel) {
+  private static void sortSkills(List<RankedSkill> entries, List<String> knownSkills, Comparator<RankedSkill> byId) {
+    Map<String, Integer> configuredOrder = GuiConfig.skillOrder(knownSkills);
+    for (RankedSkill entry : entries) {
+      entry.rank = GuiConfig.rankOf(configuredOrder, entry.lineKey);
+    }
+    entries.sort(Comparator.comparingInt((RankedSkill entry) -> entry.rank)
+        .thenComparing(RankedSkill::localizedName)
+        .thenComparing(byId));
+  }
+
+  private static final class RankedSkill {
+    final Skill<?> skill;
+    final String lineKey;
+    final Id id;
+    int rank;
+    String name;
+
+    RankedSkill(Skill<?> skill, String lineKey, Id id) {
+      this.skill = skill;
+      this.lineKey = lineKey;
+      this.id = id;
+    }
+
+    String localizedName() {
+      if (name == null) {
+        name = SkillMenus.sortKey(skill.getDisplayName());
+      }
+      return name;
+    }
   }
 
   /** One seat of the skills menu: its skill and whether the player started it, or no skill for a partner's empty slot. */
