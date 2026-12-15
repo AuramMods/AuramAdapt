@@ -852,11 +852,15 @@ public class SkillDiscovery extends SimpleSkill<SkillDiscovery.Config> {
     shouldReturnForPlayer(player, () -> seeTarget(player));
   }
 
-  private void seeTarget(PlayerRef player) {
+  void seeTarget(PlayerRef player) {
     try {
-      UUID playerId = player.uuid();
       Loc eyes = player.eyeLocation();
-      RayHit sight = eyes.world().rayTrace(eyes.position(), eyes.direction(), 5D, false, 0D,
+      double range = 5D;
+      if (!player.canObserveTarget(eyes, range)) {
+        return;
+      }
+      UUID playerId = player.uuid();
+      RayHit sight = eyes.world().rayTrace(eyes.position(), eyes.direction(), range, false, 0D,
           entity -> entity.isValid() && !playerId.equals(entity.uuid()));
       if (sight != null && sight.entity() != null) {
         lastTargetObservations.remove(playerId);
@@ -864,7 +868,7 @@ public class SkillDiscovery extends SimpleSkill<SkillDiscovery.Config> {
         return;
       }
 
-      BlockRef block = player.targetBlock(5);
+      BlockRef block = player.targetBlock(range);
       if (block == null) {
         lastTargetObservations.remove(playerId);
         return;

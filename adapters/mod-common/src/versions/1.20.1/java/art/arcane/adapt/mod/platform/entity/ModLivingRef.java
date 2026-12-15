@@ -51,6 +51,7 @@ import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -559,6 +560,22 @@ public class ModLivingRef extends ModEntityRef implements LivingRef {
             current = ModRefs.block(level, new BlockPos(x, y, z));
         }
         return previous == null ? List.of(current) : List.of(previous, current);
+    }
+
+    @Override
+    public boolean canObserveTarget(Loc eyes, double range) {
+        var current = living();
+        var level = serverLevel();
+        Vec3 previous = current.getEyePosition(0.0F);
+        return loadedSightLine(level, ModConversions.vec(eyes.position()),
+                ModConversions.vec(eyes.position().add(eyes.direction().normalize().multiply(range))))
+                && loadedSightLine(level, previous, previous.add(current.getViewVector(0.0F).scale(range)));
+    }
+
+    private static boolean loadedSightLine(ServerLevel level, Vec3 start, Vec3 end) {
+        return BlockGetter.traverseBlocks(start, end, level.getChunkSource(),
+                (chunks, pos) -> chunks.getChunkNow(pos.getX() >> 4, pos.getZ() >> 4) == null ? Boolean.FALSE : null,
+                chunks -> Boolean.TRUE);
     }
 
     @Override

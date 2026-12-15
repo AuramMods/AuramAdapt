@@ -33,6 +33,9 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class SkillDiscoveryRuntimeTest {
@@ -116,6 +119,34 @@ class SkillDiscoveryRuntimeTest {
 
     assertThat(profile.getData().getStat("discovery.mobs")).isEqualTo(1D);
     assertThat(profile.getData().getSeenMobs().getSeen()).containsExactly("COW");
+  }
+
+  @Test
+  void unavailableSightLineDefersBothDiscoveryQueriesUntilTheNextObservation() {
+    SkillDiscovery discovery = (SkillDiscovery) adapt.core().getAdaptServer().getSkillRegistry().getSkill("discovery");
+    FakePlayer observer = spy(player);
+    when(observer.canObserveTarget(player.eyeLocation(), 5D)).thenReturn(false);
+    world.set(0, 62, 2, "stone");
+
+    discovery.seeTarget(observer);
+    verify(observer, never()).targetBlock(5D);
+    assertThat(profile.getData().getStat("discovery.blocks")).isZero();
+
+    discovery.seeTarget(player);
+    assertThat(profile.getData().getStat("discovery.blocks")).isEqualTo(1D);
+  }
+
+  @Test
+  void unavailableSightLineDoesNotDiscoverAnEntityUntilRetry() {
+    SkillDiscovery discovery = (SkillDiscovery) adapt.core().getAdaptServer().getSkillRegistry().getSkill("discovery");
+    FakePlayer observer = spy(player);
+    when(observer.canObserveTarget(player.eyeLocation(), 5D)).thenReturn(false);
+    world.spawn(Id.minecraft("cow"), new Loc(world, 0.5D, 62D, 3.5D), entity -> {});
+
+    discovery.seeTarget(observer);
+    assertThat(profile.getData().getStat("discovery.mobs")).isZero();
+    discovery.seeTarget(player);
+    assertThat(profile.getData().getStat("discovery.mobs")).isEqualTo(1D);
   }
 
   @Test

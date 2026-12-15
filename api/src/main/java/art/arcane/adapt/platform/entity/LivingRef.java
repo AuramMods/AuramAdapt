@@ -208,6 +208,10 @@ public interface LivingRef extends EntityRef {
   /** First solid block in the line of sight within range, or null. */
   BlockRef targetBlock(double range);
 
+  default boolean canObserveTarget(Loc eyes, double range) {
+    return true;
+  }
+
   /**
    * The last two blocks along the line of sight, walked block by block from the eyes for up to
    * {@code maxDistance} blocks and stopping at the first block that is not air: previous block first, target
