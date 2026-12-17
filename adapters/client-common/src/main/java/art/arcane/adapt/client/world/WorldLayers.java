@@ -13,7 +13,7 @@ import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * The world-render hook other client systems draw through: lines, ribbons, meshes, ghost blocks. Each loader calls
+ * The world-render hook other client systems draw through: lines, ribbons, ghost blocks. Each loader calls
  * {@link #render} once per frame with the pose stack the level places its entities on and the camera it places them
  * from, so what is drawn here goes through the same transforms as an entity.
  */
@@ -63,14 +63,12 @@ public final class WorldLayers {
             List<double[]> lines = new ArrayList<>(WorldLines.of(marks, WaveClient.rings()));
             EntityLines.add(lines, frame.partialTick());
             AimArc.add(lines, frame.partialTick());
-            List<WorldMeshes.Batch> batches = WorldMeshes.frame(frame.cameraX(), frame.cameraY(), frame.cameraZ(), frame.partialTick());
-            WorldMeshes.Batch ribbons = lines.isEmpty() ? null
-                    : LineRibbons.build(lines, frame.cameraX(), frame.cameraY(), frame.cameraZ(), WorldDraw.view());
-            if (ribbons != null) {
-                batches = new ArrayList<>(batches);
-                batches.add(ribbons);
+            if (!lines.isEmpty()) {
+                LineRibbons.Batch ribbons = LineRibbons.build(lines, frame.cameraX(), frame.cameraY(), frame.cameraZ(), WorldDraw.view());
+                if (ribbons != null) {
+                    WorldDraw.ribbons(frame, ribbons);
+                }
             }
-            WorldDraw.meshes(frame, batches);
         } catch (RuntimeException failure) {
             LOGGER.error("Adapt could not draw marks", failure);
         }

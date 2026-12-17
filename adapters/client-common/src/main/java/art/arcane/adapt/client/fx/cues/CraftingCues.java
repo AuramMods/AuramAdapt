@@ -1,7 +1,6 @@
 package art.arcane.adapt.client.fx.cues;
 
 import art.arcane.adapt.client.fx.CueKit;
-import art.arcane.adapt.client.world.WorldMeshes;
 import art.arcane.adapt.platform.value.Id;
 import art.arcane.adapt.platform.value.Rgb;
 import art.arcane.adapt.platform.value.Vec3;
@@ -19,7 +18,6 @@ public final class CraftingCues {
     private static final double DRIFT = 0.9D;
     private static final double RIBBON = 0.6D;
     private static final Vec3 DOWN = new Vec3(0.0D, -1.0D, 0.0D);
-    private static final Id STAR = Shells.texture("star");
 
     private CraftingCues() {
     }
@@ -67,7 +65,6 @@ public final class CraftingCues {
         CraftingHitCues.register(cues);
     }
 
-    /** The shears close, the item cracks and its parts hop out; failed shakes it whole, reverse draws the parts back in. */
     private static void deconstruct(CueKit k) {
         if (k.flag("failed")) {
             deconstructFailed(k);
@@ -79,16 +76,6 @@ public final class CraftingCues {
         }
         Rgb tint = k.color("tint", STONE);
         Vec3 core = k.at(0.0D, 0.25D, 0.0D);
-        Vec3 side = CueKit.side(k.heading());
-        if (k.age() <= 5) {
-            double open = 0.24D - 0.18D * Shells.ease((k.age() + 1.0D) / 3.0D);
-            Vec3 rise = new Vec3(0.0D, 0.2D, 0.0D);
-            double strength = Shells.ease((6.0D - k.age()) / 3.0D);
-            Looks.tether(k, 0, core.add(side.multiply(open)).add(rise), core.subtract(side.multiply(open)).subtract(rise), 0.025D, strength,
-                    0xDCE0E6);
-            Looks.tether(k, 1, core.subtract(side.multiply(open)).add(rise), core.add(side.multiply(open)).subtract(rise), 0.025D, strength,
-                    0xDCE0E6);
-        }
         if (k.at(0)) {
             k.sound(k.id("sound", Id.minecraft("entity.sheep.shear")), k.anchor(), 1.0D, 1.0D);
         }
@@ -98,11 +85,6 @@ public final class CraftingCues {
             k.cone(k.brush("adapt:steel_spark"), core, Vec3.UP, 80.0D, 4, 0.04D, 0.08D);
             k.sound("minecraft:block.basalt.break", 0.8D, 0.7D);
             k.sound("minecraft:entity.item.break", 0.4D, 1.5D);
-        }
-        if (k.flag("enchanted") && k.age() >= 3) {
-            double open = Shells.ease((k.age() - 2.0D) / 8.0D);
-            TradeArt.glyphRing(k, 2, core, 0.3D + 0.35D * open, k.age() * 0.1D, Math.min(open * 2.0D, Shells.ease((14.0D - k.age()) / 4.0D)),
-                    GLYPH.packed());
         }
         if (k.at(8) || k.at(11)) {
             k.sound("minecraft:entity.item.pickup", 0.3D, 0.6D + 0.1D * k.age() / 8.0D);
@@ -262,15 +244,10 @@ public final class CraftingCues {
         }
     }
 
-    /** The hide shrinks in on the campfire and pops off as leather; the campfire's own smoke does the rest. */
     private static void leatherSmoulder(CueKit k) {
         if (k.at(0)) {
             k.sound("minecraft:item.armor.equip_leather", 0.6D, 0.9D);
             k.sound("minecraft:block.campfire.crackle", 0.5D, 1.0D);
-        }
-        if (k.age() >= 4 && k.age() <= 11) {
-            double pull = Shells.ease((k.age() - 3.0D) / 5.0D);
-            TradeArt.strap(k, 0, k.anchor(), 0.4D - 0.25D * pull, Math.min(pull * 2.0D, Shells.ease((12.0D - k.age()) / 2.0D)));
         }
         if (k.at(11)) {
             k.cone(k.brush("adapt:crafting/part", "minecraft:crit").tint(LEATHER), k.anchor(), Vec3.UP, 30.0D, 4, 0.12D, 0.2D);
@@ -278,12 +255,10 @@ public final class CraftingCues {
         }
     }
 
-    /** One accent per skull at the crafter's feet, in the skull's tint, with its creature's voice. */
     private static void skullForge(CueKit k) {
         Rgb tint = k.color("tint", BONE);
         int kind = k.integer("kind", 0);
         Vec3 feet = k.at(0.0D, -0.9D, 0.0D);
-        skullRing(k, kind, feet);
         if (k.at(0)) {
             k.sound("minecraft:particle.soul_escape", 0.7D, 0.6D);
             k.sound("minecraft:block.bone_block.place", 0.8D, 0.8D);
@@ -308,16 +283,6 @@ public final class CraftingCues {
         }
     }
 
-    /** The skull's accent ring at the feet for creeper and dragon heads, from tick 5. */
-    private static void skullRing(CueKit k, int kind, Vec3 feet) {
-        if (kind == 3) {
-            Looks.wave(k, 0, feet.add(0.0D, 0.05D, 0.0D), 0.2D, 0.8D, 5, 11, 3, 0x5DBB4A);
-        } else if (kind == 4) {
-            Looks.wave(k, 0, feet.add(0.0D, 0.05D, 0.0D), 0.3D, 1.2D, 5, 11, 3, 0x8A4AD0);
-        }
-    }
-
-    /** The recrafted ore bursts once in its own crack; rare ores add a short glint line. */
     private static void reconstruct(CueKit k) {
         if (k.at(0)) {
             k.sound("minecraft:block.stone.place", 0.8D, 0.6D);
@@ -328,10 +293,6 @@ public final class CraftingCues {
         }
         if (k.at(2)) {
             k.sphere(k.block(k.id("ore", Id.minecraft("stone"))), k.anchor(), 0.15D, 10, 0.16D, false);
-        }
-        if (k.flag("rare") && k.age() >= 2) {
-            Looks.tether(k, 0, k.anchor(), k.at(0.0D, 0.6D * Shells.ease((k.age() - 1.0D) / 3.0D), 0.0D), 0.03D,
-                    Shells.ease((10.0D - k.age()) / 4.0D), GOLD.packed());
         }
     }
 
@@ -356,7 +317,6 @@ public final class CraftingCues {
         }
     }
 
-    /** The lid pops, hinge sparks fly, and waves roll out from the crate in build order with wood creaks. */
     private static void prefabCrate(CueKit k) {
         int blocks = Math.max(1, k.integer("blocks", 8));
         int waves = Math.min(10, 1 + blocks / 4);
@@ -374,7 +334,6 @@ public final class CraftingCues {
             }
         }
         int step = (k.age() - 2) / 2;
-        TradeArt.heaveRun(k, 0, k.at(0.0D, -0.5D, 0.0D), 0.5D, 0.7D + 0.18D * waves, 0.15D, 2, 3 + 2 * waves, Id.minecraft("oak_planks"));
         if (k.age() >= 2 && k.age() % 2 == 0 && step < waves) {
             if (step % 2 == 0) {
                 k.sound("minecraft:block.wood.place", 0.3D, 0.9D + 0.05D * step);
@@ -429,16 +388,7 @@ public final class CraftingCues {
         }
     }
 
-    /** A clock face over the slowed target, its stacks as brass marks, and a hand that ticks slower and slower. */
     private static void clockRing(CueKit k) {
-        double strength = Looks.strength(k, 3.0D, 6.0D);
-        TradeArt.bezel(k, 0, k.anchor(), 0.5D, 0.0D, strength, GOLD.packed());
-        int stacks = Math.max(0, Math.min(8, k.integer("stacks", 1)));
-        for (int stack = 0; stack < stacks; stack++) {
-            double mark = Math.PI * 2.0D * stack / 8.0D - Math.PI * 0.5D;
-            k.mesh(2 + stack, WorldMeshes.sprite(STAR, k.anchor().add(Math.cos(mark) * 0.62D, 0.02D, Math.sin(mark) * 0.62D), 0.14D, 0.14D)
-                    .tint(BRASS.packed()).alpha(strength));
-        }
         int[] steps = {0, 2, 5, 9, 14, 20};
         int reached = 0;
         for (int index = 0; index < steps.length; index++) {
@@ -449,10 +399,6 @@ public final class CraftingCues {
                 k.sound("minecraft:block.note_block.hat", 0.3D, 1.8D - 0.15D * index);
             }
         }
-        double angle = Math.toRadians(-90.0D + 30.0D * reached);
-        Vec3 hand = new Vec3(Math.cos(angle), 0.0D, Math.sin(angle));
-        Looks.tether(k, 1, k.anchor().add(0.0D, 0.02D, 0.0D), k.anchor().add(hand.multiply(0.35D)).add(0.0D, 0.02D, 0.0D), 0.03D, strength,
-                0x3A2A1A);
     }
 
     /** Three bites heard, one crumb fall on the first, then a heart. */
@@ -502,10 +448,7 @@ public final class CraftingCues {
         }
     }
 
-    /** Gust rings roll out to the charge's true radius. */
     private static void gustBurst(CueKit k) {
-        double radius = Math.max(0.5D, k.number("radius", 3.0D));
-        Looks.wave(k, 0, k.anchor(), 0.3D, radius, 0, 8, 4, 0xF2F4F8);
         if (k.at(0)) {
             k.sound("minecraft:entity.wind_charge.wind_burst", 0.6D, 0.9D);
         }
@@ -537,17 +480,12 @@ public final class CraftingCues {
         }
     }
 
-    /** A net of threads spreads on the water at the line, then is drawn in to the angler. */
     private static void netMaker(CueKit k) {
         Vec3 line = k.anchor().add(k.vector("line", k.heading().multiply(3.0D).add(0.0D, -1.0D, 0.0D)));
         CueKit.Brush thread = k.brush("adapt:thread", "minecraft:crit").tint(Rgb.of(0xD8D0B8));
         if (k.at(0)) {
             k.scatter(k.brush("minecraft:splash"), line, 6, 0.2D, 0.1D);
             k.sound("minecraft:entity.fishing_bobber.splash", 0.5D, 1.4D);
-        }
-        if (k.age() <= 6) {
-            TradeArt.bezel(k, 0, line.add(0.0D, 0.02D, 0.0D), 0.3D + 0.5D * Shells.ease((k.age() + 1.0D) / 4.0D), 0.0D,
-                    Shells.ease((7.0D - k.age()) / 3.0D), 0xD8D0B8);
         }
         if (k.during(4, 10) && k.every(3)) {
             int total = k.count(4);
@@ -584,10 +522,7 @@ public final class CraftingCues {
         }
     }
 
-    /** Concentric rift ripples roll out from the feet as the pets arrive. */
     private static void riftRipple(CueKit k) {
-        Looks.wave(k, 0, k.at(0.0D, 0.05D, 0.0D), 0.3D, 1.2D, 0, 6, 3, 0x9A5CE6);
-        Looks.wave(k, 1, k.at(0.0D, 0.05D, 0.0D), 0.2D, 0.9D, 3, 9, 3, 0x9A5CE6);
         if (k.at(0)) {
             k.cone(k.brush("adapt:tear_edge", "minecraft:portal"), k.anchor(), Vec3.UP, 30.0D, 6, 0.05D, 0.1D);
             k.sound("minecraft:entity.enderman.teleport", 0.4D, 1.6D);

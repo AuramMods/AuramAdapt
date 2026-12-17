@@ -1,7 +1,6 @@
 package art.arcane.adapt.client.fx;
 
 import art.arcane.adapt.api.fx.FxArgs;
-import art.arcane.adapt.client.world.WorldMeshes;
 import art.arcane.adapt.platform.fx.ParticleData;
 import art.arcane.adapt.platform.fx.ParticleSpec;
 import art.arcane.adapt.platform.item.ItemRef;
@@ -16,7 +15,6 @@ import java.util.Objects;
 import java.util.Random;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
-import java.util.function.IntFunction;
 
 /**
  * One tick of a coded cue: its age, anchor and arguments, plus shapes that give each particle its own velocity and
@@ -77,14 +75,6 @@ public final class CueKit {
         /** {@code spec} in {@code skill}'s colour when it is a sprite that takes the skill tint; unchanged by default. */
         default ParticleSpec tinted(Id skill, ParticleSpec spec) {
             return spec;
-        }
-
-        /** Shows a world mesh under {@code key} for this tick. Nothing by default. */
-        default void mesh(Object key, WorldMeshes.Mesh mesh) {
-        }
-
-        /** Plays a world mesh under {@code key} for {@code ticks} by itself. Nothing by default. */
-        default void play(Object key, int ticks, IntFunction<WorldMeshes.Mesh> frames) {
         }
     }
 
@@ -149,16 +139,6 @@ public final class CueKit {
         public ParticleSpec tinted(Id skill, ParticleSpec spec) {
             return Palette.tinted(skill, null, spec);
         }
-
-        @Override
-        public void mesh(Object key, WorldMeshes.Mesh mesh) {
-            WorldMeshes.show(key, mesh);
-        }
-
-        @Override
-        public void play(Object key, int ticks, IntFunction<WorldMeshes.Mesh> frames) {
-            WorldMeshes.play(key, ticks, frames);
-        }
     };
 
     /** A particle with its tint and visibility, resolved once per tick against what this client can draw. */
@@ -194,8 +174,6 @@ public final class CueKit {
     private final int entityId;
     private final Id skill;
     private final Random random;
-    private Object owner = this;
-    private int flourishes;
 
     public CueKit(Sink sink, int age, int lifetime, boolean attached, Vec3 anchor, FxArgs args, int entityId, Id skill,
                   Random random) {
@@ -216,10 +194,8 @@ public final class CueKit {
         if (anchor == null) {
             return null;
         }
-        CueKit kit = new CueKit(WORLD, cue.age(), lifetime, cue.attached(), anchor, cue.args(), cue.entityId(), cue.skill(),
+        return new CueKit(WORLD, cue.age(), lifetime, cue.attached(), anchor, cue.args(), cue.entityId(), cue.skill(),
                 ThreadLocalRandom.current());
-        kit.owner = cue;
-        return kit;
     }
 
     public int age() {
@@ -293,11 +269,6 @@ public final class CueKit {
 
     public Random random() {
         return random;
-    }
-
-    /** A number fixed for this cue's whole life, for shapes that must hold still from tick to tick. */
-    public long seed() {
-        return System.identityHashCode(owner) * 0x9E3779B97F4A7C15L;
     }
 
     public double number(String name, double fallback) {
@@ -548,37 +519,6 @@ public final class CueKit {
      */
     public void streak(Brush brush, Vec3 at, Vec3 along) {
         point(brush, at, oriented(brush) ? unit(along, FORWARD) : Vec3.ZERO);
-    }
-
-    /** Shows {@code mesh} this tick as this cue's surface number {@code slot}; shown every tick it moves smoothly. */
-    public void mesh(int slot, WorldMeshes.Mesh mesh) {
-        sink.mesh(new MeshKey(owner, slot), mesh);
-    }
-
-    /** Shows {@code mesh} this tick under {@code key}, for a cue sent again each tick whose surface should still move smoothly. */
-    public void keyed(Object key, WorldMeshes.Mesh mesh) {
-        sink.mesh(key, mesh);
-    }
-
-    /**
-     * Plays a surface for {@code ticks} from now, outliving this tick's call: {@code frames} gives its mesh at each
-     * age. A one-tick cue uses it for a flourish that lasts; called again on a later tick it starts over.
-     */
-    public void flourish(int ticks, IntFunction<WorldMeshes.Mesh> frames) {
-        flourishes++;
-        sink.play(new MeshKey(owner, -flourishes), ticks, frames);
-    }
-
-    private record MeshKey(Object owner, int slot) {
-        @Override
-        public boolean equals(Object other) {
-            return other instanceof MeshKey key && key.owner == owner && key.slot == slot;
-        }
-
-        @Override
-        public int hashCode() {
-            return System.identityHashCode(owner) * 31 + slot;
-        }
     }
 
     /** Plays {@code sound} at the anchor. */

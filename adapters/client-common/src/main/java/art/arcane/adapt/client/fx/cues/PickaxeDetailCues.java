@@ -10,7 +10,6 @@ final class PickaxeDetailCues {
     private static final Rgb STONE = new Rgb(128, 128, 128);
     private static final Rgb ASH = new Rgb(90, 90, 96);
     private static final Rgb GOLD = new Rgb(250, 205, 60);
-    private static final Rgb STEAM = new Rgb(226, 228, 232);
 
     private PickaxeDetailCues() {
     }
@@ -45,9 +44,6 @@ final class PickaxeDetailCues {
         cues.cue("chisel_shatter", 12, (CueKit k) -> {
             Vec3 center = k.anchor();
             Vec3 into = k.vector("direction", k.look());
-            Vec3 face = center.subtract(into.multiply(0.5D));
-            TradeArt.fracture(k, 0, face, into.multiply(-1.0D), 0.2D + 0.4D * Shells.ease((k.age() + 1.0D) / 4.0D),
-                    Shells.ease((12.0D - k.age()) / 5.0D));
             if (k.at(0)) {
                 k.sound("minecraft:block.basalt.break", 1.0D, 0.4D);
             }
@@ -73,11 +69,6 @@ final class PickaxeDetailCues {
     /** Blocks breaking under bores, veins, shafts and fills. */
     private static void breaks(CueSet cues) {
         cues.cue("bore_start", 12, (CueKit k) -> {
-            Vec3 axis = k.vector("direction", k.look());
-            Vec3 face = k.anchor().subtract(axis.multiply(0.5D));
-            TradeArt.fracture(k, 0, face, axis.multiply(-1.0D), k.number("radius", 0.9D) * (0.4D + 0.6D * Shells.ease((k.age() + 1.0D) / 3.0D)),
-                    Shells.ease((12.0D - k.age()) / 5.0D));
-            TradeArt.chipsOut(k, 1, face, axis.multiply(-1.0D), Id.minecraft("stone"), 4, 0.1D, k.age(), 12);
             if (k.at(0)) {
                 if (!k.flag("quiet")) {
                     k.sound("minecraft:block.stone.break", 0.5D, 0.7D);
@@ -120,12 +111,10 @@ final class PickaxeDetailCues {
                 k.point(k.brush("adapt:ore_glint", "minecraft:wax_on").tint(GOLD), spot, Vec3.ZERO);
             }
         });
-        cues.cue("lode_ring", 16, (CueKit k) -> {
-            double radius = k.number("radius", 1.5D);
+        cues.cue("lode_ring", 1, (CueKit k) -> {
             if (k.at(0)) {
                 k.sound("minecraft:block.amethyst_cluster.break", 0.4D, 1.3D);
             }
-            Looks.wave(k, 0, k.anchor(), 0.2D, radius, 0, 8, 7, GOLD.packed());
         });
         cues.cue("spawner_soul", 20, (CueKit k) -> {
             if (k.at(0)) {
@@ -206,10 +195,7 @@ final class PickaxeDetailCues {
                 k.sound("minecraft:block.stone.place", 0.5D, 0.8D + (tier - 1) * 0.2D);
             }
         });
-        cues.cue("skin_cap", 14, (CueKit k) -> {
-            double share = TradeArt.eased(k);
-            TradeArt.heave(k, 0, k.anchor(), 0.3D + share * 0.7D, 0.4D, 0.16D * Math.sin(share * Math.PI),
-                    Looks.strength(k, 2.0D, 5.0D), Id.minecraft("stone"));
+        cues.cue("skin_cap", 1, (CueKit k) -> {
             if (k.at(0)) {
                 k.sound("minecraft:block.ancient_debris.place", 0.4D, 0.9D);
             }
@@ -237,20 +223,13 @@ final class PickaxeDetailCues {
                         heading.multiply(-0.25D));
             }
         });
-        cues.cue("lava_seal", 16, (CueKit k) -> {
-            Vec3 feet = k.anchor();
-            double radius = k.number("radius", 1.2D);
+        cues.cue("lava_seal", 1, (CueKit k) -> {
             if (k.at(0)) {
                 k.sound("minecraft:block.fire.extinguish", 0.6D, 0.8D);
             }
-            double share = TradeArt.eased(k);
-            TradeArt.heave(k, 0, feet, 0.4D + share * (radius - 0.4D), 0.45D, 0.15D * Math.sin(Math.min(1.0D, share * 1.4D) * Math.PI),
-                    Looks.strength(k, 2.0D, 6.0D), Id.minecraft("basalt"));
-            Looks.wave(k, 1, feet.add(0.0D, 0.15D, 0.0D), radius, radius + 0.5D, 2, 12, 4, STEAM.packed());
         });
         cues.cue("pit_snap", 10, (CueKit k) -> {
             Vec3 feet = k.anchor();
-            TradeArt.fracture(k, 0, feet, 0.4D + 0.5D * Shells.ease((k.age() + 1.0D) / 3.0D), Shells.ease((10.0D - k.age()) / 4.0D));
             if (k.at(0)) {
                 k.sound("minecraft:block.gravel.break", 0.5D, 0.8D);
             }
@@ -280,7 +259,6 @@ final class PickaxeDetailCues {
             if (k.at(0)) {
                 k.sound("minecraft:item.trident.riptide_1", 0.5D, 1.4D);
             }
-            TradeArt.chipTrail(k, 0, from, to, Id.minecraft("stone"), 4, (k.age() + 1.0D) / 6.0D, 0.1D);
             if (k.at(5)) {
                 k.point(k.brush("adapt:ore_glint", "minecraft:wax_on").tint(GOLD), to, Vec3.ZERO);
             }

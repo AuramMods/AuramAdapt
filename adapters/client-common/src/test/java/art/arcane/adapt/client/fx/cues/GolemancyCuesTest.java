@@ -2,12 +2,9 @@ package art.arcane.adapt.client.fx.cues;
 
 import art.arcane.adapt.api.fx.FxArgs;
 import art.arcane.adapt.client.fx.CueKit;
-import art.arcane.adapt.client.world.BatchPoints;
-import art.arcane.adapt.client.world.WorldMeshes;
 import art.arcane.adapt.platform.fx.ParticleSpec;
 import art.arcane.adapt.platform.value.Id;
 import art.arcane.adapt.platform.value.Vec3;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -66,61 +63,10 @@ class GolemancyCuesTest {
         public boolean firstPersonActor(int entityId, Vec3 anchor) {
             return false;
         }
-
-        @Override
-        public void mesh(Object key, WorldMeshes.Mesh mesh) {
-            WorldMeshes.show(key, mesh);
-        }
-    }
-
-    @AfterEach
-    void clear() {
-        WorldMeshes.clear();
-    }
-
-    /** Every vertex this frame, in world space. */
-    private static List<Vec3> vertices() {
-        List<Vec3> points = new ArrayList<>();
-        for (WorldMeshes.Batch batch : WorldMeshes.frame(0.0D, 0.0D, 0.0D, 1.0F)) {
-            float[] v = BatchPoints.fromCamera(batch, 0.0D, 0.0D, 0.0D);
-            for (int at = 0; at < v.length; at += WorldMeshes.STRIDE) {
-                points.add(new Vec3(v[at], v[at + 1], v[at + 2]));
-            }
-        }
-        return points;
-    }
-
-    private static double reach(List<Vec3> points, Vec3 center) {
-        double reach = 0.0D;
-        for (Vec3 point : points) {
-            reach = Math.max(reach, point.distance(center));
-        }
-        return reach;
     }
 
     private static CueKit kit(Recorder sink, int age, int lifetime, FxArgs args) {
         return new CueKit(sink, age, lifetime, false, ANCHOR, args, -1, Id.adapt("golemancy"), new Random(5));
-    }
-
-    @Test
-    void nodeRingLiesOnTheClickedFaceAndClosesInward() {
-        for (Vec3 normal : List.of(new Vec3(1, 0, 0), new Vec3(0, -1, 0), new Vec3(0, 0, -1), Vec3.UP)) {
-            Vec3 face = ANCHOR.subtract(normal.multiply(0.06D));
-            double previous = Double.MAX_VALUE;
-            for (int age = 0; age <= 4; age++) {
-                WorldMeshes.clear();
-                GolemancyCues.nodePlace(kit(new Recorder(), age, 8, FxArgs.builder().vector("normal", normal).build()));
-                List<Vec3> points = vertices();
-
-                assertFalse(points.isEmpty());
-                for (Vec3 point : points) {
-                    assertEquals(0.0D, point.subtract(face).dot(normal), 1.0E-4D);
-                }
-                double reach = reach(points, face);
-                assertTrue(reach < previous, "age " + age);
-                previous = reach;
-            }
-        }
     }
 
     @Test
@@ -138,45 +84,18 @@ class GolemancyCuesTest {
             }
         }
         assertEquals(9, splinters);
-        List<Vec3> rime = vertices();
-        assertFalse(rime.isEmpty());
-        for (Vec3 point : rime) {
-            assertEquals(0.03D, point.y() - ANCHOR.y(), 1.0E-4D);
-        }
     }
 
     @Test
-    void frostShatterOnACreatureGuessesTheFaceAndLeavesNoRime() {
+    void frostShatterOnACreatureGuessesTheFace() {
         Recorder sink = new Recorder();
         GolemancyCues.frostShatter(kit(sink, 0, 16, FxArgs.builder().vector("direction", new Vec3(0.9D, -0.2D, 0.1D)).build()));
 
-        assertTrue(vertices().isEmpty());
+        assertFalse(sink.drawn.isEmpty());
         for (Drawn drawn : sink.drawn) {
             if (drawn.spec().type().equals(Id.adapt("frost_splinter"))) {
                 assertTrue(drawn.velocity().x() < 0.0D);
             }
         }
-    }
-
-    @Test
-    void ropeRunsFromEndToEndWithoutLeavingTheLine() {
-        Vec3 from = new Vec3(0, 64, 0);
-        Vec3 to = new Vec3(6, 64, 0);
-        double previous = 0.0D;
-        for (int age = 0; age < 9; age++) {
-            WorldMeshes.clear();
-            CueKit kit = kit(new Recorder(), age, 12, FxArgs.EMPTY);
-            GolemArt.rope(kit::mesh, 0, 8, from, to, 0.0D, (age + 1.0D) / 9.0D, 0.03D, 0.0D, 0xFFFFFF, 1.0D);
-            double reach = 0.0D;
-            for (Vec3 point : vertices()) {
-                assertEquals(64.0D, point.y(), 0.031D);
-                assertEquals(0.0D, point.z(), 0.031D);
-                assertTrue(point.x() >= -1.0E-4D && point.x() <= 6.0D + 1.0E-4D);
-                reach = Math.max(reach, point.x());
-            }
-            assertTrue(reach > previous, "age " + age);
-            previous = reach;
-        }
-        assertEquals(6.0D, previous, 1.0E-4D);
     }
 }

@@ -9,7 +9,6 @@ final class KineticsMoveCues {
     private static final Rgb HEAT = new Rgb(255, 140, 50);
     private static final Rgb RUBBLE = new Rgb(124, 112, 100);
     private static final Rgb PALE = new Rgb(229, 201, 186);
-    private static final Rgb STEEL = new Rgb(214, 222, 232);
     /** Blocks per tick below which a body counts as at rest. */
     private static final double REST_SPEED = 0.05D;
 
@@ -18,7 +17,7 @@ final class KineticsMoveCues {
 
     static void register(CueSet cues) {
         cues.cue("moon_hop", 8, KineticsMoveCues::moonHop);
-        cues.cue("bounce", 8, KineticsMoveCues::bounce);
+        cues.cue("bounce", 1, KineticsMoveCues::bounce);
         cues.cue("cushion", 1, KineticsMoveCues::cushion);
         cues.cue("skate", 1, KineticsMoveCues::skate);
         cues.cue("skate_brake", 1, KineticsMoveCues::skateBrake);
@@ -27,10 +26,10 @@ final class KineticsMoveCues {
         cues.cue("mass_shift", 10, KineticsMoveCues::massShift);
         cues.cue("planted", 1, KineticsMoveCues::planted);
         cues.cue("meteor", 60, KineticsMoveCues::meteor);
-        cues.cue("windburst", 10, KineticsMoveCues::windburst);
-        cues.cue("brace", 14, KineticsMoveCues::brace);
-        cues.cue("spring", 8, KineticsMoveCues::spring);
-        cues.cue("reach_arc", 6, KineticsMoveCues::reachArc);
+        cues.cue("windburst", 1, KineticsMoveCues::windburst);
+        cues.cue("brace", 1, KineticsMoveCues::brace);
+        cues.cue("spring", 1, KineticsMoveCues::spring);
+        cues.silent("reach_arc");
         cues.cue("charge", 1, KineticsMoveCues::charge);
         cues.cue("lunge", 1, KineticsMoveCues::lunge);
         cues.cue("conductor_surge", 1, KineticsMoveCues::conductorSurge);
@@ -44,7 +43,6 @@ final class KineticsMoveCues {
     }
 
     private static void moonHop(CueKit k) {
-        MotionArt.gust(k, 0, k.anchor(), 0.3D, 1.3D, 0, 8, 0xE8E0FF);
         if (k.at(0)) {
             Vec3 front = CueMotifs.ahead(k, 1.6D, 0.2D);
             Vec3 side = CueKit.side(k.heading());
@@ -57,7 +55,6 @@ final class KineticsMoveCues {
     }
 
     private static void bounce(CueKit k) {
-        MotionArt.gust(k, 0, k.anchor(), 0.3D, 1.4D, 0, 8, MotionArt.WHITE);
         if (k.at(0)) {
             k.sound("adapt:kinetics.rubber_thud", 0.7D, 1.0D);
         }
@@ -85,10 +82,6 @@ final class KineticsMoveCues {
         }
     }
 
-    /**
-     * Terminal Toggle's dive: streaks rush back past the falling body and vapour rings peel off in its wake, under one
-     * wind loop that rises with the fall. A body that is not moving draws nothing and keeps only a low wind.
-     */
     private static void dive(CueKit k) {
         Vec3 motion = k.motion();
         double speed = motion.length();
@@ -117,17 +110,8 @@ final class KineticsMoveCues {
                     .add(fall.multiply(lead));
             k.streak(streak, head, fall.multiply(-1.0D));
         }
-        if (!own && strength > 0.3D) {
-            int window = k.age() / 8;
-            MotionArt.gust(k, window % 2, body.subtract(fall.multiply(0.6D)), fall, 0.2D, 0.8D, window * 8, 8, MotionArt.WHITE);
-        }
     }
 
-    /**
-     * Terminal Toggle's hang: glints circle the drifting body and stay where they were lit, so a slow helix hangs in the
-     * air while ribbons of air lift from under its feet, under the same wind loop held low. The actor's own helix is lit
-     * down the fall in three twisting strands, so they sink through it instead of leaving it overhead.
-     */
     private static void hang(CueKit k) {
         double strength = k.envelope(10, 0);
         boolean own = k.firstPersonActor();
@@ -136,7 +120,6 @@ final class KineticsMoveCues {
         double speed = motion.length();
         Vec3 ahead = own && speed > REST_SPEED ? motion.multiply(Math.min(8.0D, 5.0D / speed)) : Vec3.ZERO;
         k.loop("adapt:kinetics.wind_loop", 0.16D, 0.55D);
-        MotionArt.gust(k, 0, k.at(0.0D, 1.3D, 0.0D), Vec3.UP, 0.2D, 0.9D, 0, 8, MotionArt.WHITE);
         if (k.at(0)) {
             k.sound("minecraft:item.armor.equip_elytra", 0.5D, 0.8D);
         }
@@ -167,13 +150,6 @@ final class KineticsMoveCues {
         int form = k.integer("form", 0);
         boolean pocket = form == 2;
         boolean titan = form == 1;
-        Vec3 body = k.at(0.0D, 0.9D, 0.0D);
-        double t = Shells.ease(MotionArt.through(k, 0, 6));
-        double radius = pocket ? 1.0D - 0.7D * t : titan ? 0.4D + 0.9D * t : 0.4D + 0.5D * t;
-        Looks.shell(k, 0, body, radius, false, MotionArt.strength(k, 0, 10, 0.6D), Looks.tint(k));
-        if (titan) {
-            MotionArt.gust(k, 2, k.anchor(), 0.4D, 2.2D, 0, 9, MotionArt.WHITE);
-        }
         if (k.at(0)) {
             k.sound("minecraft:block.amethyst_block.resonate", 0.6D, pocket ? 1.6D : titan ? 0.6D : 1.0D);
         }
@@ -209,39 +185,21 @@ final class KineticsMoveCues {
     }
 
     private static void windburst(CueKit k) {
-        double radius = k.number("radius", 3.0D);
         if (k.at(0)) {
             k.sound("minecraft:entity.breeze.wind_burst", 0.8D, 0.8D);
         }
-        MotionArt.gust(k, 0, k.anchor(), 0.4D, radius, 1, 9, 0xEDE4D2);
     }
 
     private static void brace(CueKit k) {
-        MotionArt.crack(k, 0, k.anchor(), 0.6D, 0, 14, MotionArt.WHITE);
         if (k.at(0)) {
             k.sound("minecraft:item.shield.block", 0.7D, 0.8D);
         }
     }
 
     private static void spring(CueKit k) {
-        MotionArt.gust(k, 0, k.anchor(), 0.3D, 1.2D, 0, 8, MotionArt.WHITE);
         if (k.at(0)) {
             k.sound("adapt:kinetics.rubber_thud", 0.6D, 1.4D);
         }
-    }
-
-    /**
-     * Phalanx Reach's thrust: a streak runs out along the spear's line through the reach it gained, capped by a thin
-     * ribbon that opens from the middle at its far end.
-     */
-    private static void reachArc(CueKit k) {
-        double bonus = Math.max(0.3D, k.number("reach", 1.0D));
-        double range = Math.max(bonus + 1.8D, k.number("range", 3.0D + bonus));
-        Vec3 aim = k.look();
-        Vec3 eye = k.at(0.0D, 1.5D, 0.0D);
-        MotionArt.thrust(k, 0, eye.add(aim.multiply(range - bonus - 1.0D)), eye.add(aim.multiply(range)), 0.07D, 0, 5,
-                MotionArt.WHITE);
-        MotionArt.sweep(k, 1, eye, aim.cross(CueKit.side(aim)), aim, range, 24.0D, 0.18D, 1, 5, STEEL.packed());
     }
 
     /** A point on the reach cap {@code degrees} to the side of the aim, its ends lifting a little from the middle. */
@@ -288,16 +246,10 @@ final class KineticsMoveCues {
         }
     }
 
-    /**
-     * Comet's crater: cracks and a scorched rim inside the wave's reach, which already carries Titan's extra size.
-     * Titan also splits the ground out to the full reach, throws a wall of rubble and rolls a dust front off the rim.
-     */
     private static void comet(CueKit k) {
         double radius = k.number("radius", 3.0D);
         boolean titan = k.integer("form", 0) == 1;
         Vec3 ground = k.anchor();
-        MotionArt.crack(k, 0, ground, radius * (titan ? 1.0D : 0.8D), 0, 44, 0x6A5A50);
-        MotionArt.gust(k, 1, ground, 0.3D, titan ? radius : radius * 0.6D, 0, titan ? 8 : 6, RUBBLE.packed());
         if (k.at(0)) {
             k.scatter(k.brush("rock_chip").tint(RUBBLE), ground.add(0.0D, 0.1D, 0.0D), titan ? 12 : 6, radius * 0.3D, 0.3D);
             k.sound("minecraft:entity.generic.explode", 0.5D, titan ? 0.6D : 0.8D);
@@ -307,7 +259,6 @@ final class KineticsMoveCues {
 
     private static void momentumBank(CueKit k) {
         double bank = k.number("bank", 1.0D);
-        MotionArt.gust(k, 0, k.anchor(), 0.2D, 1.0D, 0, 9, MotionArt.WHITE);
         if (k.at(0)) {
             k.sound("adapt:kinetics.anvil_thud", 0.5D, 1.2D + Math.min(0.6D, bank * 0.1D));
         }
@@ -321,14 +272,8 @@ final class KineticsMoveCues {
         }
     }
 
-    /**
-     * Dead Zone's riposte landing: a crescent cut across the target square to the thrust, drawn from one side to the
-     * other, and sparks driven on through it.
-     */
     private static void glint(CueKit k) {
         Vec3 thrust = k.heading();
-        Vec3 face = k.anchor().subtract(thrust.multiply(0.35D));
-        MotionArt.sweep(k, 0, face, thrust, Vec3.UP, 0.6D, 170.0D, 0.14D, 0, 6, PALE.packed());
         if (k.at(0)) {
             k.cone(k.brush("steel_spark"), k.anchor(), thrust.add(0.0D, 0.2D, 0.0D), 22.0D, 10, 0.25D, 0.5D);
             k.sound("minecraft:entity.player.attack.crit", 0.4D, 1.6D);
@@ -337,10 +282,6 @@ final class KineticsMoveCues {
     }
 
     /** A point {@code t} of the way, -1 to 1, along a rising crescent across {@code face} that bows back from the thrust. */
-    /**
-     * Dead Zone's riposte window: a crescent held ahead of the spear hand that draws in over a few ticks and closes as
-     * the window runs out, until the server ends it on the riposte or at the end of the window.
-     */
     private static void riposte(CueKit k) {
         int ticks = Math.max(1, k.integer("ticks", 30));
         double left = 1.0D - (double) k.age() / ticks;
@@ -350,7 +291,5 @@ final class KineticsMoveCues {
         if (k.at(0)) {
             k.sound("minecraft:item.trident.return", 0.3D, 1.7D);
         }
-        MotionArt.sweep(k, 0, k.at(0.0D, 1.0D, 0.0D), Vec3.UP, CueKit.flat(k.look()), 1.9D, 16.0D + 84.0D * left, 0.25D, 0,
-                ticks, MotionArt.WHITE);
     }
 }

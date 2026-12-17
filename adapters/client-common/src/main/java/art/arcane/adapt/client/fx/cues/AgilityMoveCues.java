@@ -11,23 +11,23 @@ final class AgilityMoveCues {
 
     static void register(CueSet cues) {
         cues.cue("wall_latch", 12, AgilityMoveCues::wallLatch);
-        cues.cue("wall_kick", 8, AgilityMoveCues::wallKick);
+        cues.cue("wall_kick", 1, AgilityMoveCues::wallKick);
         cues.cue("super_jump_charge", 16, AgilityMoveCues::superJumpCharge);
         cues.cue("super_jump", 22, AgilityMoveCues::superJump);
         cues.cue("dash", 12, AgilityMoveCues::dash);
         cues.cue("slide", 24, AgilityMoveCues::slide);
         cues.cue("ladder_slide", 1, AgilityMoveCues::ladderSlide);
-        cues.cue("vault", 6, AgilityMoveCues::vault);
+        cues.cue("vault", 1, AgilityMoveCues::vault);
         cues.cue("kip_up", 1, AgilityMoveCues::kipUp);
         cues.cue("roll", 1, AgilityMoveCues::roll);
         cues.cue("wind_up", 8, AgilityMoveCues::windUp);
-        cues.cue("dodge", 9, AgilityMoveCues::dodge);
+        cues.cue("dodge", 1, AgilityMoveCues::dodge);
         cues.cue("footfall", 1, AgilityMoveCues::footfall);
         cues.cue("air_jump", 8, AgilityMoveCues::airJump);
         cues.cue("grapple_fire", 8, AgilityMoveCues::grappleFire);
         cues.cue("grapple_release", 1, AgilityMoveCues::grappleRelease);
         cues.cue("plates_shed", 14, AgilityMoveCues::platesShed);
-        cues.cue("fearless_roll", 26, AgilityMoveCues::fearlessRoll);
+        cues.cue("fearless_roll", 1, AgilityMoveCues::fearlessRoll);
         cues.cue("wind_ignite", 4, AgilityMoveCues::windIgnite);
         cues.cue("wind_down", 1, AgilityMoveCues::windDown);
     }
@@ -39,7 +39,6 @@ final class AgilityMoveCues {
     private static void wallLatch(CueKit k) {
         Vec3 normal = k.vector("normal", k.heading().multiply(-1.0D));
         Vec3 grip = wallPoint(k, normal);
-        MotionArt.crack(k, 0, grip.add(normal.multiply(0.02D)), normal, 0.35D, 0, 12, MotionArt.STONE);
         if (k.at(0)) {
             k.sound("adapt:agility.wall_scrape", 0.6D, 1.0D);
         }
@@ -51,17 +50,12 @@ final class AgilityMoveCues {
     }
 
     private static void wallKick(CueKit k) {
-        Vec3 normal = k.vector("normal", k.heading().multiply(-1.0D));
-        Vec3 wall = wallPoint(k, normal).subtract(k.motion().multiply(k.age()));
-        MotionArt.gust(k, 0, wall.add(normal.multiply(0.1D)), normal, 0.2D, 1.0D, 0, 8, MotionArt.WHITE);
-        MotionArt.crack(k, 1, wall.add(normal.multiply(0.02D)), normal, 0.45D, 0, 8, MotionArt.STONE);
         if (k.at(0)) {
             k.sound("adapt:agility.wall_kick", 0.9D, 1.0D + 0.08D * k.integer("left", 0));
         }
     }
 
     private static void superJumpCharge(CueKit k) {
-        MotionArt.gust(k, 0, k.anchor(), 2.4D, 0.5D, 0, k.lifetime(), MotionArt.WHITE);
         if (k.at(0)) {
             k.sound("minecraft:item.armor.equip_leather", 0.35D, 0.5D);
         }
@@ -71,10 +65,6 @@ final class AgilityMoveCues {
     }
 
     private static void superJump(CueKit k) {
-        Vec3 ground = k.vector("ground", k.anchor());
-        double radius = k.number("radius", 1.2D);
-        MotionArt.crack(k, 0, ground, Math.min(1.6D, radius), 0, 22, MotionArt.WHITE);
-        MotionArt.gust(k, 1, ground, 0.4D, 0.6D + radius, 0, 8, MotionArt.WHITE);
         if (k.at(0)) {
             k.sound("minecraft:entity.breeze.jump", 0.8D, 1.0D + 0.1D * k.number("apex", 2.0D));
         }
@@ -89,11 +79,6 @@ final class AgilityMoveCues {
 
     private static void dash(CueKit k) {
         Vec3 heading = k.heading();
-        Vec3 stay = k.motion().multiply(-1.0D).subtract(heading.multiply(0.02D));
-        MotionArt.gust(k, 0, k.at(0.0D, 0.9D, 0.0D).subtract(heading.multiply(0.4D)).add(stay.multiply(k.age())), heading,
-                0.2D, 0.9D, 0, 7, MotionArt.WHITE);
-        MotionArt.afterimage(k, 1, k.anchor().subtract(heading.multiply(0.6D)), stay, 0, 9, 0xD8E8FF);
-        MotionArt.afterimage(k, 2, k.anchor().subtract(heading.multiply(0.6D)), stay, 3, 9, 0xB8CCF0);
         if (k.at(0)) {
             k.sound("minecraft:entity.phantom.flap", 0.6D, 1.4D);
             k.sound("minecraft:entity.player.attack.sweep", 0.4D, 1.7D);
@@ -140,9 +125,6 @@ final class AgilityMoveCues {
     }
 
     private static void vault(CueKit k) {
-        Vec3 heading = k.heading();
-        Vec3 top = k.anchor().subtract(k.motion().multiply(k.age())).add(heading.multiply(0.8D)).add(0.0D, k.number("height", 1.0D), 0.0D);
-        MotionArt.gust(k, 0, top, 0.1D, 0.7D, 0, 6, MotionArt.WHITE);
         if (k.at(0)) {
             k.sound("adapt:agility.vault", 0.6D, 1.3D);
         }
@@ -163,17 +145,12 @@ final class AgilityMoveCues {
 
     private static void windUp(CueKit k) {
         int bracket = Math.max(1, Math.min(4, k.integer("bracket", 1)));
-        MotionArt.gust(k, 0, k.anchor(), 1.5D - 0.2D * bracket, 0.4D, 0, 8, MotionArt.WHITE);
         if (k.at(0)) {
             k.sound("minecraft:item.armor.equip_leather", 0.4D, 0.6D + 0.2D * bracket);
         }
     }
 
     private static void dodge(CueKit k) {
-        Vec3 direction = k.vector("direction", Vec3.ZERO);
-        Vec3 side = direction.lengthSquared() < 1.0E-6D ? CueKit.side(k.heading()) : direction.normalize();
-        MotionArt.afterimage(k, 0, k.anchor().subtract(side.multiply(0.4D)), k.motion().multiply(-1.0D)
-                .subtract(side.multiply(0.03D)), 0, 9, 0xD8E8FF);
         if (k.at(0)) {
             k.sound("minecraft:entity.breeze.slide", 0.6D, 1.5D);
         }
@@ -184,8 +161,6 @@ final class AgilityMoveCues {
 
     private static void airJump(CueKit k) {
         int left = k.integer("left", 1);
-        MotionArt.gust(k, 0, k.at(0.0D, -0.1D, 0.0D).subtract(k.motion().multiply(k.age())), Vec3.UP, 0.2D, 1.1D, 0, 8,
-                MotionArt.WHITE);
         if (k.at(0)) {
             k.sound("minecraft:entity.breeze.jump", 0.6D, 1.4D + 0.12D * Math.max(0, 3 - left));
         }
@@ -199,7 +174,6 @@ final class AgilityMoveCues {
         if (k.at(0)) {
             k.sound("adapt:agility.hook_fire", 0.8D, 1.0D);
         }
-        MotionArt.impact(k, 0, anchor, 0.7D, 2, 6, MotionArt.WHITE);
         if (k.at(2)) {
             k.cone(k.brush("scuff"), anchor, k.at(0.0D, 1.3D, 0.0D).subtract(anchor), 50.0D, 5, 0.05D, 0.12D);
             k.sound(Id.minecraft("block.chain.place"), anchor, 0.6D, 1.3D);
@@ -213,9 +187,6 @@ final class AgilityMoveCues {
     private static void platesShed(CueKit k) {
         if (k.flag("don")) {
             int bracket = Math.max(1, Math.min(4, k.integer("bracket", 4)));
-            double close = Shells.ease(MotionArt.through(k, 0, 6));
-            Looks.shell(k, 0, k.at(0.0D, 0.95D, 0.0D), 1.1D - 0.45D * close, false,
-                    MotionArt.strength(k, 0, bracket == 4 ? 14 : 9, 0.5D) * (0.3D + 0.1D * bracket), 0xC8CCD4);
             if (k.at(0)) {
                 k.sound("minecraft:item.armor.equip_iron", 0.4D, 0.7D + 0.15D * bracket);
             }
@@ -226,15 +197,9 @@ final class AgilityMoveCues {
                     4, 0.08D, 0.16D);
             k.sound("minecraft:item.armor.equip_leather", 0.3D, 0.5D);
         }
-        Looks.shell(k, 0, k.at(0.0D, 0.95D, 0.0D), 0.6D + 0.6D * MotionArt.through(k, 0, 8), false,
-                MotionArt.strength(k, 0, 8, 0.7D) * 0.5D, 0xC8CCD4);
     }
 
     private static void fearlessRoll(CueKit k) {
-        Vec3 ground = k.anchor();
-        double scale = Math.min(1.5D, Math.max(1.0D, k.number("fall", 30.0D) / 30.0D));
-        MotionArt.crack(k, 0, ground, 1.5D * scale, 0, 26, MotionArt.WHITE);
-        MotionArt.gust(k, 1, ground, 0.5D, 2.4D * scale, 0, 9, MotionArt.WHITE);
         if (k.at(0)) {
             k.sound("minecraft:block.note_block.pling", 0.4D, 1.5D);
             k.sound("minecraft:entity.breeze.land", 0.6D, 0.8D);

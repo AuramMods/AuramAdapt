@@ -9,10 +9,8 @@ import art.arcane.adapt.platform.value.Vec3;
 final class BrewingHitCues {
     private static final Rgb ACID = Rgb.of(0x8BE03A);
     private static final Rgb COAT = Rgb.of(0x6FA84B);
-    private static final Rgb WITCH = Rgb.of(0x8A4FA0);
     private static final Rgb BLOOD = Rgb.of(0x8A0F1C);
     private static final Rgb SLIME = Rgb.of(0x7ACB5A);
-    private static final Rgb MIST = Rgb.of(0xDDEBF5);
 
     private BrewingHitCues() {
     }
@@ -25,9 +23,9 @@ final class BrewingHitCues {
         cues.cue("coat_pass", 6, BrewingHitCues::coatPass);
         cues.cue("coat_apply", 8, BrewingHitCues::coatApply);
         cues.cue("cut_mark_hit", 4, BrewingHitCues::cutMarkHit);
-        cues.cue("cloud_dose", 12, BrewingHitCues::cloudDose);
+        cues.cue("cloud_dose", 1, BrewingHitCues::cloudDose);
         cues.cue("mist_bounce", 9, BrewingHitCues::mistBounce);
-        cues.cue("updraft_launch", 9, BrewingHitCues::updraftLaunch);
+        cues.cue("updraft_launch", 1, BrewingHitCues::updraftLaunch);
         cues.cue("oil_sheen", 8, BrewingHitCues::oilSheen);
     }
 
@@ -114,22 +112,14 @@ final class BrewingHitCues {
         }
     }
 
-    /** One dose: a ground ring at the cloud's edge, denser the more doses are left. */
     private static void cloudDose(CueKit k) {
-        double radius = k.number("radius", 3.0D);
-        double weight = Math.min(1.0D, 0.4D + 0.1D * k.integer("left", 3));
-        GearMeshes.shock(k, 0, GearMeshes.RIPPLE, WITCH.packed(), k.anchor(), radius * 0.8D, radius, 0, 12);
-        GearMeshes.crown(k, 1, GearMeshes.SPLASH, WITCH.packed() | 0x303030, k.anchor(), radius * 0.95D, radius, 0.3D + 0.4D * weight, 0, 10);
         if (k.at(0)) {
             k.sound("minecraft:block.bubble_column.bubble_pop", 0.4D, 1.2D);
         }
     }
 
-    /** The cloud's top dimples under the feet, then springs back and throws slime-green drops up with the bounce. */
     private static void mistBounce(CueKit k) {
         double lift = Math.max(0.3D, k.number("lift", 0.8D));
-        GearMeshes.shock(k, 0, GearMeshes.RIPPLE, SLIME.packed(), k.at(0, 0.02D, 0), 0.8D, 0.25D, 0, 4);
-        GearMeshes.crown(k, 1, GearMeshes.SPLASH, SLIME.packed() | 0x303030, k.anchor(), 0.25D, 0.7D, 0.4D * lift, 3, 6);
         if (k.at(3)) {
             k.cone(k.brush("adapt:brewing/drip", "minecraft:item_slime").tint(SLIME), k.at(0, 0.05D, 0), Vec3.UP, 40.0D, k.count(5), 0.15D, 0.25D * lift);
             k.sound("minecraft:entity.slime.jump", 0.5D, 1.4D);
@@ -139,15 +129,7 @@ final class BrewingHitCues {
         }
     }
 
-    /** An updraft ring kicks off the ground under the jump, wider the higher the launch. */
     private static void updraftLaunch(CueKit k) {
-        double lift = Math.max(0.5D, k.number("lift", 1.0D));
-        double share = GearMeshes.window(k, 0, 9);
-        if (share >= 0.0D) {
-            GearMeshes.swirl(k, 0, GearMeshes.SWIRL, MIST.packed(), k.at(0, 0.05D + 0.6D * share, 0), Vec3.UP, 0.4D + 0.6D * lift * share, 0.4D,
-                    share * 3.0D, GearMeshes.flare(share));
-            GearMeshes.shock(k, 1, GearMeshes.SHOCK, MIST.packed(), k.anchor(), 0.3D, 0.6D + 0.5D * lift, 0, 9);
-        }
         if (k.at(0)) {
             k.sound("minecraft:block.bubble_column.upwards_inside", 0.5D, 1.6D);
         }

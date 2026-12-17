@@ -1,7 +1,6 @@
 package art.arcane.adapt.client.fx.cues;
 
 import art.arcane.adapt.client.fx.CueKit;
-import art.arcane.adapt.client.world.WorldMeshes;
 import art.arcane.adapt.platform.value.Id;
 import art.arcane.adapt.platform.value.Rgb;
 import art.arcane.adapt.platform.value.Vec3;
@@ -9,23 +8,13 @@ import art.arcane.adapt.platform.value.Vec3;
 /** Golemancy's secondary beats: binding, rebirth, rituals, plinth work, golem hits and work feedback. */
 final class GolemancyHitCues {
     private static final Rgb ANIMUS = Rgb.of(0x7FE8D8);
-    private static final Rgb FROST = Rgb.of(0xBFE8FF);
-    private static final Rgb COPPER = Rgb.of(0xD9824A);
-    private static final Rgb IRON = Rgb.of(0xC8CCD2);
-    private static final Rgb BONE = Rgb.of(0xE8E0C8);
-    private static final Rgb BRONZE = Rgb.of(0xD8A040);
     private static final double CORE_HEIGHT = 1.15D;
-    private static final double PLINTH_HEIGHT = 0.55D;
 
     private GolemancyHitCues() {
     }
 
-    /** A plinth's surface: the vortex is sent every tick, so it is keyed to where it stands. */
-    private record Spot(Vec3 at, int slot) {
-    }
-
     static void register(CueSet cues) {
-        cues.cue("bound", 12, GolemancyHitCues::bound);
+        cues.cue("bound", 1, GolemancyHitCues::bound);
         cues.cue("bind_fizzle", 1, GolemancyHitCues::bindFizzle);
         cues.cue("reborn", 1, GolemancyHitCues::reborn);
         cues.cue("core_crumble", 4, GolemancyHitCues::coreCrumble);
@@ -56,31 +45,11 @@ final class GolemancyHitCues {
         cues.cue("axe_throw", 7, GolemancyHitCues::axeThrow);
     }
 
-    private static Rgb body(CueKit k) {
-        return switch (k.args().text("body", "")) {
-            case "FROST" -> FROST;
-            case "COPPER" -> COPPER;
-            case "BONE" -> BONE;
-            case "IRON" -> IRON;
-            default -> ANIMUS;
-        };
-    }
-
     private static CueKit.Brush animus(CueKit k) {
         return k.brush("adapt:animus", "minecraft:end_rod");
     }
 
-    /** The bond takes: a star flares in the golem's chest in the body's colour and a rune ring bursts out from it. */
     private static void bound(CueKit k) {
-        Vec3 chest = k.at(0, k.number("height", 2.7D) * 0.55D, 0);
-        int tint = body(k).packed();
-        double flare = Shells.ease((k.age() + 1.0D) / 3.0D);
-        double gone = Shells.ease(k.age() / (k.lifetime() - 1.0D));
-        k.mesh(0, GolemArt.mark(GolemArt.STAR, chest, 0.5D + 0.9D * flare, k.age() * 0.08D, tint, 1.0D - gone));
-        double burst = Shells.ease((k.age() + 1.0D) / 9.0D);
-        k.mesh(1, GolemArt.runeRing(chest, Vec3.UP, 0.6D + 1.3D * burst, 0.36D * (1.0D - 0.5D * burst), k.age() * 0.1D,
-                GolemArt.ANIMUS, 1.0D - gone));
-        k.mesh(2, GolemArt.edgeDisc(chest, Vec3.UP, 0.7D + 1.6D * burst, 0.3D, tint, 0.8D * (1.0D - gone)));
         if (k.at(0)) {
             k.sound("minecraft:block.amethyst_block.resonate", 0.8D, 1.2D);
             k.sound("minecraft:block.beacon.power_select", 0.5D, 1.6D);
@@ -122,25 +91,10 @@ final class GolemancyHitCues {
         k.sound("minecraft:entity.iron_golem.death", 0.4D, 1.2D);
     }
 
-    /**
-     * Packing: rune rings sweep down the frame from crown to feet, each narrowing to a point, while a ring on the
-     * ground closes in under it.
-     */
     private static void packChannel(CueKit k) {
         int age = k.age();
         int ticks = Math.max(1, k.integer("ticks", 40));
-        double height = k.number("height", 2.7D);
         double t = Math.min(1.0D, (double) age / ticks);
-        double fade = Shells.ease((age + 1.0D) / 6.0D);
-        double reach = Math.max(0.45D, height * 0.45D);
-        for (int ring = 0; ring < 2; ring++) {
-            double share = Math.min(1.0D, ((age + ring * 9) % 18) / 16.0D);
-            double radius = reach * Math.sqrt(Math.max(0.0D, Math.sin(Math.PI * share))) * (1.0D - 0.5D * t);
-            k.mesh(ring, GolemArt.runeRing(k.at(0, height * (1.0D - share) * (1.0D - 0.6D * t), 0), Vec3.UP, Math.max(0.02D, radius),
-                    0.22D, age * 0.12D, GolemArt.ANIMUS, fade * Math.min(1.0D, 2.0D * radius / reach)));
-        }
-        double floor = (reach + 0.35D) * (1.0D - 0.75D * t);
-        k.mesh(2, GolemArt.runeDisc(k.at(0, 0.04D, 0), Vec3.UP, floor - 0.3D, floor, -age * 0.05D, GolemArt.ANIMUS, fade));
         if (k.every(10)) {
             k.sound("minecraft:block.amethyst_block.resonate", 0.6D, 0.8D + 0.8D * t);
         }
@@ -214,14 +168,9 @@ final class GolemancyHitCues {
         k.sound("minecraft:block.amethyst_block.chime", 0.3D, 1.5D);
     }
 
-    /** Plinth beats: an item settles onto the top under a closing rune ring, lifts away, or light climbs the four pedestals. */
     private static void plinth(CueKit k) {
         int effect = k.integer("effect", 0);
-        double fade = GolemArt.envelope(k.age(), k.lifetime(), 2.0D, 5.0D);
         if (effect == 0) {
-            double outer = 0.6D - 0.25D * Shells.ease((k.age() + 1.0D) / 6.0D);
-            k.mesh(0, GolemArt.runeDisc(k.at(0, PLINTH_HEIGHT + 0.02D, 0), Vec3.UP, outer - 0.18D, outer, k.age() * 0.1D,
-                    GolemArt.ANIMUS, fade));
             if (k.at(0)) {
                 k.sound("minecraft:block.amethyst_block.place", 0.6D, 1.5D);
             }
@@ -233,62 +182,21 @@ final class GolemancyHitCues {
             }
             return;
         }
-        double climb = Shells.ease((k.age() + 1.0D) / 8.0D);
-        for (int i = 0; i < 4; i++) {
-            Vec3 pedestal = CueKit.turn(new Vec3(2.0D, 0, 0), 90.0D * i);
-            k.mesh(i, WorldMeshes.band(GolemArt.LIGHT, k.at(pedestal.x(), -0.45D, pedestal.z()), 0.36D, 0.0D, 0.2D + 1.3D * climb)
-                    .segments(16).repeat(2.0D).tint(GolemArt.ANIMUS).alpha(0.85D * fade));
-        }
         if (k.at(0)) {
             k.sound("minecraft:block.beacon.activate", 0.6D, 1.4D);
         }
     }
 
-    /**
-     * One frame of the infusion vortex: a rune ring in the recipe's tint turns and tightens over the plinth carrying a
-     * glyph at the head of each of its four arms; threads of light run from the glyphs into the core, and a star grows
-     * there as they pull together. Sent every tick, so its surfaces are keyed to the plinth.
-     */
     private static void infusionSwirl(CueKit k) {
-        int tint = k.color("tint", ANIMUS).packed();
-        double radius = k.number("radius", 2.0D);
-        double angle = k.number("angle", 0.0D);
-        double height = k.number("height", 1.0D);
-        double progress = k.number("progress", 0.0D);
-        int phase = k.integer("phase", 0);
         Vec3 core = k.at(0, CORE_HEIGHT, 0);
-        Vec3 spot = new Vec3(Math.floor(k.anchor().x()), Math.floor(k.anchor().y()), Math.floor(k.anchor().z()));
-        GolemArt.Slots slots = (int slot, WorldMeshes.Mesh mesh) -> k.keyed(new Spot(spot, slot), mesh);
-        double fade = Shells.ease(progress * 12.0D);
-        slots.mesh(0, GolemArt.runeRing(k.at(0, height, 0), Vec3.UP, Math.max(0.05D, radius), 0.26D, -angle, tint, fade));
-        for (int arm = 0; arm < 4; arm++) {
-            double turn = Math.PI * 0.5D * arm;
-            Vec3 head = k.at(Math.cos(angle + turn) * radius, height, Math.sin(angle + turn) * radius);
-            slots.mesh(1 + arm, GolemArt.mark(GolemArt.GLYPH, head, 0.42D, 0.0D, tint, fade));
-            if (phase >= 1) {
-                GolemArt.rope(slots, 5 + arm * 3, 3, head, core, 0.0D, 1.0D, 0.018D, progress * 60.0D, tint, 0.55D * fade);
-            }
-        }
-        double gather = phase >= 2 ? (progress - 0.85D) / 0.15D : 0.0D;
-        double swell = Math.min(1.0D, Math.max(0.0D, (progress - 0.25D) / 0.6D));
-        slots.mesh(17, GolemArt.mark(GolemArt.STAR, core, 0.15D + 0.35D * swell + 0.6D * gather, progress * 40.0D, tint,
-                Math.min(1.0D, 0.3D + swell)));
         Id hum = k.id("hum", null);
         if (hum != null) {
             k.sound(hum, core, k.number("volume", 0.6D), k.number("pitch", 1.0D));
         }
     }
 
-    /** The infusion lands: the core's star flares and fades as a line of light runs out across the floor. */
     private static void infusionBurst(CueKit k) {
         int tint = k.color("tint", ANIMUS).packed();
-        double gone = Shells.ease(k.age() / (k.lifetime() - 1.0D));
-        double flare = Shells.ease((k.age() + 1.0D) / 3.0D);
-        k.mesh(0, GolemArt.mark(GolemArt.STAR, k.at(0, CORE_HEIGHT, 0), 0.7D + 1.1D * flare, k.age() * 0.06D, tint, 1.0D - gone));
-        double out = Shells.ease((k.age() + 1.0D) / 10.0D);
-        k.mesh(1, GolemArt.edgeDisc(k.at(0, PLINTH_HEIGHT, 0), Vec3.UP, 0.4D + 3.0D * out, 0.4D, tint, 1.0D - out));
-        k.mesh(2, GolemArt.runeDisc(k.at(0, PLINTH_HEIGHT + 0.01D, 0), Vec3.UP, 0.2D + 1.4D * out, 0.5D + 1.5D * out,
-                k.age() * 0.05D, tint, 0.8D * (1.0D - gone)));
         if (k.at(0)) {
             k.scatter(k.brush("adapt:xp_glint", "minecraft:end_rod").tint(Rgb.of(tint)), k.at(0, CORE_HEIGHT, 0), 6, 0.2D, 0.05D);
             k.sound("minecraft:block.beacon.power_select", 0.6D, 1.4D);
@@ -296,22 +204,7 @@ final class GolemancyHitCues {
         }
     }
 
-    /** The infusion fails: the glyphs fling outward and sink as the ring widens and goes out. */
     private static void infusionFizzle(CueKit k) {
-        int tint = k.color("tint", ANIMUS).packed();
-        double radius = k.number("radius", 1.0D);
-        double angle = k.number("angle", 0.0D);
-        double height = k.number("height", 1.2D);
-        double t = Shells.ease((k.age() + 1.0D) / k.lifetime());
-        double fade = 1.0D - t;
-        double reach = radius + 1.6D * t;
-        double sunk = height - 0.6D * t;
-        k.mesh(0, GolemArt.runeRing(k.at(0, sunk, 0), Vec3.UP, reach, 0.26D * fade + 0.02D, -angle - 0.6D * t, tint, fade));
-        for (int arm = 0; arm < 4; arm++) {
-            double turn = angle + Math.PI * 0.5D * arm + 0.6D * t;
-            k.mesh(1 + arm, GolemArt.mark(GolemArt.GLYPH, k.at(Math.cos(turn) * reach, sunk, Math.sin(turn) * reach), 0.42D * fade + 0.05D,
-                    t * 3.0D, tint, fade));
-        }
         if (k.at(0)) {
             k.scatter(k.brush("minecraft:smoke"), k.at(0, CORE_HEIGHT, 0), 3, 0.2D, 0.01D);
             k.sound("minecraft:block.beacon.deactivate", 0.5D, 0.7D);
@@ -348,11 +241,8 @@ final class GolemancyHitCues {
         k.sound("minecraft:entity.slime.jump", 0.6D, 1.0D);
     }
 
-    /** The opening bell: a bronze line of light rings out in the plane of the punch with knuckle sparks at its heart. */
     private static void openingBell(CueKit k) {
         Vec3 facing = k.heading();
-        double out = Shells.ease((k.age() + 1.0D) / k.lifetime());
-        k.mesh(0, GolemArt.edgeDisc(k.anchor(), facing, 0.25D + 0.5D * out, 0.18D, BRONZE.packed(), 1.0D - out));
         if (k.at(0)) {
             k.cone(k.brush("adapt:knuckle_spark", "minecraft:crit"), k.anchor(), facing, 30.0D, 5, 0.15D, 0.3D);
             k.sound("minecraft:block.bell.use", 0.6D, 1.6D);

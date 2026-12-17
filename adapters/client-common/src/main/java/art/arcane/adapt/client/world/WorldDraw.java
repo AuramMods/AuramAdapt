@@ -9,10 +9,8 @@ import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
 
-import java.util.List;
-
 /**
- * Draws world meshes, line ribbons among them, as unlit translucent entity geometry of the frame being collected. Each
+ * Draws line ribbons as unlit translucent entity geometry of the frame being collected. Each
  * batch is submitted the way the entity dispatcher submits an entity: the pose moves from the camera to the batch's
  * origin, and the vertices are placed round it.
  */
@@ -30,28 +28,26 @@ final class WorldDraw {
                 -camera.viewRotationMatrix.m22(), camera.projectionMatrix.m11(), height);
     }
 
-    static void meshes(WorldLayers.Frame frame, List<WorldMeshes.Batch> batches) {
+    static void ribbons(WorldLayers.Frame frame, LineRibbons.Batch batch) {
         SubmitNodeCollector collector = WorldSubmit.collector();
         if (collector == null) {
             return;
         }
         PoseStack poseStack = frame.poseStack();
-        for (WorldMeshes.Batch batch : batches) {
-            Identifier texture = Identifier.fromNamespaceAndPath(batch.texture().namespace(), batch.texture().path());
-            poseStack.pushPose();
-            poseStack.translate(batch.originX() - frame.cameraX(), batch.originY() - frame.cameraY(),
-                    batch.originZ() - frame.cameraZ());
-            collector.submitCustomGeometry(poseStack, RenderTypes.entityTranslucentEmissive(texture),
-                    (PoseStack.Pose pose, VertexConsumer buffer) -> fill(pose, buffer, batch));
-            poseStack.popPose();
-        }
+        Identifier texture = Identifier.fromNamespaceAndPath(LineRibbons.TEXTURE.namespace(), LineRibbons.TEXTURE.path());
+        poseStack.pushPose();
+        poseStack.translate(batch.originX() - frame.cameraX(), batch.originY() - frame.cameraY(),
+                batch.originZ() - frame.cameraZ());
+        collector.submitCustomGeometry(poseStack, RenderTypes.entityTranslucentEmissive(texture),
+                (PoseStack.Pose pose, VertexConsumer buffer) -> fill(pose, buffer, batch));
+        poseStack.popPose();
     }
 
-    static void fill(PoseStack.Pose pose, VertexConsumer buffer, WorldMeshes.Batch batch) {
+    static void fill(PoseStack.Pose pose, VertexConsumer buffer, LineRibbons.Batch batch) {
         float[] vertices = batch.vertices();
         int[] colors = batch.colors();
         for (int index = 0; index < colors.length; index++) {
-            int at = index * WorldMeshes.STRIDE;
+            int at = index * LineRibbons.STRIDE;
             buffer.addVertex(pose, vertices[at], vertices[at + 1], vertices[at + 2]).setColor(colors[index])
                     .setUv(vertices[at + 3], vertices[at + 4]).setOverlay(OverlayTexture.NO_OVERLAY).setLight(FULL_BRIGHT)
                     .setNormal(pose, 0.0F, 1.0F, 0.0F);

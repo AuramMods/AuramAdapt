@@ -2,7 +2,6 @@ package art.arcane.adapt.client.fx.cues;
 
 import art.arcane.adapt.api.fx.FxArgs;
 import art.arcane.adapt.client.fx.CueKit;
-import art.arcane.adapt.client.world.WorldMeshes;
 import art.arcane.adapt.platform.fx.ParticleSpec;
 import art.arcane.adapt.platform.value.Id;
 import art.arcane.adapt.platform.value.Vec3;
@@ -24,15 +23,7 @@ class HunterCuesTest {
 
     private static final class Recorder implements CueKit.Sink {
         private final List<Drawn> drawn = new ArrayList<>();
-        private final List<Integer> meshTicks = new ArrayList<>();
-        private int tick;
-        private Vec3 motion;
-        private boolean ownEyes;
-
-        @Override
-        public void mesh(Object key, WorldMeshes.Mesh mesh) {
-            meshTicks.add(tick);
-        }
+        private final List<Id> sounds = new ArrayList<>();
 
         @Override
         public void particle(ParticleSpec spec, boolean forced, double x, double y, double z, double vx, double vy, double vz) {
@@ -41,6 +32,7 @@ class HunterCuesTest {
 
         @Override
         public void sound(Id sound, Vec3 at, float volume, float pitch) {
+            sounds.add(sound);
         }
 
         @Override
@@ -55,7 +47,7 @@ class HunterCuesTest {
 
         @Override
         public Vec3 motion(int entityId) {
-            return motion;
+            return null;
         }
 
         @Override
@@ -70,50 +62,17 @@ class HunterCuesTest {
 
         @Override
         public boolean firstPersonActor(int entityId, Vec3 anchor) {
-            return ownEyes;
-        }
-
-        private List<Drawn> of(Id type) {
-            return drawn.stream().filter((Drawn one) -> one.spec().type().equals(type)).toList();
+            return false;
         }
     }
 
-    private static Recorder burn(boolean ownEyes) {
+    @Test
+    void fireBloodedOnlyPlaysTheExtinguishSoundOnce() {
         Recorder sink = new Recorder();
-        sink.ownEyes = ownEyes;
         for (int age = 0; age < 12; age++) {
-            sink.tick = age;
             HunterCues.fireBlooded(new CueKit(sink, age, 12, false, ANCHOR, FxArgs.EMPTY, 7, Id.adapt("hunter"), new Random(3)));
         }
-        return sink;
+        assertTrue(sink.drawn.isEmpty());
+        assertEquals(List.of(Id.minecraft("block.fire.extinguish")), sink.sounds);
     }
-
-    @Test
-    void theFlameRingStaysOutsideTheBurningPlayersEyeClearance() {
-        for (int age = 0; age < 12; age++) {
-            assertTrue(HunterCues.fireRingRadius(age, true) > 1.5D, "tick " + age);
-        }
-        assertTrue(burn(true).drawn.isEmpty());
-    }
-
-    @Test
-    void onlookersSeeTheRingCloseOnTheBody() {
-        double last = Double.MAX_VALUE;
-        for (int age = 0; age < 10; age++) {
-            double radius = HunterCues.fireRingRadius(age, false);
-            assertTrue(radius <= last, "tick " + age);
-            last = radius;
-        }
-        assertTrue(last < 0.8D);
-    }
-
-    @Test
-    void theRingIsDrawnAsASurfaceEveryTickItBurns() {
-        Recorder seen = burn(false);
-        for (int age = 0; age < 11; age++) {
-            assertTrue(seen.meshTicks.contains(age), "tick " + age);
-        }
-        assertEquals(burn(true).meshTicks.size(), seen.meshTicks.size());
-    }
-
 }

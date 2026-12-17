@@ -11,6 +11,11 @@ final class CueMotifs {
     private CueMotifs() {
     }
 
+    static double ease(double share) {
+        double clamped = Math.max(0.0D, Math.min(1.0D, share));
+        return clamped * clamped * (3.0D - 2.0D * clamped);
+    }
+
     /** A standing figure of {@code brush} at {@code feet}, drifting at {@code drift}: the shape a body leaves behind. */
     static void silhouette(CueKit k, CueKit.Brush brush, Vec3 feet, int points, Vec3 drift) {
         int total = k.count(points);

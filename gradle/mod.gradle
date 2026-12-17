@@ -301,6 +301,9 @@ TaskProvider<Task> buildId = tasks.register('generateBuildId') {
     }
 }
 tasks.named('processResources').configure {
+    exclude { FileTreeElement entry ->
+        entry.path.startsWith('assets/adapt/textures/fx/') && entry.path != 'assets/adapt/textures/fx/line.png'
+    }
     from(buildId)
     dependsOn(languageSourceManifest)
     from(languageSourceManifest)

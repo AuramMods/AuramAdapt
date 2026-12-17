@@ -25,6 +25,12 @@ public final class CueSet {
         return skill;
     }
 
+    public void silent(String... names) {
+        for (String name : names) {
+            CueRuntime.silent(Id.adapt(skill + "/" + name));
+        }
+    }
+
     /**
      * Registers {@code adapt:<skill>/<name>}: a one-shot cue runs {@code lifetime} ticks, an attached one until the server
      * ends it.

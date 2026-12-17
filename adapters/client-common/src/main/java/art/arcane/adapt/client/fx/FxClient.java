@@ -24,7 +24,6 @@ import art.arcane.adapt.client.screenfx.ScreenClient;
 import art.arcane.adapt.client.surface.SurfaceClient;
 import art.arcane.adapt.client.time.TimeClient;
 import art.arcane.adapt.client.wave.WaveClient;
-import art.arcane.adapt.client.world.WorldMeshes;
 import art.arcane.adapt.platform.fx.ParticleSpec;
 import art.arcane.adapt.platform.value.Id;
 import art.arcane.adapt.platform.value.Vec3;
@@ -109,7 +108,6 @@ public final class FxClient {
             LayerClient.reset();
             ScreenClient.reset();
             WaveClient.reset();
-            WorldMeshes.clear();
             ProjectileClient.reset();
             HudWidgetClient.reset();
             FoodClient.reset();
@@ -121,7 +119,6 @@ public final class FxClient {
         inWorld = now;
         ScreenClient.veiled(now && ClientFx.veiled());
         CueRuntime.tick();
-        WorldMeshes.tick();
         if (now) {
             MarkClient.tick();
             ClientStateClient.tick();

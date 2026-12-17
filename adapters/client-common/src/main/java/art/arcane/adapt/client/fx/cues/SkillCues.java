@@ -1,5 +1,8 @@
 package art.arcane.adapt.client.fx.cues;
 
+import art.arcane.adapt.api.fx.FxPresets;
+import art.arcane.adapt.client.fx.CueRuntime;
+
 /** Registers every skill's coded cues; each wins over a data cue of the same id. */
 public final class SkillCues {
     private static boolean registered;
@@ -41,10 +44,8 @@ public final class SkillCues {
         ExcavationDigCues.register(new CueSet("excavation"));
         RiftMomentCues.register(new CueSet("rift"));
         FieldLookCues.register();
-        Looks.register();
-        TradeArt.register();
-        NatureLooks.register();
-        ElementLooks.register();
-        ProgressCues.register(new CueSet("progress"));
+        new CueSet("look").silent("wave", "gather", "shell", "tether", "glyphs", "chips", "heave", "rose", "ping", "frame",
+                "sprouts", "collar", "aura_beam", "bolt", "flames", "splash", "spikes", "slash", "scorch");
+        FxPresets.PROGRESS_CUES.forEach(CueRuntime::silent);
     }
 }

@@ -13,54 +13,32 @@ final class ChronosAdaptRewindCues {
     }
 
     static void register(CueSet cues) {
-        cues.cue("rewind", 2, ChronosAdaptRewindCues::rewind);
+        cues.cue("rewind", 1, ChronosAdaptRewindCues::rewind);
         cues.cue("rewind_arrive", 3, ChronosAdaptRewindCues::rewindArrive);
         cues.cue("rewind_fizzle", 1, ChronosAdaptRewindCues::rewindFizzle);
-        cues.cue("rewind_mark", 10, ChronosAdaptRewindCues::rewindMark);
+        cues.cue("rewind_mark", 1, ChronosAdaptRewindCues::rewindMark);
         cues.cue("rewind_trace", 1, ChronosAdaptRewindCues::rewindTrace);
-        cues.cue("recall", 2, ChronosAdaptRewindCues::recall);
+        cues.cue("recall", 1, ChronosAdaptRewindCues::recall);
         cues.cue("recall_blink", 100, ChronosAdaptRewindCues::recallBlink);
-        cues.cue("rewound_companion", 4, ChronosAdaptRewindCues::rewoundCompanion);
-        cues.cue("echo", 2, ChronosAdaptRewindCues::echo);
+        cues.cue("rewound_companion", 1, ChronosAdaptRewindCues::rewoundCompanion);
+        cues.cue("echo", 1, ChronosAdaptRewindCues::echo);
         cues.cue("echo_trail", 4, ChronosAdaptRewindCues::echoTrail);
         cues.cue("echo_strike", 3, ChronosAdaptRewindCues::echoStrike);
-        cues.cue("dejavu", 3, ChronosAdaptRewindCues::dejavu);
+        cues.cue("dejavu", 1, ChronosAdaptRewindCues::dejavu);
     }
 
-    /**
-     * The snap back: sand runs along the path to the marked moment and a small ring closes where the player leaves.
-     * The rewinding player's own copy is anchored at the feet and skips the path, which would run through the camera.
-     */
     private static void rewind(CueKit k) {
-        Vec3 from = k.anchor();
-        Vec3 path = ChronosArt.path(k);
-        boolean self = k.firstPersonActor();
         if (k.at(0)) {
-            if (!self && path.lengthSquared() > 1.0E-4D) {
-                Vec3 ground = new Vec3(0.0D, -0.4D, 0.0D);
-                ChronosArt.streak(k, from.add(path).add(ground), from.add(ground));
-            }
             k.sound("minecraft:block.amethyst_block.chime", 0.5D, 0.6D);
         }
-        if (k.at(1)) {
-            ChronosArt.closing(k, from.add(0.0D, self ? 0.1D : -0.8D, 0.0D), 0.45D, 6, 0.05D);
-        }
     }
 
-    /** Landing in the past: a ring closes at the feet and a faint afterimage stands there, for onlookers only. */
     private static void rewindArrive(CueKit k) {
-        Vec3 center = k.anchor();
         if (k.at(0)) {
             k.sound("minecraft:block.amethyst_block.resonate", 0.5D, 0.9D);
         }
         if (k.firstPersonActor()) {
             return;
-        }
-        if (k.at(0)) {
-            ChronosArt.closing(k, center.add(0.0D, -0.9D, 0.0D), 0.6D, 8, 0.06D);
-        }
-        if (k.at(2)) {
-            ChronosArt.ghost(k, center.add(0.0D, -0.9D, 0.0D), 1.8D, new Vec3(0.0D, 0.01D, 0.0D));
         }
     }
 
@@ -91,73 +69,37 @@ final class ChronosAdaptRewindCues {
         }
     }
 
-    /** The marked moment: a faint standing afterimage where the player will come back to. */
     private static void rewindMark(CueKit k) {
-        Vec3 feet = k.anchor();
-        Vec3 rise = new Vec3(0.0D, 0.006D, 0.0D);
         if (k.at(0)) {
-            ChronosArt.ghost(k, feet, 1.8D, rise);
             k.sound("minecraft:item.lodestone_compass.lock", 0.5D, 1.6D);
         }
-        if (k.at(8)) {
-            ChronosArt.ghost(k, feet, 1.8D, rise);
-        }
     }
 
-    /** Instant Recall: afterimages along the recorded way collapse toward the arrival and a ring closes there. */
     private static void recall(CueKit k) {
-        Vec3 from = k.anchor();
-        Vec3 path = ChronosArt.path(k);
         if (k.at(0)) {
-            if (path.lengthSquared() > 1.0E-4D) {
-                ChronosArt.rewindTrail(k, from.add(path), from, 4, Math.min(0.3D, path.length() / 10.0D));
-            }
             k.sound("minecraft:block.amethyst_block.chime", 0.5D, 0.5D);
         }
-        if (k.at(1)) {
-            ChronosArt.closing(k, from.add(0.0D, 1.0D, 0.0D), 0.7D, 10, 0.1D);
-        }
     }
 
-    /** Recall the Blink: a thin tear stands at the departure point while the way back is open. */
     private static void recallBlink(CueKit k) {
         int window = (int) Math.max(10.0D, Math.min(k.lifetime(), k.number("ticks", 60.0D)));
         if (k.age() >= window) {
             return;
         }
-        Vec3 feet = k.anchor();
         if (k.at(0)) {
             k.sound("minecraft:entity.illusioner.mirror_move", 0.3D, 1.4D);
         }
-        double left = 1.0D - (double) k.age() / window;
-        double open = Math.min(Math.min(1.0D, (k.age() + 1.0D) / 6.0D), Math.min(1.0D, left * 4.0D));
-        RiftArt.tear(k, feet.add(0.0D, 0.9D, 0.0D), k.look(), 1.6D, 0.3D, open, 0xF6D58A);
     }
 
-    /** Rewound Companion: a streak runs back along the pet's way and a ring closes where it is put. */
     private static void rewoundCompanion(CueKit k) {
-        Vec3 from = k.anchor();
-        Vec3 path = ChronosArt.path(k);
         if (k.at(0)) {
-            if (path.lengthSquared() > 1.0E-4D) {
-                ChronosArt.streak(k, from, from.add(path));
-            }
             k.sound("minecraft:entity.illusioner.mirror_move", 0.4D, 1.2D);
         }
-        if (k.at(3)) {
-            ChronosArt.closing(k, from.add(path).add(0.0D, 0.1D, 0.0D), 0.5D, 8, 0.06D);
-        }
     }
 
-    /** Temporal Echo: afterimages run out along the first flight as the duplicate leaves. */
     private static void echo(CueKit k) {
-        Vec3 from = k.anchor();
-        Vec3 path = ChronosArt.path(k);
         if (k.at(0)) {
             k.sound("minecraft:block.amethyst_block.chime", 0.5D, 1.35D);
-        }
-        if (k.at(1) && path.lengthSquared() > 1.0E-4D) {
-            ChronosArt.streak(k, from, from.add(path));
         }
     }
 
@@ -168,33 +110,18 @@ final class ChronosAdaptRewindCues {
         }
     }
 
-    /** Echo Strike: an afterimage blade sweeps through the target and the hit rings out. */
     private static void echoStrike(CueKit k) {
-        Vec3 center = k.anchor();
-        if (k.during(0, 1)) {
-            ChronosArt.sweep(k, ChronosArt.BLADE_BAND, center, 1.0D, 0.22D, -100.0D + 80.0D * k.age(), 80.0D, 0.1D);
-        }
         if (k.at(0)) {
             k.sound("minecraft:entity.player.attack.sweep", 0.5D, 0.6D);
         }
         if (k.at(2)) {
-            ChronosArt.pulse(k, center, 0.4D, 8, 0.1D);
             k.sound("minecraft:block.amethyst_block.resonate", 0.5D, 1.4D);
         }
     }
 
-    /** Deja Vu: two afterimages either side slide together into one. */
     private static void dejavu(CueKit k) {
-        Vec3 center = k.anchor();
         if (k.at(0)) {
-            Vec3 side = CueKit.side(k.heading());
-            Vec3 feet = center.add(0.0D, -0.9D, 0.0D);
-            ChronosArt.ghost(k, feet.add(side.multiply(0.5D)), 1.8D, side.multiply(-0.05D));
-            ChronosArt.ghost(k, feet.add(side.multiply(-0.5D)), 1.8D, side.multiply(0.05D));
             k.sound("minecraft:entity.illusioner.mirror_move", 0.3D, 1.2D);
-        }
-        if (k.at(2)) {
-            ChronosArt.closing(k, center, 0.4D, 6, 0.04D);
         }
     }
 }

@@ -7,11 +7,7 @@ import art.arcane.adapt.platform.value.Vec3;
 
 /** Pickaxe's coded cues. */
 public final class PickaxeCues {
-    private static final int SONAR_GLOW = 0x9FE8FF;
-    private static final int VEIN_GOLD = 0xF2C14E;
-    private static final int TUNNEL_GREY = 0xC8C0B0;
     private static final Rgb STONE = new Rgb(128, 128, 128);
-    private static final Rgb SCULK = new Rgb(20, 110, 120);
 
     private PickaxeCues() {
     }
@@ -88,11 +84,7 @@ public final class PickaxeCues {
                 k.sound("minecraft:item.shield.break", 0.3D, 1.6D);
             }
         });
-        cues.cue("hafted_cleave", 9, (CueKit k) -> {
-            Vec3 facing = CueKit.flat(k.vector("direction", k.look()));
-            double swing = TradeArt.eased(k);
-            TradeArt.cleave(k, 0, k.at(0.0D, 0.9D, 0.0D), facing, 1.1D + swing * 0.5D, (swing - 0.5D) * 0.9D,
-                    Looks.strength(k, 2.0D, 4.0D), 0xE6E2DA);
+        cues.cue("hafted_cleave", 1, (CueKit k) -> {
             if (k.at(0)) {
                 k.sound("minecraft:entity.player.attack.sweep", 0.5D, 1.4D);
             }
@@ -208,11 +200,8 @@ public final class PickaxeCues {
                 k.cone(k.brush("adapt:rock_chip", "minecraft:crit"), k.anchor(), into, 40.0D, 6, 0.1D, 0.25D);
                 k.sound("minecraft:block.stone.break", 0.7D, 0.8D);
             }
-            TradeArt.fracture(k, 0, k.anchor().subtract(into.multiply(0.02D)), into.multiply(-1.0D), 0.35D + TradeArt.eased(k) * 0.3D,
-                    Shells.ease((k.lifetime() - k.age()) / 4.0D));
         });
         cues.cue("plates_shatter", 12, (CueKit k) -> {
-            TradeArt.chips(k, 0, k.at(0.0D, 0.7D, 0.0D), Id.minecraft("stone"), 8, 0.07D, 0.12D, k.age(), 12);
             if (k.at(0)) {
                 k.sound("minecraft:block.glass.break", 0.5D, 0.7D);
             }
@@ -230,12 +219,7 @@ public final class PickaxeCues {
                 k.sound("minecraft:block.stone.hit", 0.7D, 0.7D);
             }
         });
-        cues.cue("quake_brace", 20, (CueKit k) -> {
-            if (k.age() <= 12) {
-                double share = Shells.ease((k.age() + 1.0D) / 13.0D);
-                TradeArt.heave(k, 0, k.anchor(), 0.4D + share * 0.8D, 0.45D, 0.18D * Math.sin(share * Math.PI),
-                        Shells.ease((13.0D - k.age()) / 4.0D), Id.minecraft("stone"));
-            }
+        cues.cue("quake_brace", 1, (CueKit k) -> {
             if (k.at(0)) {
                 k.sound("minecraft:block.deepslate.place", 0.7D, 0.7D);
             }
@@ -333,15 +317,8 @@ public final class PickaxeCues {
             }
         });
         cues.cue("vein", 14, (CueKit k) -> {
-            int count = Math.max(1, k.integer("count", 4));
             if (k.at(0)) {
                 k.sound("minecraft:block.amethyst_cluster.break", 0.6D, 1.2D);
-            }
-            if (k.age() >= 1) {
-                double reach = Math.min(2.5D, 0.6D + count * 0.12D);
-                double share = Shells.ease(k.age() / 11.0D);
-                TradeArt.bezel(k, 0, k.at(0.0D, -0.45D, 0.0D), 0.3D + reach * share, k.age() * 0.03D,
-                        Math.min(Shells.ease(k.age() / 2.0D), Shells.ease((14.0D - k.age()) / 5.0D)), VEIN_GOLD);
             }
             if (k.at(7)) {
                 k.sound("minecraft:block.deepslate.break", 0.5D, 0.9D);
@@ -365,10 +342,6 @@ public final class PickaxeCues {
         });
         cues.cue("bore", 12, (CueKit k) -> {
             Vec3 axis = k.vector("direction", k.look());
-            Vec3 face = k.anchor().subtract(axis.multiply(0.5D));
-            TradeArt.fracture(k, 0, face, axis.multiply(-1.0D), 0.5D + 0.6D * Shells.ease((k.age() + 1.0D) / 4.0D),
-                    Shells.ease((12.0D - k.age()) / 5.0D));
-            TradeArt.chipsOut(k, 1, face, axis.multiply(-1.0D), Id.minecraft("stone"), 5, 0.12D, k.age(), 12);
             if (k.at(0)) {
                 k.sound("minecraft:block.stone.break", 0.7D, 0.7D);
             }
@@ -377,22 +350,14 @@ public final class PickaxeCues {
             }
         });
         cues.cue("blast", 16, (CueKit k) -> {
-            double radius = k.number("radius", 4.0D);
             Id block = k.id("block", Id.minecraft("stone"));
             if (k.at(0)) {
                 k.point(k.brush("minecraft:explosion"), k.anchor(), Vec3.ZERO);
                 k.cone(k.block(block), k.anchor(), Vec3.UP, 80.0D, 12, 0.2D, 0.35D);
                 k.sound("minecraft:entity.generic.explode", 0.8D, 1.3D);
             }
-            double share = TradeArt.eased(k);
-            TradeArt.heave(k, 0, k.at(0.0D, -0.5D, 0.0D), 0.6D + share * (radius - 0.6D), 0.6D, 0.35D * Math.sin(share * Math.PI),
-                    Looks.strength(k, 2.0D, 5.0D), block);
-            TradeArt.fracture(k, 1, k.at(0.0D, -0.5D, 0.0D), radius * 0.6D * Shells.ease((k.age() + 1.0D) / 4.0D),
-                    Shells.ease((16.0D - k.age()) / 6.0D));
         });
         cues.cue("quench_strike", 12, (CueKit k) -> {
-            Looks.wave(k, 0, k.anchor(), 0.1D, 0.7D, 0, 6, 3, 0xF0F0F0);
-            Looks.wave(k, 1, k.at(0.0D, -0.45D, 0.0D), 0.05D, 0.45D, 3, 9, 3, 0xFF7A1E);
             if (k.at(0)) {
                 k.sound("adapt:pickaxe.quench", 0.7D, 1.0D);
             }
@@ -414,20 +379,11 @@ public final class PickaxeCues {
             }
         });
         cues.cue("sonar", 24, (CueKit k) -> {
-            double radius = k.number("radius", 8.0D);
-            double ring = 0.3D + (radius - 0.3D) * Shells.ease((k.age() + 1.0D) / 17.0D);
-            if (k.age() <= 22) {
-                double strength = Math.min(Shells.ease((k.age() + 1.0D) / 3.0D), Shells.ease((22.0D - k.age()) / 8.0D));
-                Looks.wave(k, 0, k.anchor(), ring, 0.7D, strength, SONAR_GLOW);
-            }
             if (k.at(0) || k.at(8) || k.at(16)) {
                 k.sound("minecraft:block.amethyst_block.chime", 0.5D, 1.0D + k.age() * 0.04D);
             }
         });
         cues.cue("spawner_lift", 20, (CueKit k) -> {
-            double rise = Shells.ease(Math.min(1.0D, (k.age() + 1.0D) / 17.0D));
-            TradeArt.crown(k, 0, k.at(0.0D, -0.5D + rise * 1.2D, 0.0D), 0.6D - 0.2D * rise, 0.45D, k.age() * 0.05D,
-                    Looks.strength(k, 3.0D, 4.0D), TradeArt.SOUL);
             if (k.at(0)) {
                 k.sound("minecraft:block.respawn_anchor.charge", 0.6D, 1.2D);
             }
@@ -445,24 +401,15 @@ public final class PickaxeCues {
                 k.point(k.dust(STONE, 0.9F), k.at(k.gauss(0.3D), -0.3D, k.gauss(0.3D)), new Vec3(0.0D, -0.05D, 0.0D));
             }
         });
-        cues.cue("stone_listener", 16, (CueKit k) -> {
-            double radius = k.number("radius", 6.0D);
+        cues.cue("stone_listener", 1, (CueKit k) -> {
             if (k.at(0)) {
                 k.sound("minecraft:block.sculk_sensor.clicking", 0.6D, 1.2D);
             }
-            TradeArt.bezel(k, 0, k.at(0.0D, 0.06D, 0.0D), 0.3D + (radius - 0.3D) * TradeArt.eased(k), k.age() * 0.02D,
-                    Looks.strength(k, 2.0D, 6.0D), SCULK.packed());
         });
         cues.cue("tunnel_builder", 20, (CueKit k) -> {
             Vec3 axis = k.vector("direction", k.look());
             for (int ring = 0; ring < 3; ring++) {
                 int start = ring * 4;
-                if (k.age() >= start) {
-                    Vec3 center = k.anchor().add(axis.multiply(ring * 0.8D));
-                    double set = Shells.ease((k.age() - start + 1.0D) / 4.0D);
-                    double strength = Math.min(set, Shells.ease((20.0D - k.age()) / 6.0D));
-                    TradeArt.blueprint(k, ring, center, axis, 1.5D - set * 0.3D, strength, TUNNEL_GREY);
-                }
                 if (k.at(start)) {
                     k.sound("minecraft:block.stone.place", 0.5D, 0.9D + ring * 0.1D);
                 }

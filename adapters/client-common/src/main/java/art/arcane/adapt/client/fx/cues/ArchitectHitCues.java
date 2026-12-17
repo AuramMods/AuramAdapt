@@ -38,10 +38,7 @@ final class ArchitectHitCues {
         }
     }
 
-    /** Hairline cracks run across the scaffold's top: it will not hold long. */
     private static void scaffoldWarn(CueKit k) {
-        TradeArt.fracture(k, 0, k.at(0, 0.5D, 0), 0.25D + 0.25D * Shells.ease((k.age() + 1.0D) / 4.0D),
-                Shells.ease((k.lifetime() - k.age()) / 4.0D));
         if (k.at(0)) {
             k.sound("minecraft:block.sand.step", 0.3D, 1.4D);
         }

@@ -2,14 +2,10 @@ package art.arcane.adapt.client.fx.cues;
 
 import art.arcane.adapt.client.fx.CueKit;
 import art.arcane.adapt.platform.value.Id;
-import art.arcane.adapt.platform.value.Rgb;
 import art.arcane.adapt.platform.value.Vec3;
 
 /** Rift cues for gates, pockets, landings and the pair abilities that move you or your pack over ground. */
 final class RiftGroundCues {
-    private static final Vec3 SOUTH = new Vec3(0.0D, 0.0D, 1.0D);
-    private static final Rgb SPLASH_LIGHT = Rgb.of(0xB48CFF);
-
     private RiftGroundCues() {
     }
 
@@ -35,7 +31,7 @@ final class RiftGroundCues {
         cues.cue("pearl_bank", 1, RiftGroundCues::pearlBank);
         cues.cue("pet_anchor", 1, RiftGroundCues::petAnchor);
         cues.cue("petrified_escape", 1, RiftGroundCues::petrifiedEscape);
-        cues.cue("phase_dodge", 3, RiftGroundCues::phaseDodge);
+        cues.cue("phase_dodge", 1, RiftGroundCues::phaseDodge);
         cues.cue("pocket", 1, RiftGroundCues::pocket);
         cues.cue("predator_blink", 1, RiftGroundCues::predatorBlink);
         cues.cue("quick_gate", 1, RiftGroundCues::quickGate);
@@ -48,9 +44,7 @@ final class RiftGroundCues {
         k.sound("minecraft:block.bubble_column.upwards_inside", 0.6D, 1.0D);
     }
 
-    /** Levitation lets go: one ribbon ring cinches round the feet. */
     private static void descent(CueKit k) {
-        RiftArt.ring(k, k.at(0.0D, 0.1D, 0.0D), 0.6D, -0.05D);
         k.sound("minecraft:block.amethyst_block.break", 0.5D, 1.7D);
     }
 
@@ -64,49 +58,25 @@ final class RiftGroundCues {
         k.sound("minecraft:block.wool.fall", 0.6D, 0.9D);
     }
 
-    /** A taglocked mob arrives and stops: a brass clock face sets round its chest. */
     private static void frozenArrival(CueKit k) {
-        ChronosArt.dial(k, k.at(0.0D, 1.0D, 0.0D), 1.05D, -0.03D);
         k.sound("minecraft:block.bell.resonate", 0.5D, 1.6D);
     }
 
-    /**
-     * A standing Rift Gate doorway: a tall tear that widens over the channel and holds once open, with an outer rim in
-     * the doorway's colour. Faces the other end ({@code to}); reads {@code ticks}, {@code channel}, {@code open} and
-     * {@code rim}.
-     */
     private static void gate(CueKit k) {
-        Vec3 base = k.anchor();
-        Vec3 center = base.add(0.0D, 1.1D, 0.0D);
-        Vec3 to = k.vector("to", null);
-        Vec3 facing = RiftArt.unit(to == null ? null : CueKit.flat(to.subtract(base)), SOUTH);
-        int channel = Math.max(1, k.integer("channel", 100));
-        int remaining = k.integer("ticks", channel);
-        double grown = k.flag("open") ? 1.0D : clamp((channel - remaining + k.age()) / (double) channel);
-        double rise = k.envelope(6, 0);
         int age = k.age();
         if (age == 0) {
             k.sound("minecraft:block.portal.trigger", 0.25D, 1.6D);
         }
-        double width = 0.92D * (0.25D + 0.75D * grown);
-        Rgb rim = k.color("rim", null);
-        RiftArt.tear(k, center.add(facing.multiply(-0.02D)).add(0.0D, 0.1D, 0.0D), facing, 2.4D * rise,
-                1.12D * (0.4D + 0.6D * grown), rise, rim == null ? 0x9A55E0 : rim.packed());
-        RiftArt.tear(k, center, facing, 2.2D * rise, width, rise);
     }
 
-    /** A gate channel starts or ends: a short tear pinches shut at the spot. */
     private static void gateChannel(CueKit k) {
         Vec3 at = k.at(0.0D, 1.0D, 0.0D);
-        RiftArt.tear(k, at, k.look(), 1.6D, 0.6D, 1.0D - k.age() / 4.0D);
         if (k.at(0)) {
             k.sound("minecraft:block.respawn_anchor.charge", 0.5D, 1.2D);
         }
     }
 
-    /** A sprint winds the gate up: one eye ring races out across the ground. */
     private static void gateSprint(CueKit k) {
-        RiftArt.ring(k, k.at(0.0D, 0.02D, 0.0D), 0.5D, 0.14D);
         k.sound("minecraft:item.trident.riptide_1", 0.3D, 1.6D);
     }
 
@@ -116,9 +86,7 @@ final class RiftGroundCues {
         k.sound("minecraft:block.glass.break", 0.5D, 1.3D);
     }
 
-    /** The landing pad spreads: a ring of tear edges at the pad's {@code radius}. */
     private static void landingPad(CueKit k) {
-        RiftArt.ring(k, k.at(0.0D, -0.05D, 0.0D), k.number("radius", 1.3D), 0.03D);
         k.sound("minecraft:block.glass.place", 0.6D, 1.2D);
     }
 
@@ -127,17 +95,12 @@ final class RiftGroundCues {
         k.sound("minecraft:block.enchantment_table.use", 0.4D, 1.4D);
     }
 
-    /**
-     * The void magnet: on engage (with {@code radius}) one ring of motes at the pull radius drawing in; on each pull
-     * only a quiet pickup, since the flying items are the read.
-     */
     private static void magnet(CueKit k) {
         double radius = k.number("radius", -1.0D);
         if (radius <= 0.0D) {
             k.sound("minecraft:entity.item.pickup", 0.25D, 1.4D);
             return;
         }
-        RiftArt.ring(k, k.at(0.0D, 0.1D, 0.0D), radius, -radius * 0.1D);
         k.sound("minecraft:block.beacon.power_select", 0.4D, 1.5D);
     }
 
@@ -152,15 +115,11 @@ final class RiftGroundCues {
         k.sound("minecraft:entity.experience_orb.pickup", 0.3D, 0.8D);
     }
 
-    /** An ore is taglocked: a thread loop wraps it. */
     private static void oreTaglock(CueKit k) {
-        RiftArt.ring(k, k.anchor(), 0.62D, -0.01D);
         k.sound("minecraft:block.respawn_anchor.charge", 0.4D, 1.5D);
     }
 
-    /** A pet steps through after you: a ground tear ring cinches at its feet. */
     private static void packStep(CueKit k) {
-        RiftArt.ring(k, k.at(0.0D, 0.05D, 0.0D), 0.7D, -0.03D);
         k.sound("minecraft:entity.enderman.teleport", 0.35D, 1.6D);
     }
 
@@ -170,13 +129,11 @@ final class RiftGroundCues {
         k.sound("minecraft:block.glass.place", 0.5D, 0.7D);
     }
 
-    /** Where you vanished, a sweep arc cuts toward the attacker and shards fling after it. */
     private static void partingCut(CueKit k) {
         Vec3 feet = k.anchor();
         Vec3 path = RiftArt.path(k);
         Vec3 facing = path == null ? k.look() : path;
         if (k.at(0)) {
-            RiftArt.slash(k, feet.add(0.0D, 1.15D, 0.0D), facing, 0.9D, 110.0D, 0xFFFFFF);
             k.sound("minecraft:entity.player.attack.sweep", 0.7D, 0.6D);
         }
         if (k.at(2)) {
@@ -184,17 +141,12 @@ final class RiftGroundCues {
         }
     }
 
-    /** A pearl banks off a block: a small eye ring splashes out with a few shards. */
     private static void pearlBank(CueKit k) {
-        RiftArt.ring(k, k.anchor(), 0.25D, 0.06D);
         RiftArt.fling(k, k.anchor(), Vec3.UP, 70.0D, 3, 0.05D, 0.1D);
         k.sound("minecraft:block.slime_block.hit", 0.5D, 1.4D);
     }
 
-    /** A save lands at your pet: a dart of void runs up from its feet. */
     private static void petAnchor(CueKit k) {
-        Vec3 feet = k.anchor();
-        RiftArt.streak(k, feet, feet.add(0.0D, 1.6D, 0.0D));
         k.sound("minecraft:block.respawn_anchor.set_spawn", 0.4D, 1.4D);
     }
 
@@ -203,9 +155,7 @@ final class RiftGroundCues {
         k.sound("minecraft:block.stone.place", 0.6D, 0.7D);
     }
 
-    /** A melee hit is dodged: a tear at the old spot pinches shut. */
     private static void phaseDodge(CueKit k) {
-        RiftArt.tear(k, k.anchor(), k.look(), 1.7D, 0.5D, 1.0D - k.age() / 3.0D);
         if (k.at(0)) {
             k.sound("minecraft:entity.enderman.teleport", 0.4D, 1.9D);
         }
@@ -216,29 +166,15 @@ final class RiftGroundCues {
         k.sound("minecraft:block.ender_chest.open", 0.25D, 1.7D);
     }
 
-    /** A blink hits as a predator: an amber ring and an amber slash across the target. */
     private static void predatorBlink(CueKit k) {
-        Vec3 at = k.anchor();
-        MeshArt.ring(k, MeshArt.BAND, at, 0.4D, 0.08D, 0.16D, 8, RiftArt.AMBER.packed());
-        RiftArt.slash(k, at.add(0.0D, 0.2D, 0.0D), k.look(), 0.7D, 120.0D, RiftArt.AMBER.packed());
         k.sound("minecraft:entity.player.attack.crit", 0.6D, 1.2D);
     }
 
-    /** A gate forms on a short clock: one streak up the body. */
     private static void quickGate(CueKit k) {
-        Vec3 feet = k.anchor();
-        RiftArt.streak(k, feet, feet.add(0.0D, 2.1D, 0.0D));
-        RiftArt.ring(k, feet.add(0.0D, 0.02D, 0.0D), 0.7D, -0.05D);
         k.sound("minecraft:block.respawn_anchor.charge", 0.4D, 1.8D);
     }
 
-    /** A potion rebounds off a wall: a violet splash shell pops off it. */
     private static void reboundSplash(CueKit k) {
-        MeshArt.pop(k, MeshArt.RIPPLE, k.anchor(), 0.15D, 0.8D, 6, SPLASH_LIGHT.packed());
         k.sound("minecraft:entity.player.splash", 0.4D, 1.6D);
-    }
-
-    private static double clamp(double value) {
-        return Math.max(0.0D, Math.min(1.0D, value));
     }
 }

@@ -8,7 +8,6 @@ import art.arcane.adapt.platform.value.Vec3;
 /** Chronos pair cues that stop something in place: held shots, pinned mobs, frozen water and the fields around them. */
 final class ChronosPairHoldCues {
     private static final Rgb BLOOD = Rgb.of(0x8A0F14);
-    private static final int TIDE = 0x8FE3F0;
 
     private ChronosPairHoldCues() {
     }
@@ -30,21 +29,15 @@ final class ChronosPairHoldCues {
         cues.cue("suspended_smash", 1, ChronosPairHoldCues::suspendedSmash);
     }
 
-    /** Arrow Stop: a ring sets round the caught shots at the bubble's radius. */
     private static void arrowStop(CueKit k) {
-        ChronosArt.dial(k, k.anchor(), k.number("radius", 0.4D), 0.0D);
         k.sound("minecraft:block.amethyst_block.resonate", 0.45D, 1.6D);
     }
 
-    /** Frozen Prey: an afterimage ring breaks off the pinned mob; its dimmed eyes show the hold. */
     private static void frozenPrey(CueKit k) {
-        MeshArt.ring(k, ChronosArt.BLADE_BAND, k.anchor(), 0.45D, 0.09D, 0.2D, 9, 0xFFFFFF);
         k.sound("minecraft:entity.illusioner.mirror_move", 0.4D, 1.4D);
     }
 
-    /** Hanging Draw: a ring opens at the bow as the held shot leaves. */
     private static void hangingDraw(CueKit k) {
-        ChronosArt.dial(k, k.anchor(), 0.4D, 0.05D);
         k.sound("minecraft:entity.arrow.shoot", 0.4D, 1.6D);
     }
 
@@ -74,10 +67,8 @@ final class ChronosPairHoldCues {
         k.sound("minecraft:block.note_block.hat", 0.45D, 0.8D);
     }
 
-    /** Held Fireballs: a ring closes on the fireball as it stops. */
     private static void heldFireballs(CueKit k) {
         if (k.at(0)) {
-            ChronosArt.dial(k, k.anchor(), 0.8D, -0.08D);
             k.sound("minecraft:block.glass.place", 0.5D, 0.6D);
         }
         if (k.at(1)) {
@@ -85,16 +76,12 @@ final class ChronosPairHoldCues {
         }
     }
 
-    /** Lava Hover: one ring under the feet as the hold starts; the HUD hourglass drains it. */
     private static void lavaHover(CueKit k) {
-        ChronosArt.dial(k, k.at(0.0D, 0.02D, 0.0D), 0.6D, 0.0D);
         k.sound("minecraft:block.amethyst_block.resonate", 0.4D, 0.8D);
     }
 
-    /** Pearl Stasis: a ring closes on the pearl as it stops, then one clock tick beside it each second it hangs. */
     private static void pearlStasis(CueKit k) {
         if (k.at(0)) {
-            ChronosArt.closing(k, k.anchor(), 0.6D, 10, 0.06D);
             k.sound("minecraft:block.amethyst_block.resonate", 0.5D, 1.6D);
         }
         if (k.at(1)) {
@@ -106,9 +93,7 @@ final class ChronosPairHoldCues {
         }
     }
 
-    /** Seen This Shot: a small ring sets round the shot as it slows. */
     private static void seenThisShot(CueKit k) {
-        ChronosArt.dial(k, k.anchor(), 0.3D, 0.0D);
         k.sound("minecraft:block.note_block.hat", 0.4D, 0.6D);
     }
 
@@ -133,7 +118,6 @@ final class ChronosPairHoldCues {
         }
     }
 
-    /** Stalled Graves: the mob claws up in a spray of dirt and a ring locks it in place. */
     private static void stalledGraves(CueKit k) {
         Vec3 ground = k.at(0.0D, -0.9D, 0.0D);
         if (k.at(0)) {
@@ -141,15 +125,11 @@ final class ChronosPairHoldCues {
             k.sound("minecraft:block.rooted_dirt.break", 0.7D, 0.8D);
         }
         if (k.at(3)) {
-            ChronosArt.dial(k, ground, 0.6D, 0.0D);
             k.sound("minecraft:item.lodestone_compass.lock", 0.5D, 0.8D);
         }
     }
 
-    /** Stopped Tide: one glinting ring marks the edge of the stilled water. */
     private static void stoppedTide(CueKit k) {
-        double radius = k.number("radius", 2.9D);
-        MeshArt.ring(k, MeshArt.BAND, k.at(0.0D, 0.02D, 0.0D), radius, 0.0D, 0.2D, 16, TIDE);
         k.sound("minecraft:block.bubble_column.bubble_pop", 0.6D, 0.6D);
         k.sound("minecraft:item.lodestone_compass.lock", 0.5D, 0.7D);
     }

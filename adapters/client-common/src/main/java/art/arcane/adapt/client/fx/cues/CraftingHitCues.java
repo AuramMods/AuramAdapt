@@ -1,13 +1,10 @@
 package art.arcane.adapt.client.fx.cues;
 
 import art.arcane.adapt.client.fx.CueKit;
-import art.arcane.adapt.platform.value.Rgb;
 import art.arcane.adapt.platform.value.Vec3;
 
 /** Crafting's secondary cues: worn and broken shears, refused hides, bundle cinches, hungry stations, fitted tack. */
 final class CraftingHitCues {
-    private static final Rgb STEEL = Rgb.of(0xC9D0D7);
-
     private CraftingHitCues() {
     }
 
@@ -33,21 +30,9 @@ final class CraftingHitCues {
         }
     }
 
-    /** The shears' two blades spring apart at the pivot and spin off, trailing steel chips. */
     private static void shearsBreak(CueKit k) {
-        Vec3 heading = k.heading();
-        Vec3 side = CueKit.side(heading);
         Vec3 pivot = k.anchor().add(0.0D, 0.15D, 0.0D);
         CueKit.Brush chip = k.brush("adapt:steel_spark", "minecraft:crit");
-        double spread = 0.4D * Shells.ease(k.age() / 8.0D);
-        double strength = Shells.ease((12.0D - k.age()) / 5.0D);
-        Vec3 drop = new Vec3(0.0D, -spread * 0.3D, 0.0D);
-        Vec3 right = pivot.add(side.multiply(spread)).add(drop);
-        Vec3 left = pivot.subtract(side.multiply(spread)).add(drop);
-        Looks.tether(k, 0, right.subtract(side.multiply(0.25D)).add(0.0D, 0.2D, 0.0D), right.add(side.multiply(0.25D)).add(0.0D, -0.2D, 0.0D),
-                0.03D, strength, STEEL.packed());
-        Looks.tether(k, 1, left.add(side.multiply(0.25D)).add(0.0D, 0.2D, 0.0D), left.subtract(side.multiply(0.25D)).add(0.0D, -0.2D, 0.0D),
-                0.03D, strength, STEEL.packed());
         if (k.at(0)) {
             k.point(k.brush("adapt:impact_ring", "minecraft:crit"), pivot, Vec3.ZERO);
             k.sound("minecraft:entity.item.break", 0.8D, 1.0D);
@@ -67,10 +52,8 @@ final class CraftingHitCues {
         }
     }
 
-    /** The flesh hisses on the fire; a sour smoke ball sags and settles back down instead of curling up. */
     private static void leatherRefused(CueKit k) {
         CueKit.Brush smoke = k.brush("adapt:smoke_volume", "minecraft:smoke");
-        Looks.wave(k, 0, k.anchor(), 0.2D, 0.55D, 0, 4, 3, 0x6E6A58);
         if (k.during(4, 10)) {
             double fade = 1.0D - (k.age() - 4) / 7.0D;
             if (k.random().nextDouble() < fade) {

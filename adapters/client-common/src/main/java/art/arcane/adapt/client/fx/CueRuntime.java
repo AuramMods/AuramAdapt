@@ -27,7 +27,7 @@ public final class CueRuntime {
     /** Ticks an attached cue waits for its entity to reach this client before it gives up. */
     public static final int ENTITY_GRACE_TICKS = 40;
 
-    private static final Map<Id, CueRenderer> BESPOKE = new ConcurrentHashMap<>();
+    private static final Map<Id, Optional<CueRenderer>> BESPOKE = new ConcurrentHashMap<>();
     private static final Map<Id, Optional<CueRenderer>> DEFINED = new ConcurrentHashMap<>();
     private static final List<Running> ACTIVE = new ArrayList<>();
     private static final Set<Integer> ANCHORED = new HashSet<>();
@@ -40,10 +40,13 @@ public final class CueRuntime {
 
     /** Registers a Java renderer for {@code cue}; it wins over a data definition of the same id. */
     public static void register(Id cue, CueRenderer renderer) {
-        BESPOKE.put(Objects.requireNonNull(cue, "cue"), Objects.requireNonNull(renderer, "renderer"));
+        BESPOKE.put(Objects.requireNonNull(cue, "cue"), Optional.of(renderer));
     }
 
-    /** Whether a Java renderer is registered for {@code cue}. */
+    public static void silent(Id cue) {
+        BESPOKE.put(Objects.requireNonNull(cue, "cue"), Optional.empty());
+    }
+
     public static boolean coded(Id cue) {
         return BESPOKE.containsKey(cue);
     }
@@ -217,9 +220,9 @@ public final class CueRuntime {
     }
 
     private static CueRenderer renderer(Id cue) {
-        CueRenderer bespoke = BESPOKE.get(cue);
+        Optional<CueRenderer> bespoke = BESPOKE.get(cue);
         if (bespoke != null) {
-            return bespoke;
+            return bespoke.orElse(null);
         }
         return DEFINED.computeIfAbsent(cue, CueRuntime::load).orElse(null);
     }

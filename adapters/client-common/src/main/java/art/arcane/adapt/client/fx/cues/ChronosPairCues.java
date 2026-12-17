@@ -1,12 +1,9 @@
 package art.arcane.adapt.client.fx.cues;
 
 import art.arcane.adapt.client.fx.CueKit;
-import art.arcane.adapt.platform.value.Rgb;
 
 /** The coded cues of the pair abilities Chronos leads; holds and rewinds live in their own classes. */
 final class ChronosPairCues {
-    private static final Rgb VERDIGRIS = Rgb.of(0x4FA88E);
-
     private ChronosPairCues() {
     }
 
@@ -25,9 +22,7 @@ final class ChronosPairCues {
         ChronosUndoPairCues.register(cues);
     }
 
-    /** Borrowed Airtime: a ring of sand under the feet as the charge is spent or refilled; the HUD shows the charge. */
     private static void borrowedAirtime(CueKit k) {
-        ChronosArt.sandRing(k, k.at(0.0D, 0.03D, 0.0D), 0.35D, 0.08D);
         k.sound("minecraft:block.note_block.hat", 0.5D, 1.6D);
     }
 
@@ -36,9 +31,7 @@ final class ChronosPairCues {
         k.sound("minecraft:block.bubble_column.bubble_pop", 0.4D, 1.3D);
     }
 
-    /** Escape Hour: sand bursts out from the feet as the player breaks into a sprint. */
     private static void escapeHour(CueKit k) {
-        ChronosArt.sandRing(k, k.at(0.0D, 0.03D, 0.0D), 0.45D, 0.13D);
         k.scatter(k.brush(ChronosArt.SAND), k.at(0.0D, 0.2D, 0.0D), 3, 0.3D, 0.04D);
         k.sound("minecraft:item.armor.equip_leather", 0.6D, 1.4D);
         k.sound("minecraft:block.sand.step", 0.4D, 1.2D);
@@ -49,9 +42,7 @@ final class ChronosPairCues {
         k.sound("minecraft:block.sand.break", 0.4D, 1.4D);
     }
 
-    /** Hourglass Shelter: one ring marks the shelter's wall at the floor as it locks. */
     private static void hourglassShelter(CueKit k) {
-        ChronosArt.dial(k, k.at(0.0D, -0.9D, 0.0D), k.number("radius", 2.0D), 0.0D);
         k.sound("minecraft:block.amethyst_block.resonate", 0.5D, 0.6D);
         k.sound("minecraft:block.stone.place", 0.7D, 0.7D);
     }
@@ -62,9 +53,7 @@ final class ChronosPairCues {
         k.sound("minecraft:item.shield.block", 0.5D, 1.6D);
     }
 
-    /** Patina Clock: a verdigris ring creeps out across the block's top. */
     private static void patinaClock(CueKit k) {
-        MeshArt.ring(k, MeshArt.BAND, k.at(0.0D, 0.0D, 0.0D), 0.3D, 0.02D, 0.12D, 14, VERDIGRIS.packed());
         k.sound("minecraft:block.copper.place", 0.4D, 0.7D);
     }
 

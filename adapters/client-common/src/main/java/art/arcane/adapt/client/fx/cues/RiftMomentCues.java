@@ -17,7 +17,6 @@ final class RiftMomentCues {
         RiftChargeCues.register();
     }
 
-    /** An end crystal broken: its shards fly up and out, then the hole it leaves pulls a ring of void shut. */
     static void crystalBreak(CueKit k) {
         Vec3 heart = k.anchor().add(0.0D, 1.0D, 0.0D);
         if (k.at(0)) {
@@ -25,19 +24,11 @@ final class RiftMomentCues {
             k.sound("minecraft:block.beacon.activate", 0.5D, 1.4D);
             k.sound("minecraft:block.respawn_anchor.charge", 0.4D, 1.9D);
         }
-        if (k.during(3, 11) && k.every(2)) {
-            double closing = 1.0D - (k.age() - 3.0D) / 9.0D;
-            RiftArt.ring(k, heart, 0.4D + 1.4D * closing, -0.07D);
-        }
         if (k.during(8, 13)) {
             k.point(k.brush(RiftArt.MOTE, "minecraft:portal"), heart.add(k.gauss(0.15D), 0.0D, k.gauss(0.15D)), new Vec3(0.0D, 0.05D, 0.0D));
         }
     }
 
-    /**
-     * An enderman's stare turned aside: a slit of void in front of its eyes pinches shut. Round the pearl bearer
-     * (flag {@code bearer}) a few void motes lift off the body instead, not drawn in the bearer's own eyes.
-     */
     static void visage(CueKit k) {
         if (k.flag("bearer")) {
             if (k.at(0) && !k.firstPersonActor()) {
@@ -45,11 +36,9 @@ final class RiftMomentCues {
             }
             return;
         }
-        Vec3 toward = RiftArt.unit(CueKit.flat(k.vector("direction", Vec3.ZERO)), new Vec3(0.0D, 0.0D, 1.0D));
         if (k.at(0)) {
             k.sound("minecraft:entity.enderman.ambient", 0.3D, 0.7D);
         }
-        RiftArt.tear(k, k.anchor().add(toward.multiply(0.45D)), toward, 0.5D, 0.5D, 1.0D - k.progress());
     }
 
     /** A shot sent back through a blink: a thread of void drawn out behind it for as long as it flies. */

@@ -2,15 +2,10 @@ package art.arcane.adapt.client.fx.cues;
 
 import art.arcane.adapt.client.fx.CueKit;
 import art.arcane.adapt.platform.value.Id;
-import art.arcane.adapt.platform.value.Rgb;
 import art.arcane.adapt.platform.value.Vec3;
 
 /** Axes's secondary cues: stacks, catches, throw hits and trails, flung blocks and the pair abilities' small beats. */
 final class AxesHitCues {
-    private static final Rgb STEEL = new Rgb(215, 215, 205);
-    private static final Rgb SUNDER = new Rgb(230, 120, 40);
-    private static final Rgb SHADOW = new Rgb(45, 45, 55);
-
     private AxesHitCues() {
     }
 
@@ -43,7 +38,6 @@ final class AxesHitCues {
         cues.cue("bark_plate", 8, (CueKit k) -> {
             int stacks = Math.max(1, k.integer("stacks", 1));
             Id wood = k.id("block", Id.minecraft("oak_wood"));
-            GearMeshes.shock(k, 0, GearMeshes.SHOCK, 0x8A6A44, k.anchor(), 0.9D, 0.3D, 0, 8);
             if (k.at(0)) {
                 k.scatter(k.block(wood), k.anchor(), 3 + stacks, 0.6D, 0.04D);
             }
@@ -66,17 +60,12 @@ final class AxesHitCues {
                 k.sound("minecraft:ui.toast.challenge_complete", k.number("volume", 0.7D), 1.0D);
                 k.sound("minecraft:block.amethyst_block.chime", 0.5D, 1.6D);
             }
-            GearMeshes.shock(k, 0, GearMeshes.RUNES, 0xFFE08A, k.at(0.0D, 1.4D, 0.0D), 0.3D, 0.8D, 10, 14);
-            GearMeshes.glint(k, 1, 0xFFF0B0, k.at(0.0D, 1.9D, 0.0D), 0.45D, 12, 12);
             if (k.at(16)) {
                 k.scatter(k.brush("adapt:leaf_fall", "minecraft:cherry_leaves"), k.at(0.0D, 1.5D, 0.0D), 6, 0.4D, 0.05D);
             }
         });
         cues.cue("cleave_cut", 6, (CueKit k) -> {
             Vec3 dir = unit(CueKit.flat(k.vector("direction", k.look())), new Vec3(0.0D, 0.0D, 1.0D));
-            Vec3 across = CueKit.side(dir);
-            GearMeshes.streak(k, 0, GearMeshes.STRAND, STEEL.packed(), k.anchor().add(across.multiply(-0.45D)).add(0.0D, 0.3D, 0.0D),
-                    k.anchor().add(across.multiply(0.45D)).add(0.0D, -0.3D, 0.0D), 0.05D, 0, 6);
             if (k.at(0)) {
                 k.cone(chip(k), k.anchor().add(dir.multiply(0.2D)), dir.add(0.0D, 0.25D, 0.0D), 30.0D, 4, 0.15D, 0.3D);
             }
@@ -94,8 +83,7 @@ final class AxesHitCues {
                 k.sound(Id.minecraft("block.amethyst_block.hit"), to, 0.3D, 1.8D);
             }
         });
-        cues.cue("overflow_thud", 6, (CueKit k) -> {
-            GearMeshes.shock(k, 0, GearMeshes.SHOCK, 0xD0C8B8, k.at(0.0D, -0.95D, 0.0D), 0.15D, 0.55D, 0, 6);
+        cues.cue("overflow_thud", 1, (CueKit k) -> {
             if (k.at(0)) {
                 k.sound("minecraft:block.dispenser.fail", 0.4D, 0.8D);
             }
@@ -119,16 +107,11 @@ final class AxesHitCues {
             if (k.at(0)) {
                 k.sound("minecraft:block.amethyst_block.chime", 0.5D, 1.5D);
             }
-            GearMeshes.shock(k, 0, GearMeshes.RUNES, 0x9CE07A, k.anchor(), 0.5D, 3.0D, 0, 11);
             if (k.every(3)) {
                 k.scatter(k.brush("adapt:leaf_fall", "minecraft:cherry_leaves"), k.anchor(), 2, 1.0D + k.age() * 0.2D, 0.02D);
             }
         });
         cues.cue("sunder_shred", 7, (CueKit k) -> {
-            Rgb color = k.color("color", SUNDER);
-            double radius = k.number("radius", 0.7D);
-            GearMeshes.face(k, 0, GearMeshes.SHOCK, color.packed(), k.anchor(), Vec3.UP, radius * (1.0D - 0.6D * k.progress()) * 0.5D,
-                    radius * (1.0D - 0.6D * k.progress()), k.age() * 0.3D, GearMeshes.flare(GearMeshes.window(k, 0, 7)));
             if (k.at(0)) {
                 k.cone(spark(k), k.anchor(), Vec3.UP, 70.0D, 4, 0.1D, 0.2D);
                 if (k.flag("sound")) {
@@ -142,11 +125,10 @@ final class AxesHitCues {
                 k.sound(Id.minecraft("item.axe.strip"), at, 1.0D, 0.7D);
             }
         });
-        cues.cue("stump_settle", 16, (CueKit k) -> {
+        cues.cue("stump_settle", 1, (CueKit k) -> {
             if (k.at(0)) {
                 k.sound("minecraft:entity.ravager.stunned", 0.3D, 0.6D);
             }
-            GearMeshes.shock(k, 0, GearMeshes.SHOCK, 0xE8D8B0, k.at(0.0D, -0.45D, 0.0D), 0.3D, 1.0D, 9, 7);
         });
     }
 
@@ -154,7 +136,6 @@ final class AxesHitCues {
     private static void throwing(CueSet cues) {
         cues.cue("throw_release", 6, (CueKit k) -> {
             Vec3 dir = unit(k.vector("direction", k.look()), new Vec3(0.0D, 0.0D, 1.0D));
-            GearMeshes.slash(k, 0, STEEL.packed(), k.anchor(), CueKit.side(dir), dir, 0.7D, 100.0D, 90.0D, 0, 6);
             if (k.at(0)) {
                 k.cone(chip(k), k.anchor(), dir, 20.0D, 4, 0.3D, 0.6D);
                 k.sound("minecraft:item.trident.throw", 0.8D, 1.2D);
@@ -177,9 +158,6 @@ final class AxesHitCues {
         cues.cue("throw_hit", 6, (CueKit k) -> {
             boolean heavy = k.flag("heavy");
             Vec3 dir = unit(k.vector("direction", k.look()), new Vec3(0.0D, 0.0D, 1.0D));
-            Vec3 across = CueKit.side(dir);
-            GearMeshes.streak(k, 0, GearMeshes.STRAND, (heavy ? SUNDER : STEEL).packed(), k.anchor().add(across.multiply(-0.4D)).add(0.0D, 0.25D, 0.0D),
-                    k.anchor().add(across.multiply(0.4D)).add(0.0D, -0.25D, 0.0D), 0.05D, 0, 6);
             if (k.at(0)) {
                 k.cone(spark(k), k.anchor(), dir, 35.0D, 6, 0.2D, 0.4D);
                 if (heavy) {
@@ -231,7 +209,6 @@ final class AxesHitCues {
         });
         cues.cue("fling_impact", 8, (CueKit k) -> {
             Id block = k.id("block", Id.minecraft("dirt"));
-            GearMeshes.shock(k, 0, GearMeshes.SHOCK, 0xD8D0C0, k.anchor(), 0.2D, 1.0D, 0, 8);
             if (k.at(0)) {
                 k.cone(k.block(block), k.anchor(), Vec3.UP, 80.0D, 10, 0.1D, 0.2D);
                 Id breakSound = k.id("sound", null);
@@ -243,8 +220,6 @@ final class AxesHitCues {
         });
         cues.cue("fling_hit", 6, (CueKit k) -> {
             Vec3 dir = unit(k.vector("direction", k.look()), new Vec3(0.0D, 0.0D, 1.0D));
-            double share = GearMeshes.window(k, 0, 6);
-            GearMeshes.face(k, 0, GearMeshes.SHOCK, 0xE0D8C8, k.anchor(), dir, 0.1D + 0.3D * share, 0.25D + 0.35D * share, 0.0D, GearMeshes.flare(share));
             if (k.at(0)) {
                 k.cone(k.brush("adapt:rock_chip", "minecraft:crit"), k.anchor(), dir, 40.0D, 6, 0.15D, 0.35D);
                 k.sound("minecraft:entity.player.attack.strong", 0.7D, 0.8D);
@@ -267,10 +242,6 @@ final class AxesHitCues {
             if (k.at(0)) {
                 k.sound("minecraft:block.wood.place", 0.9D, 0.8D);
             }
-            for (int plank = 0; plank < length; plank++) {
-                Vec3 board = k.anchor().add(dir.multiply(plank + 1.0D)).add(0.0D, -0.45D, 0.0D);
-                GearMeshes.shock(k, plank, GearMeshes.SHOCK, 0xE8D8B0, board, 0.1D, 0.5D, plank, 5);
-            }
             if (k.age() < length) {
                 Vec3 deck = k.anchor().add(dir.multiply(k.age() + 1.0D)).add(0.0D, -0.45D, 0.0D);
                 k.cone(chip(k), deck, Vec3.UP, 50.0D, 3, 0.06D, 0.12D);
@@ -280,8 +251,6 @@ final class AxesHitCues {
             }
         });
         cues.cue("dive_rim", 10, (CueKit k) -> {
-            double radius = Math.max(0.5D, k.number("radius", 3.0D));
-            GearMeshes.shock(k, 0, GearMeshes.SHOCK, 0xE0D8C8, k.anchor(), radius * 0.7D, radius * 1.3D, 0, 10);
             if (k.at(0)) {
                 k.cone(k.brush("adapt:rock_chip", "minecraft:crit"), k.anchor(), Vec3.UP, 70.0D, 8, 0.1D, 0.25D);
                 k.sound("minecraft:entity.generic.explode", 0.3D, 1.5D);
@@ -306,11 +275,7 @@ final class AxesHitCues {
                 k.sound("minecraft:block.stone.break", 0.8D, 1.1D);
             }
         });
-        cues.cue("recoil_puff", 7, (CueKit k) -> {
-            Vec3 push = unit(k.vector("direction", k.look()), new Vec3(0.0D, 0.0D, -1.0D));
-            double share = GearMeshes.window(k, 0, 7);
-            GearMeshes.face(k, 0, GearMeshes.SWIRL, GearMeshes.WHITE, k.anchor().add(push.multiply(0.4D * share)), push, 0.2D + 0.3D * share,
-                    0.45D + 0.4D * share, share * 2.0D, GearMeshes.flare(share));
+        cues.cue("recoil_puff", 1, (CueKit k) -> {
             if (k.at(0)) {
                 k.sound("minecraft:entity.player.attack.sweep", 0.3D, 1.6D);
             }
@@ -327,10 +292,6 @@ final class AxesHitCues {
             }
         });
         cues.cue("silent_strike", 6, (CueKit k) -> {
-            Vec3 dir = unit(k.vector("direction", k.look()), new Vec3(0.0D, 0.0D, 1.0D));
-            Vec3 across = CueKit.side(dir);
-            GearMeshes.streak(k, 0, GearMeshes.STRAND, SHADOW.packed() | 0x202020, k.anchor().add(across.multiply(-0.35D)).add(0.0D, 0.2D, 0.0D),
-                    k.anchor().add(across.multiply(0.35D)).add(0.0D, -0.2D, 0.0D), 0.06D, 0, 6);
             if (k.at(0)) {
                 k.scatter(k.brush("adapt:shade", "minecraft:smoke"), k.anchor(), 5, 0.5D, 0.02D);
             }
@@ -341,7 +302,6 @@ final class AxesHitCues {
                 k.cone(k.brush("adapt:rock_chip", "minecraft:crit"), k.anchor(), Vec3.UP, 50.0D, 5, 0.12D, 0.25D);
                 k.sound("minecraft:block.stone.break", 0.7D, 1.1D);
             }
-            GearMeshes.shock(k, 0, GearMeshes.SHOCK, 0xB8B0A4, k.anchor(), 0.3D, 1.8D, 0, 10);
             if (k.at(2)) {
                 k.scatter(k.block(block), k.anchor(), 6, 0.8D, 0.08D);
             }

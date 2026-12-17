@@ -12,6 +12,11 @@ import java.util.List;
  * no gaps and no doubled alpha at its joins.
  */
 public final class LineRibbons {
+    static final int STRIDE = 5;
+
+    public record Batch(double originX, double originY, double originZ, float[] vertices, int[] colors) {
+    }
+
     /** White across the ribbon, its outer texels half alpha so wide ribbons get a soft edge. */
     public static final Id TEXTURE = Id.adapt("textures/fx/line.png");
     /** Pixels wide a line with no eighth value is drawn. */
@@ -53,7 +58,7 @@ public final class LineRibbons {
      * camera at {@code cameraX, cameraY, cameraZ}, or null when nothing shows. The batch's origin is where the first
      * drawn line starts.
      */
-    public static WorldMeshes.Batch build(List<double[]> lines, double cameraX, double cameraY, double cameraZ, View view) {
+    public static Batch build(List<double[]> lines, double cameraX, double cameraY, double cameraZ, View view) {
         int count = lines.size();
         if (count == 0) {
             return null;
@@ -239,7 +244,7 @@ public final class LineRibbons {
         private double originZ;
 
         Builder(int segments) {
-            this.vertices = new float[segments * 4 * WorldMeshes.STRIDE];
+            this.vertices = new float[segments * 4 * STRIDE];
             this.colors = new int[segments * 4];
         }
 
@@ -261,7 +266,7 @@ public final class LineRibbons {
                 vertices = Arrays.copyOf(vertices, vertices.length * 2);
                 colors = Arrays.copyOf(colors, colors.length * 2);
             }
-            int at = count * WorldMeshes.STRIDE;
+            int at = count * STRIDE;
             vertices[at] = (float) x;
             vertices[at + 1] = (float) y;
             vertices[at + 2] = (float) z;
@@ -271,9 +276,9 @@ public final class LineRibbons {
             count++;
         }
 
-        WorldMeshes.Batch batch() {
-            return new WorldMeshes.Batch(TEXTURE, originX, originY, originZ,
-                    count * WorldMeshes.STRIDE == vertices.length ? vertices : Arrays.copyOf(vertices, count * WorldMeshes.STRIDE),
+        Batch batch() {
+            return new Batch(originX, originY, originZ,
+                    count * STRIDE == vertices.length ? vertices : Arrays.copyOf(vertices, count * STRIDE),
                     count == colors.length ? colors : Arrays.copyOf(colors, count));
         }
     }

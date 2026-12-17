@@ -1,7 +1,6 @@
 package art.arcane.adapt.client.fx.cues;
 
 import art.arcane.adapt.client.fx.CueKit;
-import art.arcane.adapt.client.world.WorldMeshes;
 import art.arcane.adapt.platform.value.Id;
 import art.arcane.adapt.platform.value.Rgb;
 import art.arcane.adapt.platform.value.Vec3;
@@ -9,11 +8,8 @@ import art.arcane.adapt.platform.value.Vec3;
 /** Discovery's marks for finds, notes and the armour the world lends: ink strokes, tallies, grit and closing plates. */
 final class DiscoveryFindCues {
     static final int MAX_TALLY = 5;
-    private static final Id HEART_INK = Shells.texture("heart_ink");
-    private static final Id STAR = Shells.texture("star");
     private static final Rgb GOLD = Rgb.of(0xE8C44A);
     private static final Rgb CLOVER = Rgb.of(0x7BC96A);
-    private static final Rgb STONE = Rgb.of(0x96AABE);
     private static final Rgb STEEL = Rgb.of(0xDCE6F2);
     private static final Rgb BRINE = Rgb.of(0x7CC3E3);
 
@@ -27,14 +23,14 @@ final class DiscoveryFindCues {
         cues.cue("brush_start", 10, DiscoveryFindCues::brushStart);
         cues.cue("clover_glint", 5, DiscoveryFindCues::cloverGlint);
         cues.cue("ink_slash", 3, DiscoveryFindCues::inkSlash);
-        cues.cue("inked_heart", 10, DiscoveryFindCues::inkedHeart);
+        cues.cue("inked_heart", 1, DiscoveryFindCues::inkedHeart);
         cues.cue("jar_glint", 12, DiscoveryFindCues::jarGlint);
         cues.cue("luck_tally", 12, DiscoveryFindCues::luckTally);
         cues.cue("mend_droplets", 3, DiscoveryFindCues::mendDroplets);
         cues.cue("paw_print", 5, DiscoveryFindCues::pawPrint);
-        cues.cue("polymath", 14, DiscoveryFindCues::polymath);
-        cues.cue("unity", 12, DiscoveryFindCues::unity);
-        cues.cue("world_armor", 12, DiscoveryFindCues::worldArmor);
+        cues.cue("polymath", 1, DiscoveryFindCues::polymath);
+        cues.cue("unity", 1, DiscoveryFindCues::unity);
+        cues.cue("world_armor", 1, DiscoveryFindCues::worldArmor);
     }
 
     /** A glint runs up one flank of the armoured body, from the knee to the shoulder. */
@@ -47,31 +43,18 @@ final class DiscoveryFindCues {
         k.point(k.brush("adapt:steel_spark", "minecraft:crit").tint(STEEL), flank.add(0.0D, 0.5D + 0.3D * k.age(), 0.0D), Vec3.ZERO);
     }
 
-    /** Motes of the lending material gather in a ring and close on the body; a snap closes hard and at once. */
     static void armorMotes(CueKit k) {
-        Rgb tint = k.color("tint", STONE);
         boolean snap = k.number("snap", 0.0D) > 0.0D;
-        double share = TradeArt.eased(k);
-        double strength = Looks.strength(k, 2.0D, 3.0D);
         if (snap) {
-            double close = Shells.ease((k.age() + 1.0D) / 3.0D);
-            plate(k, 0, k.at(0.0D, 0.9D, 0.0D), 0.95D - 0.45D * close, strength, tint);
-            plate(k, 1, k.at(0.0D, 0.4D, 0.0D), 0.8D - 0.38D * close, strength, tint);
             if (k.at(0)) {
                 k.sound("minecraft:block.stone.place", 0.5D, 0.7D);
             }
             return;
         }
-        plate(k, 0, k.at(0.0D, 0.3D + 0.8D * share, 0.0D), 1.0D - 0.5D * share, strength, tint);
         Id flake = k.id("flake", null);
         if (flake != null && k.during(0, 5) && k.every(2)) {
             k.point(k.brush(flake, Id.minecraft("white_ash")), k.at(k.gauss(0.4D), 0.8D + 0.2D * k.age(), k.gauss(0.4D)), Vec3.ZERO);
         }
-    }
-
-    /** An octagonal plate ring of the lending material closing on the body. */
-    static void plate(CueKit k, int slot, Vec3 center, double half, double strength, Rgb tint) {
-        TradeArt.frame(k, slot, TradeArt.BLUEPRINT, center, Vec3.UP, 8, half, 0.16D, 0.0D, strength, tint.packed());
     }
 
     /** The brushed face slumps with nothing in it: a few crumbs of the block settle and the sand gives. */
@@ -84,11 +67,7 @@ final class DiscoveryFindCues {
         k.sound("minecraft:block.sand.break", 0.4D, 0.8D);
     }
 
-    /** The first stroke: a row of grit pushed across the face ahead of the brush, then one mote of interest lifts off it. */
     static void brushStart(CueKit k) {
-        Vec3 heading = k.heading();
-        Vec3 edge = k.at(0.0D, 0.12D, 0.0D).add(heading.multiply(-0.25D));
-        TradeArt.chipsOut(k, 0, edge, heading.add(0.0D, 0.5D, 0.0D), k.id("block", Id.minecraft("suspicious_sand")), 3, 0.07D, k.age(), 10);
         if (k.at(2)) {
             k.point(k.brush("adapt:insight_mote", "minecraft:enchant"), k.at(0.0D, 0.2D, 0.0D), new Vec3(0.0D, 0.03D, 0.0D));
         }
@@ -125,18 +104,13 @@ final class DiscoveryFindCues {
         }
     }
 
-    /** A heart is inked over the won animal's head, drawn from its point round both lobes and back. */
     static void inkedHeart(CueKit k) {
         if (k.at(0)) {
             k.sound("minecraft:item.ink_sac.use", 0.5D, 1.1D);
         }
-        double size = 0.55D * (0.7D + 0.3D * Shells.ease((k.age() + 1.0D) / 3.0D));
-        k.mesh(0, WorldMeshes.sprite(HEART_INK, k.at(0.0D, 1.9D, 0.0D), size, size).alpha(Looks.strength(k, 2.0D, 4.0D)));
     }
 
-    /** The specimen goes under glass: a ring of motes closes down like a lid and one glint is left on it. */
     static void jarGlint(CueKit k) {
-        Looks.shell(k, 0, k.at(0.0D, 0.25D, 0.0D), 0.45D - 0.1D * TradeArt.eased(k), true, Looks.strength(k, 3.0D, 5.0D), 0xBFE8F0);
         if (k.at(0)) {
             k.sound("minecraft:item.bottle.fill", 0.4D, 1.5D);
         }
@@ -197,40 +171,22 @@ final class DiscoveryFindCues {
         }
     }
 
-    /** One gold mote for each practised skill stands in an arc over the head and lifts away. */
     static void polymath(CueKit k) {
-        int skills = Math.max(1, Math.min(8, k.integer("skills", 1)));
-        Vec3 heading = CueKit.flat(k.heading());
-        double strength = Looks.strength(k, 2.0D, 5.0D);
-        double lift = 0.3D * TradeArt.eased(k);
-        for (int skill = 0; skill < skills; skill++) {
-            double turn = skills == 1 ? 0.0D : (skill - (skills - 1) * 0.5D) * 22.0D;
-            Vec3 at = k.at(0.0D, 0.75D + lift, 0.0D).add(CueKit.turn(heading, turn).multiply(0.5D));
-            k.mesh(skill, WorldMeshes.sprite(STAR, at, 0.22D, 0.22D).tint(GOLD.packed()).alpha(strength));
-        }
         if (k.at(0)) {
             k.sound("minecraft:block.amethyst_block.chime", 0.25D, 1.9D);
         }
     }
 
-    /** The shared experience winds once round the shoulders as three motes and is gone. */
     static void unity(CueKit k) {
-        TradeArt.glyphHoop(k, 0, k.at(0.0D, -0.7D + 0.4D * TradeArt.eased(k), 0.0D), 0.45D, 0.2D, k.age() * 0.15D,
-                Looks.strength(k, 2.0D, 5.0D), GOLD.packed());
         if (k.at(0)) {
             k.sound("minecraft:block.amethyst_block.chime", 0.25D, 1.7D);
         }
     }
 
-    /** The world's armour changes: a ring of stone grit lifts off the ground and closes on the body as it climbs. */
     static void worldArmor(CueKit k) {
         if (k.at(0)) {
             k.sound("minecraft:block.stone.place", 0.5D, 0.7D);
             k.sound("minecraft:block.amethyst_block.step", 0.3D, 1.2D);
         }
-        double armor = Math.max(1.0D, Math.min(20.0D, k.number("armor", 4.0D)));
-        double share = TradeArt.eased(k);
-        plate(k, 0, k.at(0.0D, 0.08D + 1.2D * share, 0.0D), 0.95D - 0.45D * share, Looks.strength(k, 2.0D, 4.0D) * Math.min(1.0D,
-                0.5D + armor / 20.0D), STONE);
     }
 }

@@ -20,9 +20,9 @@ class LineRibbonsTest {
     }
 
     /** A vertex in the world: the batch's origin plus the vertex. */
-    private static double[] vertex(WorldMeshes.Batch batch, int index) {
+    private static double[] vertex(LineRibbons.Batch batch, int index) {
         float[] vertices = batch.vertices();
-        int at = index * WorldMeshes.STRIDE;
+        int at = index * LineRibbons.STRIDE;
         return new double[]{batch.originX() + vertices[at], batch.originY() + vertices[at + 1], batch.originZ() + vertices[at + 2]};
     }
 
@@ -40,7 +40,7 @@ class LineRibbonsTest {
 
     @Test
     void shouldBuildOneQuadAcrossTheSegmentAndTheView() {
-        WorldMeshes.Batch batch = LineRibbons.build(List.of(line(-1.0D, 0.0D, -10.0D, 1.0D, 0.0D, -10.0D, WHITE, 2.0D)),
+        LineRibbons.Batch batch = LineRibbons.build(List.of(line(-1.0D, 0.0D, -10.0D, 1.0D, 0.0D, -10.0D, WHITE, 2.0D)),
                 0.0D, 0.0D, 0.0D, VIEW);
 
         assertEquals(4, batch.colors().length);
@@ -54,9 +54,9 @@ class LineRibbonsTest {
 
     @Test
     void shouldScaleWidthWithDepthSoPixelsStayTheSame() {
-        WorldMeshes.Batch near = LineRibbons.build(List.of(line(-1.0D, 0.0D, -5.0D, 1.0D, 0.0D, -5.0D, WHITE, 3.0D)),
+        LineRibbons.Batch near = LineRibbons.build(List.of(line(-1.0D, 0.0D, -5.0D, 1.0D, 0.0D, -5.0D, WHITE, 3.0D)),
                 0.0D, 0.0D, 0.0D, VIEW);
-        WorldMeshes.Batch far = LineRibbons.build(List.of(line(-1.0D, 0.0D, -40.0D, 1.0D, 0.0D, -40.0D, WHITE, 3.0D)),
+        LineRibbons.Batch far = LineRibbons.build(List.of(line(-1.0D, 0.0D, -40.0D, 1.0D, 0.0D, -40.0D, WHITE, 3.0D)),
                 0.0D, 0.0D, 0.0D, VIEW);
 
         double nearWidth = length(minus(vertex(near, 0), vertex(near, 1)));
@@ -67,7 +67,7 @@ class LineRibbonsTest {
 
     @Test
     void shouldReadTheWidthFromTheCameraNotTheWorldOrigin() {
-        WorldMeshes.Batch batch = LineRibbons.build(List.of(line(99.0D, 50.0D, -10.0D, 101.0D, 50.0D, -10.0D, WHITE, 2.0D)),
+        LineRibbons.Batch batch = LineRibbons.build(List.of(line(99.0D, 50.0D, -10.0D, 101.0D, 50.0D, -10.0D, WHITE, 2.0D)),
                 100.0D, 50.0D, 0.0D, VIEW);
 
         assertEquals(2.0D * PIXEL * 10.0D, length(minus(vertex(batch, 0), vertex(batch, 1))), 1.0E-6D);
@@ -80,7 +80,7 @@ class LineRibbonsTest {
                 line(-2.0D, 0.0D, -10.0D, 0.0D, 0.0D, -10.0D, WHITE, 2.0D),
                 line(0.0D, 0.0D, -10.0D, 2.0D, 1.0D, -10.0D, WHITE, 2.0D));
 
-        WorldMeshes.Batch batch = LineRibbons.build(lines, 0.0D, 0.0D, 0.0D, VIEW);
+        LineRibbons.Batch batch = LineRibbons.build(lines, 0.0D, 0.0D, 0.0D, VIEW);
 
         assertEquals(8, batch.colors().length);
         assertArrayClose(vertex(batch, 3), vertex(batch, 4));
@@ -93,7 +93,7 @@ class LineRibbonsTest {
                 line(-2.0D, 0.0D, -10.0D, 0.0D, 0.0D, -10.0D, WHITE, 2.0D),
                 line(0.0D, 0.0D, -10.0D, 0.0D, 2.0D, -10.0D, WHITE, 2.0D));
 
-        WorldMeshes.Batch batch = LineRibbons.build(lines, 0.0D, 0.0D, 0.0D, VIEW);
+        LineRibbons.Batch batch = LineRibbons.build(lines, 0.0D, 0.0D, 0.0D, VIEW);
 
         double[] joinLeft = vertex(batch, 3);
         double[] joinRight = vertex(batch, 2);
@@ -109,7 +109,7 @@ class LineRibbonsTest {
                 line(1.0D, 1.0D, -10.0D, -1.0D, 1.0D, -10.0D, WHITE, 2.0D),
                 line(-1.0D, 1.0D, -10.0D, -1.0D, -1.0D, -10.0D, WHITE, 2.0D));
 
-        WorldMeshes.Batch batch = LineRibbons.build(lines, 0.0D, 0.0D, 0.0D, VIEW);
+        LineRibbons.Batch batch = LineRibbons.build(lines, 0.0D, 0.0D, 0.0D, VIEW);
 
         assertArrayClose(vertex(batch, 0), vertex(batch, 15));
         assertArrayClose(vertex(batch, 1), vertex(batch, 14));
@@ -121,7 +121,7 @@ class LineRibbonsTest {
                 line(-2.0D, 0.0D, -10.0D, 0.0D, 0.0D, -10.0D, WHITE, 2.0D),
                 line(0.0D, 1.0D, -10.0D, 2.0D, 1.0D, -10.0D, WHITE, 2.0D));
 
-        WorldMeshes.Batch batch = LineRibbons.build(lines, 0.0D, 0.0D, 0.0D, VIEW);
+        LineRibbons.Batch batch = LineRibbons.build(lines, 0.0D, 0.0D, 0.0D, VIEW);
 
         assertEquals(0.0D, vertex(batch, 3)[1], 0.05D);
         assertEquals(1.0D, vertex(batch, 4)[1], 0.05D);
@@ -143,7 +143,7 @@ class LineRibbonsTest {
 
     @Test
     void shouldDefaultTheWidthOfASevenValueLine() {
-        WorldMeshes.Batch batch = LineRibbons.build(List.of(new double[]{-1.0D, 0.0D, -10.0D, 1.0D, 0.0D, -10.0D, WHITE & 0xFFFFFFFFL}),
+        LineRibbons.Batch batch = LineRibbons.build(List.of(new double[]{-1.0D, 0.0D, -10.0D, 1.0D, 0.0D, -10.0D, WHITE & 0xFFFFFFFFL}),
                 0.0D, 0.0D, 0.0D, VIEW);
 
         assertEquals(LineRibbons.DEFAULT_WIDTH * PIXEL * 10.0D, length(minus(vertex(batch, 0), vertex(batch, 1))), 1.0E-6D);
@@ -158,7 +158,7 @@ class LineRibbonsTest {
                 line(0.0D, 0.0D, 0.0D, 0.0D, 0.0D, 0.0D, WHITE, 2.0D),
                 line(1.0D, 0.0D, 3.0D, 2.0D, 0.0D, 3.0D, WHITE, 2.0D));
 
-        WorldMeshes.Batch batch = LineRibbons.build(lines, 0.0D, 0.0D, 0.0D, VIEW);
+        LineRibbons.Batch batch = LineRibbons.build(lines, 0.0D, 0.0D, 0.0D, VIEW);
 
         for (float value : batch.vertices()) {
             assertFalse(Float.isNaN(value) || Float.isInfinite(value));
@@ -179,9 +179,9 @@ class LineRibbonsTest {
                 0.0D, 0.0D, 0.0D, VIEW).vertices();
 
         assertEquals(0.0F, vertices[3]);
-        assertEquals(1.0F, vertices[WorldMeshes.STRIDE + 3]);
-        assertEquals(1.0F, vertices[2 * WorldMeshes.STRIDE + 3]);
-        assertEquals(0.0F, vertices[3 * WorldMeshes.STRIDE + 3]);
+        assertEquals(1.0F, vertices[LineRibbons.STRIDE + 3]);
+        assertEquals(1.0F, vertices[2 * LineRibbons.STRIDE + 3]);
+        assertEquals(0.0F, vertices[3 * LineRibbons.STRIDE + 3]);
         assertTrue(LineRibbons.TEXTURE.path().endsWith(".png"));
     }
 
@@ -198,14 +198,14 @@ class LineRibbonsTest {
                 line(1200.5D, 70.0D, -3400.0D, 1202.5D, 70.0D, -3400.0D, WHITE, 2.0D),
                 line(1210.0D, 71.0D, -3395.0D, 1211.0D, 73.0D, -3395.0D, WHITE, 2.0D));
 
-        WorldMeshes.Batch batch = LineRibbons.build(lines, 1201.0D, 71.5D, -3380.0D, VIEW);
+        LineRibbons.Batch batch = LineRibbons.build(lines, 1201.0D, 71.5D, -3380.0D, VIEW);
 
         assertEquals(1200.5D, batch.originX());
         assertEquals(70.0D, batch.originY());
         assertEquals(-3400.0D, batch.originZ());
         assertEquals(8, batch.colors().length);
         float[] vertices = batch.vertices();
-        for (int at = 0; at < vertices.length; at += WorldMeshes.STRIDE) {
+        for (int at = 0; at < vertices.length; at += LineRibbons.STRIDE) {
             assertTrue(Math.abs(vertices[at]) < 12.0F && Math.abs(vertices[at + 1]) < 4.0F && Math.abs(vertices[at + 2]) < 6.0F,
                     "vertices stay near the origin however far the world coordinates run");
         }
@@ -231,8 +231,8 @@ class LineRibbonsTest {
                 line(-2.0D + move[0], 1.0D + move[1], -10.0D + move[2], move[0], 0.5D + move[1], -11.0D + move[2], WHITE, 3.0D),
                 line(move[0], 0.5D + move[1], -11.0D + move[2], 2.0D + move[0], 1.5D + move[1], -9.0D + move[2], WHITE, 3.0D));
 
-        WorldMeshes.Batch here = LineRibbons.build(lines, 0.25D, 1.0D, 0.5D, VIEW);
-        WorldMeshes.Batch there = LineRibbons.build(moved, 0.25D + move[0], 1.0D + move[1], 0.5D + move[2], VIEW);
+        LineRibbons.Batch here = LineRibbons.build(lines, 0.25D, 1.0D, 0.5D, VIEW);
+        LineRibbons.Batch there = LineRibbons.build(moved, 0.25D + move[0], 1.0D + move[1], 0.5D + move[2], VIEW);
 
         assertEquals(here.originX() + move[0], there.originX());
         assertEquals(here.originY() + move[1], there.originY());

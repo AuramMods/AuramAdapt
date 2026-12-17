@@ -2,7 +2,6 @@ package art.arcane.adapt.client.fx.cues;
 
 import art.arcane.adapt.api.fx.FxArgs;
 import art.arcane.adapt.client.fx.CueKit;
-import art.arcane.adapt.client.world.WorldMeshes;
 import art.arcane.adapt.platform.fx.ParticleSpec;
 import art.arcane.adapt.platform.value.Id;
 import art.arcane.adapt.platform.value.Vec3;
@@ -25,13 +24,8 @@ class DiscoveryFindCuesTest {
 
     private static final class Recorder implements CueKit.Sink {
         private final List<Drawn> drawn = new ArrayList<>();
+        private final List<Id> sounds = new ArrayList<>();
         private boolean firstPerson;
-        private int meshes;
-
-        @Override
-        public void mesh(Object key, WorldMeshes.Mesh mesh) {
-            meshes++;
-        }
 
         @Override
         public void particle(ParticleSpec spec, boolean forced, double x, double y, double z, double vx, double vy, double vz) {
@@ -40,6 +34,7 @@ class DiscoveryFindCuesTest {
 
         @Override
         public void sound(Id sound, Vec3 at, float volume, float pitch) {
+            sounds.add(sound);
         }
 
         @Override
@@ -101,17 +96,28 @@ class DiscoveryFindCuesTest {
     }
 
     @Test
-    void heartIsOneInkedSurfaceHeldOverTheHeadWithNoParticles() {
-        Recorder sink = play(DiscoveryFindCues::inkedHeart, 10, FxArgs.EMPTY);
-        assertTrue(sink.drawn.isEmpty());
-        assertEquals(10, sink.meshes);
+    void discoveriesOnlyChimeForRareFinds() {
+        Recorder common = play(DiscoveryCues::discoveryFind, 1, FxArgs.EMPTY);
+        assertTrue(common.drawn.isEmpty());
+        assertTrue(common.sounds.isEmpty());
+
+        Recorder rare = play(DiscoveryCues::discoveryFind, 1, FxArgs.builder().flag("rare", true).build());
+        assertTrue(rare.drawn.isEmpty());
+        assertEquals(List.of(Id.minecraft("block.amethyst_block.chime")), rare.sounds);
     }
 
     @Test
-    void armorPlatesCloseAsSurfacesNotMoteRings() {
+    void inkedHeartOnlyPlaysItsSound() {
+        Recorder sink = play(DiscoveryFindCues::inkedHeart, 10, FxArgs.EMPTY);
+        assertTrue(sink.drawn.isEmpty());
+        assertEquals(List.of(Id.minecraft("item.ink_sac.use")), sink.sounds);
+    }
+
+    @Test
+    void armorSnapOnlyPlaysItsSound() {
         Recorder sink = play(DiscoveryFindCues::armorMotes, 8, FxArgs.builder().number("snap", 1.0D).build());
         assertTrue(sink.drawn.isEmpty());
-        assertEquals(16, sink.meshes);
+        assertEquals(List.of(Id.minecraft("block.stone.place")), sink.sounds);
     }
 
     @Test

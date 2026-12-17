@@ -12,16 +12,16 @@ public final class ChronosCues {
     public static void register(CueSet cues) {
         ChronosHitCues.register(cues);
         ChronosFieldCues.register(cues);
-        cues.cue("fast_hours_bank", 1, ChronosCues::fastHoursBank);
-        cues.cue("accel", 4, ChronosCues::accel);
-        cues.cue("growth", 2, ChronosCues::growth);
+        cues.silent("fast_hours_bank");
+        cues.cue("accel", 1, ChronosCues::accel);
+        cues.cue("growth", 1, ChronosCues::growth);
         cues.cue("bottle_empty", 4, ChronosCues::bottleEmpty);
         cues.cue("bottle_full", 1, ChronosCues::bottleFull);
         cues.cue("sand_pour", 4, ChronosCues::sandPour);
         cues.cue("root", 20, ChronosCues::root);
-        cues.cue("freeze", 2, ChronosCues::freeze);
+        cues.cue("freeze", 1, ChronosCues::freeze);
         cues.cue("debt", 1, ChronosCues::debt);
-        cues.cue("overtime", 2, ChronosCues::overtime);
+        cues.cue("overtime", 1, ChronosCues::overtime);
         cues.cue("overtime_stretch", 1, ChronosCues::overtimeStretch);
         cues.cue("hourglass", 6, ChronosCues::hourglass);
         cues.cue("slowfall", 1, ChronosCues::slowfall);
@@ -29,40 +29,21 @@ public final class ChronosCues {
         cues.cue("restore", 2, ChronosCues::restore);
         cues.cue("long_undo", 1, ChronosCues::longUndo);
         cues.cue("long_undo_block", 1, ChronosCues::longUndoBlock);
-        cues.cue("overclock", 6, ChronosCues::overclock);
-        cues.cue("paused_potions", 3, ChronosCues::pausedPotions);
+        cues.cue("overclock", 1, ChronosCues::overclock);
+        cues.cue("paused_potions", 1, ChronosCues::pausedPotions);
         cues.cue("season_turn", 1, ChronosCues::seasonTurn);
         ChronosAdaptRewindCues.register(cues);
         ChronosPairCues.register(cues);
     }
 
-    /** Fast Hours' bank around the dome's foot: a band of sand filled round as far as the time already earned. */
-    private static void fastHoursBank(CueKit k) {
-        double radius = k.number("radius", 3.0D);
-        int cap = Math.max(1, Math.min(24, k.integer("cap", 12)));
-        int banked = Math.max(0, Math.min(cap, k.integer("banked", 0)));
-        if (banked == 0) {
-            return;
-        }
-        ChronosArt.bank(k, k.anchor().add(0.0D, 0.06D, 0.0D), radius, (double) banked / cap);
-    }
-
-    /** Time spent on a block: two hands turn once over the face and a ring goes out, with a quickening tick. */
     private static void accel(CueKit k) {
-        Vec3 face = k.anchor();
         if (k.at(0)) {
-            ChronosArt.pulse(k, face, 0.5D, 10, 0.03D);
             k.sound("minecraft:block.note_block.hat", 0.4D, 1.5D);
         }
-        if (k.during(0, 3)) {
-            ChronosArt.hands(k, face.add(0.0D, 0.05D, 0.0D), 0.35D, 2, 60.0D * k.age());
-        }
     }
 
-    /** A crop or station given time: one ring at its base and a chime. */
     private static void growth(CueKit k) {
         if (k.at(0)) {
-            ChronosArt.pulse(k, k.anchor(), 0.45D, 8, 0.03D);
             k.sound("minecraft:block.amethyst_block.chime", 0.4D, 1.5D);
         }
     }
@@ -90,30 +71,15 @@ public final class ChronosCues {
         }
     }
 
-    /** Aberrant Touch's root: a ring closes on the mob as it locks, then one stopped ring marks it while held. */
     private static void root(CueKit k) {
-        Vec3 feet = k.anchor().add(0.0D, 0.1D, 0.0D);
-        if (k.during(0, 1)) {
-            ChronosArt.closing(k, feet, k.at(0) ? 1.0D : 0.6D, k.at(0) ? 12 : 8, 0.1D);
-        }
         if (k.at(1)) {
             k.sound("minecraft:item.lodestone_compass.lock", 0.6D, 0.8D);
         }
-        if (k.age() >= 10 && k.every(10)) {
-            ChronosArt.dial(k, feet, 0.5D, 0.0D);
-        }
     }
 
-    /** A body caught in stasis: a ring closes and sets round it. */
     private static void freeze(CueKit k) {
-        Vec3 body = k.anchor();
-        double radius = k.number("radius", 0.6D);
         if (k.at(0)) {
-            ChronosArt.dial(k, body, radius + 0.3D, -0.06D);
             k.sound("minecraft:block.glass.place", 0.5D, 1.5D);
-        }
-        if (k.at(1)) {
-            ChronosArt.dial(k, body, radius, 0.0D);
         }
     }
 
@@ -122,11 +88,8 @@ public final class ChronosCues {
         k.sound("minecraft:block.sand.step", 0.3D, 1.0D);
     }
 
-    /** Overtime: one clock ring sweeps round the chest. */
     private static void overtime(CueKit k) {
-        Vec3 chest = k.anchor().add(0.0D, 1.0D, 0.0D);
         if (k.at(0)) {
-            ChronosArt.sweep(k, ChronosArt.BLADE_BAND, chest, 0.7D, 0.14D, -90.0D, 300.0D, 0.12D);
             k.sound("minecraft:block.amethyst_block.chime", 0.3D, 0.8D);
         }
     }
@@ -136,27 +99,16 @@ public final class ChronosCues {
         k.sound("minecraft:block.amethyst_block.chime", 0.35D, 1.6D);
     }
 
-    /**
-     * The hourglass: with {@code flip} it turns over once at the chest; otherwise one ring closes on the spot with the
-     * bell.
-     */
     private static void hourglass(CueKit k) {
-        Vec3 neck = k.anchor().add(0.0D, 0.6D, 0.0D);
         if (k.flag("flip")) {
-            double angle = Math.PI * Math.min(1.0D, (k.age() + 1.0D) / 6.0D);
-            Vec3 axis = Vec3.UP.multiply(Math.cos(angle)).add(CueKit.side(k.heading()).multiply(Math.sin(angle)));
-            ChronosArt.hourglass(k, neck, axis, 0.4D, 0.3D);
             return;
         }
         if (k.at(0)) {
-            ChronosArt.closing(k, neck, 0.45D, 10, 0.04D);
             k.sound("minecraft:block.bell.use", 0.6D, 0.5D);
         }
     }
 
-    /** Slow fall starting or running out: one soft ring under the feet and a chime. */
     private static void slowfall(CueKit k) {
-        ChronosArt.pulse(k, k.anchor(), 0.5D, 8, 0.03D);
         k.sound("minecraft:block.amethyst_block.chime", 0.3D, 0.8D);
     }
 
@@ -168,11 +120,9 @@ public final class ChronosCues {
         }
     }
 
-    /** Broken gear made whole: a ring and a glint where it reforms. */
     private static void restore(CueKit k) {
         Vec3 center = k.anchor();
         if (k.at(0)) {
-            ChronosArt.closing(k, center, 0.5D, 10, 0.05D);
             k.sound("minecraft:block.anvil.use", 0.3D, 1.8D);
         }
         if (k.at(1)) {
@@ -194,20 +144,13 @@ public final class ChronosCues {
         k.sound("minecraft:block.sand.step", 0.2D, 1.4D + k.random().nextDouble() * 0.3D);
     }
 
-    /** Overclock cast: four hands spin fast over the head for a moment. */
     private static void overclock(CueKit k) {
-        Vec3 dial = k.anchor().add(0.0D, 1.2D, 0.0D);
         if (k.at(0)) {
             k.sound("minecraft:block.respawn_anchor.charge", 0.4D, 1.6D);
         }
-        ChronosArt.hands(k, dial, 0.5D, 4, 45.0D * k.age());
     }
 
-    /** Paused Potions: a ring shuts on the player; the HUD shows the waiting effects. */
     private static void pausedPotions(CueKit k) {
-        if (k.during(0, 1)) {
-            ChronosArt.closing(k, k.anchor().add(0.0D, 0.3D, 0.0D), k.at(0) ? 0.7D : 0.45D, k.at(0) ? 12 : 8, 0.05D);
-        }
         if (k.at(0)) {
             k.sound("minecraft:block.brewing_stand.brew", 0.5D, 1.5D);
         }
