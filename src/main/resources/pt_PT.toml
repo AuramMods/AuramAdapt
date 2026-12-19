@@ -45286,6 +45286,7 @@ lore1 = "Dano"
 usage = "Agacha-te + clique direito de mãos vazias no teu golem para o agarrar; deixa de te agachar para o atirar"
 
 [adapt.client.required]
+timeout = "O tempo para estabelecer a ligação ao Adapt esgotou-se. Se o jogo ainda estava a carregar, tenta voltar a ligar-te com os shaders desativados."
 missing = "Este servidor requer o mod Adapt. Instala o Adapt {version} para {loader} {minecraft}. {url}"
 mismatch = "As versões do Adapt não coincidem. Servidor: {server_version} build {server_build}. Tu: {client_version} build {client_build}. {url}"
 content = "O conteúdo do Adapt não coincide. Em falta ou diferente do teu lado: {namespaces}."

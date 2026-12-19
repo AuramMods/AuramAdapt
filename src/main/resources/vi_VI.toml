@@ -45286,6 +45286,7 @@ lore1 = "Sát thương"
 usage = "Cúi người + nhấp chuột phải vào golem bằng tay không để túm nó; thôi cúi người để ném"
 
 [adapt.client.required]
+timeout = "Đã hết thời gian chờ bắt tay với Adapt. Nếu trò chơi vẫn đang tải, hãy thử tắt shader rồi kết nối lại."
 missing = "Máy chủ này yêu cầu mod Adapt. Hãy cài Adapt {version} cho {loader} {minecraft}. {url}"
 mismatch = "Phiên bản Adapt không khớp. Máy chủ: {server_version} bản dựng {server_build}. Bạn: {client_version} bản dựng {client_build}. {url}"
 content = "Nội dung Adapt không khớp. Thiếu hoặc khác ở phía bạn: {namespaces}."

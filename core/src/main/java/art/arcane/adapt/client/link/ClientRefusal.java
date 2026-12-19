@@ -10,10 +10,10 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
-/** Why a modded server disconnects a player: no Adapt mod, another build, other content, or a session that failed. */
 public record ClientRefusal(Kind kind, BuildStamp server, BuildStamp client, List<String> namespaces, String reason) {
   public enum Kind {
     MISSING,
+    TIMEOUT,
     MISMATCH,
     CONTENT,
     LOST
@@ -28,6 +28,10 @@ public record ClientRefusal(Kind kind, BuildStamp server, BuildStamp client, Lis
 
   public static ClientRefusal missing(BuildStamp server) {
     return new ClientRefusal(Kind.MISSING, server, null, List.of(), "");
+  }
+
+  public static ClientRefusal timeout(BuildStamp server) {
+    return new ClientRefusal(Kind.TIMEOUT, server, null, List.of(), "");
   }
 
   public static ClientRefusal mismatch(BuildStamp server, BuildStamp client) {
@@ -56,6 +60,7 @@ public record ClientRefusal(Kind kind, BuildStamp server, BuildStamp client, Lis
     }
     return AdaptLanguage.text(playerId, switch (kind) {
       case MISSING -> ClientRequirementMessages.MISSING;
+      case TIMEOUT -> ClientRequirementMessages.TIMEOUT;
       case MISMATCH -> ClientRequirementMessages.MISMATCH;
       case CONTENT -> ClientRequirementMessages.CONTENT;
       case LOST -> ClientRequirementMessages.LOST;

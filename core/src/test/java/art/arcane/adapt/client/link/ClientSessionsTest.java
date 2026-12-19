@@ -305,12 +305,13 @@ class ClientSessionsTest {
   }
 
   @Test
-  void aModdedServerDisconnectsAPlayerWhoseClientNeverSaidHello() {
+  void aMissingHelloIsATimeoutNotProofOfAMissingMod() {
     ClientSessions modded = modded();
 
     modded.requireClient(PLAYER);
 
-    assertThat(link.refusals).containsExactly(ClientRefusal.missing(MODDED_BUILD));
+    assertThat(link.refusals).containsExactly(ClientRefusal.timeout(MODDED_BUILD));
+    assertThat(modded.missingClient()).isEqualTo(ClientRefusal.missing(MODDED_BUILD));
   }
 
   @Test

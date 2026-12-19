@@ -45286,6 +45286,7 @@ lore1 = "נזק"
 usage = "התגנב + לחיצה ימנית על הגולם שלך בידיים ריקות כדי לתפוס אותו; הפסק להתגנב כדי לזרוק"
 
 [adapt.client.required]
+timeout = "תם הזמן הקצוב ליצירת החיבור עם Adapt. אם המשחק עדיין נטען, נסה להתחבר שוב לאחר כיבוי השיידרים."
 missing = "השרת הזה דורש את המוד Adapt. התקן את Adapt {version} עבור {loader} {minecraft}. {url}"
 mismatch = "גרסאות Adapt אינן תואמות. שרת: {server_version} בנייה {server_build}. אתה: {client_version} בנייה {client_build}. {url}"
 content = "התוכן של Adapt אינו תואם. חסר או שונה אצלך: {namespaces}."

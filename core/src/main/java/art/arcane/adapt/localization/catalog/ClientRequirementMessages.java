@@ -4,10 +4,11 @@ import art.arcane.adapt.localization.AdaptKeys;
 import art.arcane.volmlib.util.localization.MessageCatalog;
 import art.arcane.volmlib.util.localization.TextKey;
 
-/** Why a Fabric, Forge or NeoForge server disconnected a player whose client lacks the matching Adapt mod. */
 public final class ClientRequirementMessages {
   public static final TextKey MISSING = AdaptKeys.text("client.required.missing",
       "This server requires the Adapt mod. Install Adapt {version} for {loader} {minecraft}. {url}");
+  public static final TextKey TIMEOUT = AdaptKeys.text("client.required.timeout",
+      "The Adapt handshake timed out. If your game was still loading, try reconnecting with shaders disabled.");
   public static final TextKey MISMATCH = AdaptKeys.text("client.required.mismatch",
       "Adapt version mismatch. Server: {server_version} build {server_build}. You: {client_version} build {client_build}. {url}");
   public static final TextKey CONTENT = AdaptKeys.text("client.required.content",
@@ -20,6 +21,7 @@ public final class ClientRequirementMessages {
 
   public static void addTo(MessageCatalog.Builder builder) {
     builder.add(MISSING);
+    builder.add(TIMEOUT);
     builder.add(MISMATCH);
     builder.add(CONTENT);
     builder.add(LOST);

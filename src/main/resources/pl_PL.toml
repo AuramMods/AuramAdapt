@@ -45286,6 +45286,7 @@ lore1 = "Obrażenia"
 usage = "Skradanie + PPM pustymi rękami na golema, by go chwycić; przestań się skradać, by rzucić"
 
 [adapt.client.required]
+timeout = "Upłynął czas na nawiązanie połączenia z modem Adapt. Jeśli gra nadal się wczytywała, wyłącz shadery i spróbuj połączyć się ponownie."
 missing = "Ten serwer wymaga moda Adapt. Zainstaluj Adapt {version} dla {loader} {minecraft}. {url}"
 mismatch = "Wersje Adapt się nie zgadzają. Serwer: {server_version} kompilacja {server_build}. Ty: {client_version} kompilacja {client_build}. {url}"
 content = "Zawartość Adapt się nie zgadza. U ciebie brakuje lub różni się: {namespaces}."

@@ -45286,6 +45286,7 @@ lore1 = "피해"
 usage = "빈손으로 내 골렘을 웅크리기 + 우클릭해 붙잡고, 웅크리기를 풀어 던지기"
 
 [adapt.client.required]
+timeout = "Adapt 핸드셰이크 시간이 초과되었습니다. 게임이 아직 로딩 중이었다면 셰이더를 끄고 다시 접속해 보세요."
 missing = "이 서버에는 Adapt 모드가 필요합니다. {loader} {minecraft}용 Adapt {version}을(를) 설치하세요. {url}"
 mismatch = "Adapt 버전이 맞지 않습니다. 서버: {server_version} 빌드 {server_build}. 나: {client_version} 빌드 {client_build}. {url}"
 content = "Adapt 콘텐츠가 맞지 않습니다. 내 쪽에 없거나 다른 항목: {namespaces}."

@@ -24,6 +24,13 @@ class ClientRefusalTest {
   }
 
   @Test
+  void aTimeoutSuggestsRetryingWithoutShadersInsteadOfReinstalling() {
+    String text = ClientRefusal.timeout(SERVER).text(PLAYER);
+
+    assertThat(text).contains("Adapt handshake timed out", "shaders disabled").doesNotContain("Install", "https://");
+  }
+
+  @Test
   void aMismatchNamesBothBuilds() {
     String text = ClientRefusal.mismatch(SERVER, CLIENT).text(PLAYER);
 

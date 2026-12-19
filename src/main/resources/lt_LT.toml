@@ -45286,6 +45286,7 @@ lore1 = "Žala"
 usage = "Sėlinimas + spustelėkite dešiniuoju savo golemą tuščiomis rankomis, kad jį sugriebtumėte; nustokite sėlinti, kad mestumėte"
 
 [adapt.client.required]
+timeout = "Baigėsi ryšiui su „Adapt“ užmegzti skirtas laikas. Jei žaidimas dar buvo įkeliamas, pabandyk prisijungti iš naujo išjungęs šešėliuoklius."
 missing = "Šiam serveriui reikia Adapt modo. Įdiek Adapt {version}, skirtą {loader} {minecraft}. {url}"
 mismatch = "Adapt versijos nesutampa. Serveris: {server_version} versija {server_build}. Tu: {client_version} versija {client_build}. {url}"
 content = "Adapt turinys nesutampa. Tavo pusėje trūksta arba skiriasi: {namespaces}."

@@ -60,9 +60,9 @@ public final class PlayerHooks {
     private PlayerHooks() {
     }
 
-    public static void joined(ServerPlayer player) {
+    public static void joined(ServerPlayer player, boolean localConnection) {
         if (ModEvents.listening(PlayerJoinEvent.class)) {
-            ModEvents.post(new PlayerJoinEvent(ModRefs.player(player)));
+            ModEvents.post(new PlayerJoinEvent(ModRefs.player(player), localConnection));
         }
     }
 

@@ -17,7 +17,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class PlayerListEvents {
     @Inject(method = "placeNewPlayer", at = @At("TAIL"))
     private void adapt$joined(Connection connection, ServerPlayer player, CommonListenerCookie cookie, CallbackInfo callback) {
-        PlayerHooks.joined(player);
+        PlayerHooks.joined(player, connection.isMemoryConnection());
     }
 
     @Inject(method = "remove", at = @At("HEAD"))

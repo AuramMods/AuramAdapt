@@ -45286,6 +45286,7 @@ lore1 = "ダメージ"
 usage = "素手で自分のゴーレムをスニーク + 右クリックでつかみ、スニークをやめて投げる"
 
 [adapt.client.required]
+timeout = "Adapt のハンドシェイクがタイムアウトしました。ゲームの読み込みが終わっていなかった場合は、シェーダーを無効にしてから再接続してみてください。"
 missing = "このサーバーには Adapt MOD が必要です。{loader} {minecraft} 用の Adapt {version} を導入してください。{url}"
 mismatch = "Adapt のバージョンが一致しません。サーバー: {server_version} ビルド {server_build}。あなた: {client_version} ビルド {client_build}。{url}"
 content = "Adapt のコンテンツが一致しません。あなたの側で欠けているか異なるもの: {namespaces}。"

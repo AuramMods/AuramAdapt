@@ -45286,6 +45286,7 @@ lore1 = "傷害"
 usage = "空手潛行 + 對你的魔像按右鍵以抓住牠；停止潛行即可投擲"
 
 [adapt.client.required]
+timeout = "Adapt 交握逾時。如果遊戲當時仍在載入，請嘗試關閉光影後重新連線。"
 missing = "此伺服器需要 Adapt 模組。請為 {loader} {minecraft} 安裝 Adapt {version}。{url}"
 mismatch = "Adapt 版本不一致。伺服器：{server_version} 建置 {server_build}。你：{client_version} 建置 {client_build}。{url}"
 content = "Adapt 內容不一致。你這邊缺少或不同的：{namespaces}。"

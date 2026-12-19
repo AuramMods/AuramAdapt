@@ -45282,6 +45282,7 @@ lore1 = "Dégâts"
 usage = "Accroupi + clic droit à mains nues sur votre golem pour le saisir ; cessez de vous accroupir pour le lancer"
 
 [adapt.client.required]
+timeout = "Le délai de connexion à Adapt a expiré. Si ton jeu était encore en cours de chargement, essaie de te reconnecter après avoir désactivé les shaders."
 missing = "Ce serveur nécessite le mod Adapt. Installe Adapt {version} pour {loader} {minecraft}. {url}"
 mismatch = "Les versions d'Adapt ne correspondent pas. Serveur : {server_version} build {server_build}. Toi : {client_version} build {client_build}. {url}"
 content = "Le contenu d'Adapt ne correspond pas. Absent ou différent de ton côté : {namespaces}."

@@ -45286,6 +45286,7 @@ lore1 = "Vahinko"
 usage = "Hiivi + napsauta golemiasi oikealla tyhjin käsin tarttuaksesi siihen; lopeta hiipiminen heittääksesi"
 
 [adapt.client.required]
+timeout = "Adapt-modin kättely aikakatkaistiin. Jos peli vielä latautui, kokeile yhdistää uudelleen ilman varjostimia."
 missing = "Tämä palvelin vaatii Adapt-modin. Asenna Adapt {version} alustalle {loader} {minecraft}. {url}"
 mismatch = "Adapt-versiot eivät täsmää. Palvelin: {server_version} build {server_build}. Sinä: {client_version} build {client_build}. {url}"
 content = "Adapt-sisältö ei täsmää. Puuttuu tai eroaa sinulla: {namespaces}."

@@ -45286,6 +45286,7 @@ lore1 = "Danni"
 usage = "Accovacciati + clic destro a mani vuote sul tuo golem per afferrarlo; smetti di accovacciarti per lanciarlo"
 
 [adapt.client.required]
+timeout = "Tempo scaduto durante la connessione ad Adapt. Se il gioco era ancora in fase di caricamento, prova a riconnetterti con gli shader disattivati."
 missing = "Questo server richiede la mod Adapt. Installa Adapt {version} per {loader} {minecraft}. {url}"
 mismatch = "Le versioni di Adapt non coincidono. Server: {server_version} build {server_build}. Tu: {client_version} build {client_build}. {url}"
 content = "I contenuti di Adapt non coincidono. Mancanti o diversi da te: {namespaces}."

@@ -45286,6 +45286,7 @@ lore1 = "Hasar"
 usage = "Yakalamak için golemine boş ellerle eğil + sağ tıkla; fırlatmak için eğilmeyi bırak"
 
 [adapt.client.required]
+timeout = "Adapt el sıkışması zaman aşımına uğradı. Oyun hâlâ yükleniyorsa gölgelendiricileri kapatıp yeniden bağlanmayı dene."
 missing = "Bu sunucu Adapt modunu gerektirir. {loader} {minecraft} için Adapt {version} kur. {url}"
 mismatch = "Adapt sürümleri eşleşmiyor. Sunucu: {server_version} yapı {server_build}. Sen: {client_version} yapı {client_build}. {url}"
 content = "Adapt içeriği eşleşmiyor. Sende eksik veya farklı: {namespaces}."

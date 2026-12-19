@@ -45286,6 +45286,7 @@ lore1 = "伤害"
 usage = "空手潜行 + 右键点击你的傀儡以抓住它；停止潜行以投掷"
 
 [adapt.client.required]
+timeout = "Adapt 握手超时。如果游戏当时仍在加载，请尝试关闭光影后重新连接。"
 missing = "此服务器需要 Adapt 模组。请为 {loader} {minecraft} 安装 Adapt {version}。{url}"
 mismatch = "Adapt 版本不一致。服务器：{server_version} 构建 {server_build}。你：{client_version} 构建 {client_build}。{url}"
 content = "Adapt 内容不一致。你这边缺失或不同的：{namespaces}。"

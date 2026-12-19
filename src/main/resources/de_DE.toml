@@ -45286,6 +45286,7 @@ lore1 = "Schaden"
 usage = "Schleichen + Rechtsklick mit leeren Händen auf deinen Golem, um ihn zu packen; Schleichen beenden zum Werfen"
 
 [adapt.client.required]
+timeout = "Zeitüberschreitung beim Adapt-Handshake. Falls dein Spiel noch geladen hat, versuche erneut, dich mit deaktivierten Shadern zu verbinden."
 missing = "Dieser Server erfordert die Adapt-Mod. Installiere Adapt {version} für {loader} {minecraft}. {url}"
 mismatch = "Adapt-Versionen passen nicht zusammen. Server: {server_version} Build {server_build}. Du: {client_version} Build {client_build}. {url}"
 content = "Adapt-Inhalte passen nicht zusammen. Bei dir fehlend oder anders: {namespaces}."

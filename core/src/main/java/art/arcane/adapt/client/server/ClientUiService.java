@@ -114,13 +114,13 @@ public final class ClientUiService implements ClientFrameHandler {
     }
   };
 
-  /** How long a joining player's client has to negotiate on a modded server before the player is disconnected. */
-  static final int CLIENT_WINDOW_TICKS = 600;
+  private static final int CLIENT_WINDOW_TICKS = 3 * 60 * 20;
   /** How long permissions, config and region bonuses may go unchecked while the player's own numbers stand still. */
   private static final long ACCESS_REFRESH_MS = 5_000L;
 
   private final AdaptCore core;
   private final ClientSessions sessions;
+  private final Map<UUID, Long> pendingHellos = new ConcurrentHashMap<>();
   private final Map<UUID, Viewer> viewers = new ConcurrentHashMap<>();
   private volatile PanelFrameHandler panels = NO_PANELS;
   private volatile CachedItems cachedItems;
@@ -249,6 +249,7 @@ public final class ClientUiService implements ClientFrameHandler {
 
   public void shutdown() {
     assetChanges.cancel();
+    pendingHellos.clear();
     for (UUID playerId : viewers.keySet()) {
       if (sessions.has(playerId, ClientProtocol.HUD)) {
         sessions.send(playerId, new ServerFrame.HudClearAll());
@@ -261,13 +262,18 @@ public final class ClientUiService implements ClientFrameHandler {
 
   @Handle(priority = EventPriority.MONITOR)
   public void on(PlayerJoinEvent event) {
-    if (!modded()) {
+    if (!modded() || event.localConnection()) {
       return;
     }
-    PlayerRef player = event.player();
-    Tasks.runEntity(player, () -> {
-      if (player.isOnline()) {
-        sessions.requireClient(player.uuid());
+    UUID playerId = event.player().uuid();
+    long joinId = event.dispatchId();
+    pendingHellos.put(playerId, joinId);
+    Tasks.s(() -> {
+      if (pendingHellos.remove(playerId, joinId)) {
+        PlayerRef player = core.getPlatform().host().player(playerId);
+        if (player != null && player.isOnline()) {
+          sessions.requireClient(playerId);
+        }
       }
     }, CLIENT_WINDOW_TICKS);
   }
@@ -275,12 +281,14 @@ public final class ClientUiService implements ClientFrameHandler {
   @Handle(priority = EventPriority.MONITOR)
   public void on(PlayerQuitEvent event) {
     UUID playerId = event.player().uuid();
+    pendingHellos.remove(playerId);
     sessions.quit(playerId);
     panels.quit(playerId);
   }
 
   @Override
   public void negotiated(UUID playerId, ClientCapability capability) {
+    pendingHellos.remove(playerId);
     Viewer viewer = new Viewer();
     viewers.put(playerId, viewer);
     ReportedJumps.reporting(playerId, capability.has(ClientProtocol.JUMPS));

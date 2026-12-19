@@ -147,7 +147,7 @@ public final class ClientSessions {
   /** On a modded server, disconnects the player unless their client has negotiated; call once the join window passed. */
   public void requireClient(UUID playerId) {
     if (strict && capabilities.capability(playerId).isEmpty()) {
-      refuse(playerId, ClientRefusal.missing(server.build()));
+      refuse(playerId, ClientRefusal.timeout(server.build()));
     }
   }
 
