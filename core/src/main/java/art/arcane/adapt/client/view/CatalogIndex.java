@@ -144,6 +144,9 @@ public final class CatalogIndex {
       return level;
     }
     MasterworkView rules = catalog.masterwork();
+    if (rules.bonusLevels(adaptation.skillId()) == 0) {
+      return level;
+    }
     MasterworkView.Entry entry = rules.entry(adaptation.skillId());
     MasterworkView.Gain gain = entry == null ? null : entry.gain(adaptation.id());
     return gain != null && gain.pastMax() ? level + rules.bonusLevels() : rules.boostedLevel(level, adaptation.maxLevel());

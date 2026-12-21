@@ -218,7 +218,7 @@ public final class MasterworkGui {
     if (!perk.isBlank()) {
       lore.add(TextFormat.YELLOW + perk);
     }
-    int bonus = AdaptConfig.get().getMasterwork().getBonusLevels();
+    int bonus = SkillMasterworks.bonusLevels(skill.getId());
     if (bonus > 0) {
       lore.add(TextFormat.GRAY + AdaptLanguage.text(MasterworkMessages.BONUS, trusted("levels", bonus)));
     }

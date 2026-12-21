@@ -285,8 +285,9 @@ final class PackSkillScreen {
     if (!perk.isEmpty()) {
       lines.add(PackLabels.coloured(PackLabels.GOLD_INK, perk));
     }
-    if (rules.bonusLevels() > 0) {
-      lines.add(PackLabels.GREEN + AdaptLanguage.text(MasterworkMessages.BONUS, trusted("levels", rules.bonusLevels())));
+    int bonus = rules.bonusLevels(skill.id());
+    if (bonus > 0) {
+      lines.add(PackLabels.GREEN + AdaptLanguage.text(MasterworkMessages.BONUS, trusted("levels", bonus)));
     }
     return lines;
   }

@@ -173,15 +173,19 @@ public final class MasterworkRitual {
 
   /** The one line that says what the skill's adaptations get: the bonus levels. */
   private static String levelsLine(MasterworkGains gains) {
-    return TextFormat.GRAY + AdaptLanguage.text(MasterworkMessages.BONUS,
-        trusted("levels", AdaptConfig.get().getMasterwork().getBonusLevels()));
+    return TextFormat.GRAY + levelsTitle(gains);
+  }
+
+  private static String levelsTitle(MasterworkGains gains) {
+    return gains.bonusLevels() > 0
+        ? AdaptLanguage.text(MasterworkMessages.BONUS, trusted("levels", gains.bonusLevels()))
+        : AdaptLanguage.text(MasterworkMessages.NO_GAIN);
   }
 
   /** The levels card: each learned adaptation's level before and after. */
   private static GuiElement levels(MasterworkGains gains) {
     GuiElement element = GuiTheme.element("masterwork-levels", LEVELS, "gui", "masterwork", "levels");
-    element.setName(TextFormat.GOLD + AdaptLanguage.text(MasterworkMessages.BONUS,
-        trusted("levels", AdaptConfig.get().getMasterwork().getBonusLevels())));
+    element.setName(TextFormat.GOLD + levelsTitle(gains));
     int listed = 0;
     for (MasterworkGains.Row row : gains.rows()) {
       if (row.raised() && listed++ < LEVEL_LINES) {

@@ -1,6 +1,5 @@
 package art.arcane.adapt.engine.masterwork;
 
-import art.arcane.adapt.AdaptConfig;
 import art.arcane.adapt.api.content.Adaptation;
 import art.arcane.adapt.api.content.Mastery;
 import art.arcane.adapt.api.content.Skill;
@@ -53,11 +52,11 @@ public final class MasterworkSummary {
       String id = adaptation.getId().toString();
       PlayerAdaptation held = line == null ? null : line.getAdaptation(id);
       sources.add(new MasterworkGains.Source(id, CatalogViews.plain(adaptation.getDisplayName()), ViewIcons.adaptation(adaptation),
-          held == null ? 0 : Math.max(0, held.getLevel()), adaptation.getMaxLevel(), adaptation.scalesPastMaxLevel(),
+          held == null ? 0 : Math.max(0, held.getLevel()), adaptation.getMaxLevel(), SkillMasterworks.scalesPastMax(adaptation),
           CatalogViews.plain(AdaptationHost.of(adaptation).masterworkText()),
           (int level) -> CatalogViews.statLines(adaptation, level)));
     }
     return MasterworkGains.of(ViewIcons.skill(skill), CatalogViews.plain(SkillHost.of(skill).masterworkPerk()),
-        AdaptConfig.get().getMasterwork().getBonusLevels(), sets, capstone, sources);
+        SkillMasterworks.bonusLevels(skill.getId()), sets, capstone, sources);
   }
 }

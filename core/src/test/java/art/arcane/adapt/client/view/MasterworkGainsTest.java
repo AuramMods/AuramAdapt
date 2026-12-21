@@ -11,6 +11,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 class MasterworkGainsTest {
   private static final IconRef ICON = IconRef.item("minecraft:feather");
 
+  @Test
+  void onlyPurchasedRanksCountForAuramLines() {
+    assertThat(rules().bonusLevels("auram:chef")).isZero();
+    assertThat(rules().bonusLevels("auram:thaumaturge")).isZero();
+    assertThat(rules().bonusLevels("adapt:swords")).isOne();
+  }
+
   private static AdaptationView adaptation(String id, String name, int maxLevel) {
     List<Integer> costs = Collections.nCopies(maxLevel, 1);
     return new AdaptationView(id, "agility", name, "", "", ICON, true, maxLevel, false, costs, costs, costs, List.of(),

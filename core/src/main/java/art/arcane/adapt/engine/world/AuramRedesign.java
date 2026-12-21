@@ -7,9 +7,13 @@ import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 public final class AuramRedesign {
   private static final Map<String, String> OLD_NAMES = oldNames();
+  private static final Set<String> PURCHASED_RANKS = OLD_NAMES.keySet().stream()
+      .map(id -> id.substring(0, id.indexOf('/'))).collect(Collectors.toUnmodifiableSet());
 
   private AuramRedesign() {
   }
@@ -32,6 +36,10 @@ public final class AuramRedesign {
 
   public static String oldName(String id) {
     return OLD_NAMES.get(id);
+  }
+
+  public static boolean requiresPurchasedRanks(String skillId) {
+    return PURCHASED_RANKS.contains(skillId);
   }
 
   static void identify(PlayerData data) {

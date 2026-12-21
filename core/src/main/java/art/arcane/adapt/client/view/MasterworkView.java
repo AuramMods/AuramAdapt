@@ -1,5 +1,7 @@
 package art.arcane.adapt.client.view;
 
+import art.arcane.adapt.engine.world.AuramRedesign;
+
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
@@ -33,6 +35,10 @@ public record MasterworkView(int requiredLevel, int bonusLevels, int masteryCost
   public String perk(String skillId) {
     Entry entry = entry(skillId);
     return entry == null ? "" : entry.perk();
+  }
+
+  public int bonusLevels(String skillId) {
+    return AuramRedesign.requiresPurchasedRanks(skillId) ? 0 : bonusLevels;
   }
 
   /**

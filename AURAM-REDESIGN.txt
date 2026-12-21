@@ -8,7 +8,7 @@ Ship the new Progression providers and Adapt together. The server cannot tell an
 1. Capture the player's old personal proof for each changed slot before gameplay can update it. Use the original advancement, research, player data or milestone, not team progress. Wait for the source to load. Missing data is not a negative proof.
 2. On the player's owning thread, once `PlayerProfile.isReady()` is true, call `profile.importLegacyUnlock(id, earned)` for **both true and false** results. Retry with the original snapshot if the profile was unavailable. The first result sticks on returning profiles only. A valid paid purchase already supplies a positive proof, even after a refund.
 3. Use `newPersonalProof || profile.hasLegacyUnlock(id)` in the shared eligibility check for learning and use. Keep assignment, travel, permission and independent higher-rank checks outside that expression. Keeping a rank is not a fresh learn and does not run the learn event.
-4. Use `adaptation.getActiveLevel(player)` for effects. `profile.level(id)` includes paused purchases. For actions that require a bought rank, cap the active level at the learned level and check the rank's own proof. Masterwork cannot create rank IV. Do not change Thaumic Sense's First Steps check or its separate Flux Radar control.
+4. Use `adaptation.getActiveLevel(player)` for effects. `profile.level(id)` includes paused purchases. Check each rank's own proof. Masterwork grants no bonus ranks on the 55 redesigned lines, including Thaumic Sense. Its First Steps check and Flux Radar control stay separate. Other skills keep their configured bonus.
 
 ## Player choices and saves
 

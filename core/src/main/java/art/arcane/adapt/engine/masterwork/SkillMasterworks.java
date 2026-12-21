@@ -154,7 +154,11 @@ public final class SkillMasterworks {
    * is masterworked, else 0.
    */
   public static int bonusLevels(PlayerData data, Adaptation<?> adaptation) {
-    return data.isMasterworked(adaptation.getSkillId()) ? AdaptConfig.get().getMasterwork().getBonusLevels() : 0;
+    return data.isMasterworked(adaptation.getSkillId()) ? bonusLevels(adaptation.getSkillId()) : 0;
+  }
+
+  public static int bonusLevels(Id skillId) {
+    return AuramRedesign.requiresPurchasedRanks(skillId.toString()) ? 0 : AdaptConfig.get().getMasterwork().getBonusLevels();
   }
 
   /**
@@ -180,7 +184,7 @@ public final class SkillMasterworks {
   }
 
   public static boolean scalesPastMax(Adaptation<?> adaptation) {
-    return adaptation.scalesPastMaxLevel() && AuramRedesign.oldName(adaptation.getId().toString()) == null;
+    return adaptation.scalesPastMaxLevel() && !AuramRedesign.requiresPurchasedRanks(String.valueOf(adaptation.getSkillId()));
   }
 
   /** Tells the skill and each of its adaptations that what the player holds of its masterwork changed. */

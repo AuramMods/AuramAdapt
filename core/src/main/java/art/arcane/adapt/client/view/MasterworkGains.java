@@ -64,7 +64,7 @@ public record MasterworkGains(IconRef icon, String perk, int bonusLevels, List<M
             return gain == null || past >= gain.pastMaxLines().size() ? List.of() : gain.pastMaxLines().get(past);
           }));
     }
-    return of(skill.icon(), entry == null ? "" : entry.perk(), rules.bonusLevels(), sets, capstone, sources);
+    return of(skill.icon(), entry == null ? "" : entry.perk(), rules.bonusLevels(skill.id()), sets, capstone, sources);
   }
 
   /**

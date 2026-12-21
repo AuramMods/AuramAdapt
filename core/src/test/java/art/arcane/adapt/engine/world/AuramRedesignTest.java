@@ -272,6 +272,8 @@ class AuramRedesignTest extends AdaptTestBase {
     data.setRegionPowerBonus(-100);
     data.pruneAdaptationsForPowerBudget();
     assertThat(data.getUsedPower()).isOne();
+    assertThat(SkillMasterworks.effectLevel(data, pan, 1)).isOne();
+    assertThat(SkillMasterworks.effectLevel(data, pan, 2)).isEqualTo(2);
     assertThat(SkillMasterworks.effectLevel(data, pan, 3)).isEqualTo(3);
     assertThat(Masteries.powerCost(data, pan, 0, 3)).isZero();
     assertThat(choose(pan, true)).isEqualTo(Result.UNLEARNED);
