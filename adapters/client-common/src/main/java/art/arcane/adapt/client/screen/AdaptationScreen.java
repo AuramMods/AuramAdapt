@@ -36,6 +36,7 @@ import art.arcane.adapt.client.view.RecipeView;
 import art.arcane.adapt.client.view.RequirementView;
 import art.arcane.adapt.client.view.SkillView;
 import art.arcane.adapt.engine.adaptation.AdaptationUsage;
+import art.arcane.adapt.engine.world.AuramRedesign;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -515,8 +516,11 @@ public final class AdaptationScreen extends AdaptScreen {
             states.add(new LevelTrack.LevelState(pip, offered));
         }
         track.update(states, shown, pending() ? pendingLevel : 0);
-        stats.show(adaptation.statLines(), shown);
-        levelHeading.setText(ScreenText.LEVEL.text(ScreenText.roman(shown)));
+        boolean purchased = AuramRedesign.requiresPurchasedRanks(adaptation.skillId());
+        stats.show(purchased ? compareRanks(adaptation.statLines(), level) : adaptation.statLines(), shown);
+        ScreenText heading = !purchased ? ScreenText.LEVEL : shown == level ? ScreenText.CURRENT
+                : shown == level + 1 ? ScreenText.NEXT_RANK : ScreenText.LEVEL;
+        levelHeading.setText(heading.text(ScreenText.roman(shown)));
         updateRequirements(catalog, player, adaptation);
         if (review != null) {
             updateReview(level);
@@ -529,6 +533,24 @@ public final class AdaptationScreen extends AdaptScreen {
                     catalog.effectLevel(player, adaptation, level), level < 1 ? ScreenText.LEARN_FIRST.text() : null);
             preferences.setEnabled(!pending());
         }
+    }
+
+    static List<List<String>> compareRanks(List<List<String>> ranks, int learned) {
+        if (learned <= 0 || learned >= ranks.size()) {
+            return ranks;
+        }
+        List<String> current = ranks.get(learned - 1);
+        List<String> next = ranks.get(learned);
+        if (current.isEmpty() || !next.containsAll(current) || current.containsAll(next)) {
+            return ranks;
+        }
+        List<String> changes = new ArrayList<>(next);
+        changes.removeAll(current);
+        changes.add("* " + ScreenText.CURRENT.text(ScreenText.roman(learned)));
+        changes.addAll(current);
+        List<List<String>> preview = new ArrayList<>(ranks);
+        preview.set(learned, changes);
+        return preview;
     }
 
     /** One line per adaptation this one requires, kept when only whether they are met changes. */

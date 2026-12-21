@@ -106,6 +106,7 @@ public enum ScreenText {
     SERVER_CONTROLLED("server_controlled", "Set by the server"),
     LEARN_FIRST("learn_first", "Learn this adaptation to change its preferences."),
     CURRENT("current", "Current: %s"),
+    NEXT_RANK("next_rank", "Next: %s"),
     CHOICE_LEVEL("choice_level", "Needs adaptation level %s"),
     GROUP_ON("group_on", "%s of %s on"),
     MASTERED("mastered", "Mastered"),

@@ -211,6 +211,7 @@
   "adapt.screen.server_controlled": "Set by the server",
   "adapt.screen.learn_first": "Learn this adaptation to change its preferences.",
   "adapt.screen.current": "Current: %s",
+  "adapt.screen.next_rank": "Next: %s",
   "adapt.screen.choice_level": "Needs adaptation level %s",
   "adapt.screen.group_on": "%s of %s on",
   "adapt.screen.mastered": "Mastered",

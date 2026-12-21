@@ -34,6 +34,23 @@ class LearnActionsTest {
 
     private final ScreenFixture fixture = new ScreenFixture();
 
+    @Test
+    void paidRankPreviewShowsOnlyTheNewActionBeforeCurrentEffectsAndSharedCosts() {
+        var ranks = List.of(List.of("See fallout", "Use a meter"),
+                List.of("See fallout", "Hear clicks", "Use a meter"),
+                List.of("See fallout", "Hear clicks", "Mark a route", "Use a meter"));
+        assertSame(ranks, AdaptationScreen.compareRanks(ranks, 0));
+        var preview = AdaptationScreen.compareRanks(ranks, 1);
+        assertEquals(List.of("Hear clicks", "* Current: I", "See fallout", "Use a meter"), preview.get(1));
+        assertEquals(ranks.get(0), preview.get(0));
+        assertEquals(ranks.get(2), preview.get(2));
+        assertEquals(List.of("Mark a route", "* Current: II", "See fallout", "Hear clicks", "Use a meter"),
+                AdaptationScreen.compareRanks(ranks, 2).get(2));
+        assertSame(ranks, AdaptationScreen.compareRanks(ranks, 3));
+        var replacing = List.of(List.of("One charge"), List.of("Two charges"));
+        assertSame(replacing, AdaptationScreen.compareRanks(replacing, 1));
+    }
+
     private AdaptationScreen open(String adaptationId) {
         return fixture.open(new Route.Adaptation(adaptationId));
     }
