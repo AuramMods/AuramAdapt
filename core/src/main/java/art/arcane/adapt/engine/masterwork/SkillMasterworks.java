@@ -12,6 +12,7 @@ import art.arcane.adapt.engine.player.ProgressEvents;
 import art.arcane.adapt.engine.skill.SkillHost;
 import art.arcane.adapt.engine.world.AdaptPlayer;
 import art.arcane.adapt.engine.world.AdaptServer;
+import art.arcane.adapt.engine.world.AuramRedesign;
 import art.arcane.adapt.engine.world.PlayerData;
 import art.arcane.adapt.engine.world.PlayerSkillLine;
 import art.arcane.adapt.platform.entity.PlayerRef;
@@ -175,7 +176,11 @@ public final class SkillMasterworks {
    */
   public static int raisedLevels(PlayerData data, Adaptation<?> adaptation, int level) {
     int bonus = bonusLevels(data, adaptation);
-    return adaptation.scalesPastMaxLevel() ? bonus : Math.max(0, Math.min(bonus, adaptation.getMaxLevel() - level));
+    return scalesPastMax(adaptation) ? bonus : Math.max(0, Math.min(bonus, adaptation.getMaxLevel() - level));
+  }
+
+  public static boolean scalesPastMax(Adaptation<?> adaptation) {
+    return adaptation.scalesPastMaxLevel() && AuramRedesign.oldName(adaptation.getId().toString()) == null;
   }
 
   /** Tells the skill and each of its adaptations that what the player holds of its masterwork changed. */

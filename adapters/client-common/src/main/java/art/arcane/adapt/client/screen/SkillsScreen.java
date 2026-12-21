@@ -295,7 +295,8 @@ public final class SkillsScreen extends AdaptScreen {
             tile.theme(tileTheming(), seat.shown().id());
             SkillView shown = seat.shown();
             tile.update(shown, CatalogIndex.line(player, shown.id()), LearnRules.affordable(catalog, player, shown),
-                    CatalogIndex.powerUsed(player, shown), player.access().canOpen(shown.id()), seat.started());
+                    CatalogIndex.powerUsed(player, shown), player.access().canOpen(shown.id()), seat.started(),
+                    player.access().reviews().keySet().stream().anyMatch(id -> id.startsWith(shown.id() + "/")));
             if (tile.state() != SkillTile.State.ACTIVE && !inactive) {
                 continue;
             }

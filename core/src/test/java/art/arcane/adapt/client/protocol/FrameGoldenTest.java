@@ -1,11 +1,14 @@
 package art.arcane.adapt.client.protocol;
 
+import art.arcane.adapt.client.view.PlayerAccess;
+import art.arcane.adapt.client.view.PlayerView;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -16,6 +19,19 @@ import static org.assertj.core.api.Assertions.assertThat;
  * session of {@link ClientProtocol#MIN_VERSION} reads, and must not change while that version is served.
  */
 class FrameGoldenTest {
+  @Test
+  void onlyReviewAwareSessionsSeeTheOffer() throws Exception {
+    PlayerView sample = ((ServerFrame.Player) FrameSamples.server().get("server-player")).player();
+    PlayerAccess access = sample.access();
+    PlayerAccess updated = new PlayerAccess(access.debug(), access.refunds(), access.preferences(), access.skills(),
+        access.adaptationRows(), Map.of("auram:chef/pan_hand", new PlayerAccess.Review("Pan Hand", 5, true)),
+        Map.of("auram:chef/knife_care", List.of(4, 3)));
+    ServerFrame.Player offer = new ServerFrame.Player(new PlayerView(sample.header(), sample.skills(),
+        sample.adaptationLevels(), sample.preferences(), updated, sample.masteries(), sample.capstones()));
+    assertThat(FrameCodec.decodeServer(FrameCodec.encodeServer(offer, 17), 17)).isEqualTo(offer);
+    assertThat(FrameCodec.decodeServer(FrameCodec.encodeServer(offer, 16), 16)).isEqualTo(new ServerFrame.Player(sample));
+  }
+
   @Test
   void serverFramesMatchTheirGoldenBytes() throws Exception {
     for (Map.Entry<String, ServerFrame> sample : FrameSamples.server().entrySet()) {

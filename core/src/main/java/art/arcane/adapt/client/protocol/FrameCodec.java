@@ -108,6 +108,7 @@ public final class FrameCodec {
   public static final int C2S_UNMASTERWORK = 54;
   public static final int C2S_BUY_MASTERY = 55;
   public static final int C2S_OPEN_MASTERY = 56;
+  public static final int C2S_RESOLVE_REDESIGN = 57;
   private static final int GUIDE_LINE = 0;
   private static final int GUIDE_RECIPE = 1;
   private static final int GUIDE_STEP = 2;
@@ -170,6 +171,12 @@ public final class FrameCodec {
           out.string(learn.adaptationId(), ID);
           out.varInt(learn.level());
           out.varLong(learn.catalogRevision());
+        }
+        case ClientFrame.ResolveRedesign choice -> {
+          out.u8(C2S_RESOLVE_REDESIGN);
+          out.string(choice.adaptationId(), ID);
+          out.bool(choice.refund());
+          out.varLong(choice.catalogRevision());
         }
         case ClientFrame.Unlearn unlearn -> {
           out.u8(C2S_UNLEARN);
@@ -273,6 +280,7 @@ public final class FrameCodec {
       ClientFrame decoded = switch (opcode) {
         case C2S_HELLO -> new ClientFrame.Hello(in.varInt(), in.varInt(), readBuild(in));
         case C2S_LEARN -> new ClientFrame.Learn(in.string(ID), in.varInt(), in.varLong());
+        case C2S_RESOLVE_REDESIGN -> new ClientFrame.ResolveRedesign(in.string(ID), in.bool(), in.varLong());
         case C2S_UNLEARN -> new ClientFrame.Unlearn(in.string(ID), in.varInt(), in.varLong());
         case C2S_SET_PREFERENCE -> new ClientFrame.SetPreference(in.enumValue(PreferenceOwner.class), in.string(ID),
             in.string(ID), in.string(ID));
@@ -1233,6 +1241,20 @@ public final class FrameCodec {
               (FrameWriter rowWriter, List<String> row) -> rowWriter.list(row, FrameLimits.MAX_ADAPTATIONS,
                   FrameCodec::writeId));
         });
+    if (out.version() >= ClientProtocol.REDESIGN_VERSION) {
+      out.list(List.copyOf(new TreeMap<>(access.reviews()).entrySet()), FrameLimits.MAX_ADAPTATIONS,
+          (writer, entry) -> {
+            writer.string(entry.getKey(), ID);
+            writer.string(entry.getValue().oldName(), TEXT);
+            writer.i64(entry.getValue().knowledge());
+            writer.bool(entry.getValue().freesPower());
+          });
+      out.list(List.copyOf(new TreeMap<>(access.keptRefunds()).entrySet()), FrameLimits.MAX_ADAPTATIONS,
+          (writer, entry) -> {
+            writeId(writer, entry.getKey());
+            writer.list(entry.getValue(), FrameLimits.MAX_LEVELS, FrameWriter::varInt);
+          });
+    }
   }
 
   private static PlayerAccess readAccess(FrameReader in) {
@@ -1253,7 +1275,31 @@ public final class FrameCodec {
         throw new IllegalArgumentException("duplicate access rows for " + skillId);
       }
     }
-    return new PlayerAccess(debug, refunds, preferences, skills, rows);
+    Map<String, PlayerAccess.Review> reviews = new HashMap<>();
+    Map<String, List<Integer>> keptRefunds = new HashMap<>();
+    if (in.version() >= ClientProtocol.REDESIGN_VERSION) {
+      int size = in.varInt();
+      if (size > FrameLimits.MAX_ADAPTATIONS) {
+        throw new IllegalArgumentException("Too many redesign offers");
+      }
+      for (int index = 0; index < size; index++) {
+        String id = in.string(ID);
+        if (reviews.put(id, new PlayerAccess.Review(in.string(TEXT), in.i64(), in.bool())) != null) {
+          throw new IllegalArgumentException("Duplicate redesign offer for " + id);
+        }
+      }
+      int kept = in.varInt();
+      if (kept > FrameLimits.MAX_ADAPTATIONS) {
+        throw new IllegalArgumentException("Too many kept purchases");
+      }
+      for (int index = 0; index < kept; index++) {
+        String id = readId(in);
+        if (keptRefunds.put(id, in.list(FrameLimits.MAX_LEVELS, FrameReader::varInt)) != null || reviews.containsKey(id)) {
+          throw new IllegalArgumentException("Duplicate redesign purchase for " + id);
+        }
+      }
+    }
+    return new PlayerAccess(debug, refunds, preferences, skills, rows, reviews, keptRefunds);
   }
 
   private static void writeDelta(FrameWriter out, PlayerDelta delta) {

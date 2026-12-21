@@ -48,6 +48,11 @@ public final class LearnRules {
     return sum(adaptation.refunds(), to, from);
   }
 
+  public static int refund(PlayerAccess access, AdaptationView adaptation, int to, int from) {
+    List<Integer> quotes = access.keptRefunds().get(adaptation.id());
+    return quotes != null && quotes.size() == from && to >= 0 && to < from ? quotes.get(to) : refund(adaptation, to, from);
+  }
+
   public static long knowledge(PlayerView player, String skillId) {
     SkillLineView line = CatalogIndex.line(player, skillId);
     return line == null ? 0L : line.knowledge();
@@ -61,7 +66,8 @@ public final class LearnRules {
   public static List<RequirementView> missing(PlayerView player, AdaptationView adaptation) {
     List<RequirementView> missing = new ArrayList<>();
     for (RequirementView requirement : adaptation.requirements()) {
-      if (CatalogIndex.level(player, requirement.adaptationId()) < requirement.level()) {
+      if (CatalogIndex.access(player).reviews().containsKey(requirement.adaptationId())
+          || CatalogIndex.level(player, requirement.adaptationId()) < requirement.level()) {
         missing.add(requirement);
       }
     }
@@ -91,7 +97,7 @@ public final class LearnRules {
     LearnBlock block;
     if (!enabled(catalog, adaptation)) {
       block = LearnBlock.DISABLED;
-    } else if (kept <= 0 && !catalog.shows(player, adaptation)) {
+    } else if (CatalogIndex.access(player).reviews().containsKey(adaptation.id()) || kept <= 0 && !catalog.shows(player, adaptation)) {
       block = LearnBlock.DENIED;
     } else if (to <= from) {
       block = LearnBlock.LEARNED;
@@ -122,12 +128,12 @@ public final class LearnRules {
     int to = Math.max(kept, Math.max(0, target));
     PlayerAccess access = CatalogIndex.access(player);
     boolean refunded = access.refunds() && !access.debug();
-    int refund = refunded && to < from ? refund(adaptation, to, from) : 0;
+    int refund = refunded && to < from ? refund(access, adaptation, to, from) : 0;
     List<AdaptationView> dependents = access.debug() ? List.of() : dependents(catalog, player, adaptation, to);
     UnlearnBlock block;
     if (!enabled(catalog, adaptation)) {
       block = UnlearnBlock.DISABLED;
-    } else if (kept <= 0 && !catalog.shows(player, adaptation)) {
+    } else if (access.reviews().containsKey(adaptation.id()) || kept <= 0 && !catalog.shows(player, adaptation)) {
       block = UnlearnBlock.DENIED;
     } else if (to >= from) {
       block = UnlearnBlock.NOT_LEARNED;

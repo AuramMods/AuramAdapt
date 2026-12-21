@@ -6,6 +6,7 @@ import art.arcane.adapt.api.content.Skill;
 import art.arcane.adapt.engine.component.ComponentHost;
 import art.arcane.adapt.engine.skill.SkillHost;
 import art.arcane.adapt.engine.skill.SkillRegistry;
+import art.arcane.adapt.engine.world.AdaptPlayer;
 import art.arcane.adapt.engine.world.AdaptServer;
 import art.arcane.adapt.client.protocol.ClientProtocol;
 import art.arcane.adapt.client.protocol.Route;
@@ -192,7 +193,13 @@ public final class AdaptScreens {
   /** The pack screens when {@code player} gets them, else null. */
   private static PackScreens pack(PlayerRef player) {
     PackScreens screens = PackScreens.current();
-    return screens != null && screens.book(player) ? screens : null;
+    return screens != null && screens.book(player) && !needsReview(player) ? screens : null;
+  }
+
+  private static boolean needsReview(PlayerRef player) {
+    AdaptPlayer owner = AdaptCore.get().getAdaptServer().getPlayer(player);
+    return owner != null && owner.isRuntimeReady() && owner.getData().getSkillLines().values().stream()
+        .anyMatch(line -> line != null && line.hasPendingReviews());
   }
 
   /**
@@ -203,6 +210,10 @@ public final class AdaptScreens {
   private static boolean route(PlayerRef player, Route route) {
     ClientUiService service = ClientUiService.current();
     if (service == null || !service.has(player.uuid(), ClientProtocol.SCREENS)) {
+      return false;
+    }
+    if ((route instanceof Route.Skills || route instanceof Route.Skill || route instanceof Route.Adaptation)
+        && !service.speaks(player.uuid(), ClientProtocol.REDESIGN_VERSION) && needsReview(player)) {
       return false;
     }
     StorageView storage = AdaptCore.platform().menus().currentStorage(player);

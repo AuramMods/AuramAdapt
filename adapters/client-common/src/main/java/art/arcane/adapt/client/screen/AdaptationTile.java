@@ -133,7 +133,7 @@ final class AdaptationTile extends RowTile {
     int statusColor(UiTheme theme) {
         return switch (status) {
             case MASTERED, AFFORDABLE -> Palette.good();
-            case LOCKED -> Palette.lock();
+            case REVIEW, LOCKED -> Palette.lock();
             case DISABLED, NOT_LEARNED -> theme.textMuted();
             case SHORT -> Palette.bad();
         };
@@ -214,6 +214,7 @@ final class AdaptationTile extends RowTile {
     private void paintNext(UiDraw draw, UiTheme theme, int x, int top, int right) {
         int color = statusColor(theme);
         String text = switch (status) {
+            case REVIEW -> "Review";
             case MASTERED -> ScreenText.MASTERED.text();
             case LOCKED, DISABLED -> ScreenText.LOCKED.text();
             case NOT_LEARNED, AFFORDABLE, SHORT -> ScreenText.number(cost);
@@ -223,7 +224,7 @@ final class AdaptationTile extends RowTile {
             case AFFORDABLE -> UiTome.Glyph.BOOK;
             case SHORT, NOT_LEARNED -> UiTome.Glyph.BOOK_CLOSED;
             case MASTERED -> UiTome.Glyph.CHECK;
-            case LOCKED, DISABLED -> null;
+            case REVIEW, LOCKED, DISABLED -> null;
         };
         if (glyph != null) {
             UiTome.glyph(draw, glyph, left, top, color);
@@ -239,7 +240,10 @@ final class AdaptationTile extends RowTile {
         level = CatalogIndex.level(player, view.id());
         bonus = MasterworkMark.bonus(catalog, player, view, level);
         cost = 0;
-        if (level >= view.maxLevel()) {
+        if (player.access().reviews().containsKey(view.id())) {
+            status = Status.REVIEW;
+            statusText = player.access().reviews().get(view.id()).explanation();
+        } else if (level >= view.maxLevel()) {
             status = Status.MASTERED;
             statusText = ScreenText.MASTERED.text();
         } else {
@@ -270,7 +274,7 @@ final class AdaptationTile extends RowTile {
     private String tone() {
         return switch (status) {
             case MASTERED, AFFORDABLE -> "§a";
-            case LOCKED -> "§6";
+            case REVIEW, LOCKED -> "§6";
             case DISABLED, NOT_LEARNED -> "§8";
             case SHORT -> "§c";
         };
@@ -341,6 +345,7 @@ final class AdaptationTile extends RowTile {
     }
 
     enum Status {
+        REVIEW,
         NOT_LEARNED,
         AFFORDABLE,
         SHORT,

@@ -34,6 +34,11 @@ public final class ClientActions {
         return catalog != null && send(new ClientFrame.Unlearn(adaptationId, level, catalog.revision()));
     }
 
+    public boolean resolveRedesign(String adaptationId, boolean refund) {
+        CatalogView catalog = state.catalog();
+        return catalog != null && send(new ClientFrame.ResolveRedesign(adaptationId, refund, catalog.revision()));
+    }
+
     public boolean setPreference(PreferenceOwner owner, String ownerId, String preferenceId, String value) {
         return send(new ClientFrame.SetPreference(owner, ownerId, preferenceId, value));
     }

@@ -769,14 +769,25 @@ public final class AdaptationHost extends ComponentHost implements AdaptationRun
     if (myLevel <= level) {
       return 0;
     }
+    int ceiling = Integer.MAX_VALUE;
+    if (held != null && held.getRedesign() == PlayerAdaptation.Redesign.KEPT) {
+      ceiling = (int) Math.clamp(held.getKnowledge(), 0L, Integer.MAX_VALUE);
+      int remaining = level;
+      while (remaining > 0 && held.isGrantedLevel(remaining)) {
+        remaining--;
+      }
+      if (remaining == 0 && myLevel == held.getLevel()) {
+        return ceiling;
+      }
+    }
     long cost = 0L;
     for (int index = level + 1; index <= myLevel; index++) {
       if (held != null && held.isGrantedLevel(index)) {
         continue;
       }
       cost += adaptation.getCostFor(index);
-      if (cost >= Integer.MAX_VALUE) {
-        return Integer.MAX_VALUE;
+      if (cost >= ceiling) {
+        return ceiling;
       }
     }
     return (int) cost;

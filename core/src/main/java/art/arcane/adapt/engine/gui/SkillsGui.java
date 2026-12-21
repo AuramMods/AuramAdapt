@@ -135,9 +135,13 @@ public class SkillsGui {
   /** A seat's card; clicking it opens the skill. */
   private static GuiElement seatElement(Seat seat, PlayerRef player, SkillRegistry registry, PlayerData data) {
     Skill<?> skill = seat.skill();
-    return SkillCards.card("skill-" + SkillHost.lineKey(skill), skill, seat.line(), seat.started(), registry, player, data)
+    GuiElement card = SkillCards.card("skill-" + SkillHost.lineKey(skill), skill, seat.line(), seat.started(), registry, player, data)
         .setRole(MenuRole.NAVIGATION)
         .onLeftClick((MenuClick e) -> ComponentHost.of(skill).openGui(player));
+    if (seat.line() != null && seat.line().hasPendingReviews()) {
+      card.addLore(TextFormat.GOLD + "Review changed powers here.");
+    }
+    return card;
   }
 
   /** The header: the player's level and power, knowledge earned, spent and unspent, then each seat's knowledge. */

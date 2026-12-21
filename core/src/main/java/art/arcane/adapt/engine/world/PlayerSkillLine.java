@@ -27,6 +27,7 @@ import art.arcane.adapt.api.fx.Sounds;
 import art.arcane.adapt.api.policy.AdaptPolicies;
 import art.arcane.adapt.api.xp.XpAward;
 import art.arcane.adapt.client.server.ClientUiService;
+import art.arcane.adapt.engine.adaptation.AdaptationHost;
 import art.arcane.adapt.engine.advancement.AdaptAdvancement;
 import art.arcane.adapt.engine.attribute.AdaptAttributeService;
 import art.arcane.adapt.engine.notification.ActionBarNotification;
@@ -500,6 +501,15 @@ public class PlayerSkillLine {
     return adaptations.get(id);
   }
 
+  public boolean awaitingReview(String id) {
+    PlayerAdaptation held = getAdaptation(id);
+    return held != null && held.awaitingReview();
+  }
+
+  public boolean hasPendingReviews() {
+    return adaptations.values().stream().anyMatch(held -> held != null && held.awaitingReview());
+  }
+
   public int getAdaptationLevel(String id) {
     PlayerAdaptation a = getAdaptation(id);
 
@@ -535,7 +545,14 @@ public class PlayerSkillLine {
         v.markGranted(kept - 1, kept, replaced.isGrantedLevel(kept));
       }
     }
-    v.setKnowledge(paidKnowledge(a, v));
+    if (replaced != null && replaced.getRedesign() == PlayerAdaptation.Redesign.KEPT) {
+      v.setRedesign(PlayerAdaptation.Redesign.KEPT);
+      long change = clamped >= previous ? a.getCostFor(clamped, previous)
+          : -AdaptationHost.refundCostFor(a, replaced, clamped, previous);
+      v.setKnowledge(replaced.getKnowledge() + change);
+    } else {
+      v.setKnowledge(paidKnowledge(a, v));
+    }
     adaptations.put(adaptationName, v);
     updateLearnedIndex(adaptationName, clamped);
     if (clamped < previous) {
@@ -550,8 +567,9 @@ public class PlayerSkillLine {
     if (held == null) {
       return;
     }
+    long adjustment = held.getRedesign() == PlayerAdaptation.Redesign.KEPT ? held.getKnowledge() - paidKnowledge(a, held) : 0;
     held.markGranted(fromLevel, toLevel, granted);
-    held.setKnowledge(paidKnowledge(a, held));
+    held.setKnowledge(Math.max(0, paidKnowledge(a, held) + adjustment));
   }
 
   private static long paidKnowledge(Adaptation<?> a, PlayerAdaptation held) {

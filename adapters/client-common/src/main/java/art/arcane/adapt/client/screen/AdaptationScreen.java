@@ -121,6 +121,7 @@ public final class AdaptationScreen extends AdaptScreen {
     private int kept;
     private boolean settings;
     private Offer offer;
+    private PlayerAccess.Review review;
     private int peek;
     private int shown;
     private int pendingLevel;
@@ -447,6 +448,11 @@ public final class AdaptationScreen extends AdaptScreen {
         kept = LearnRules.floor(keptBy);
         held = keptView != null && (kept > 0 || CatalogIndex.level(player, adaptationId) == 0) ? keptView : null;
         boolean open = ready && (held != null || catalog.shows(player, adaptation));
+        PlayerAccess.Review current = open ? player.access().reviews().get(adaptationId) : null;
+        if (!Objects.equals(review, current)) {
+            offer = null;
+            review = current;
+        }
         boolean lent = held != null && kept == 0;
         rebuildLent(catalog);
         settings = open && player.access().preferences() && !adaptation.preferences().isEmpty();
@@ -488,11 +494,11 @@ public final class AdaptationScreen extends AdaptScreen {
         if (lent) {
             offer = null;
         }
-        if (offer != null && (offer.target() > max || (offer.learn() ? offer.target() <= level : offer.target() >= level))) {
+        if (review == null && offer != null && (offer.target() > max || (offer.learn() ? offer.target() <= level : offer.target() >= level))) {
             offer = null;
         }
         int hovered = Math.min(peek, max);
-        shown = hovered > 0 ? hovered : offer != null ? Math.max(1, offer.target())
+        shown = hovered > 0 ? hovered : review != null ? level : offer != null ? Math.max(1, offer.target())
                 : lent ? Math.min(max, Math.max(1, level)) : Math.min(max, level + 1);
         updateSummary(player, adaptation, level);
         recipes.update(unlocked, shown);
@@ -512,7 +518,9 @@ public final class AdaptationScreen extends AdaptScreen {
         stats.show(adaptation.statLines(), shown);
         levelHeading.setText(ScreenText.LEVEL.text(ScreenText.roman(shown)));
         updateRequirements(catalog, player, adaptation);
-        if (!lent) {
+        if (review != null) {
+            updateReview(level);
+        } else if (!lent) {
             updateReason(catalog, player, adaptation, level, hovered);
             updateActions(catalog, player, adaptation, level);
         }
@@ -689,19 +697,47 @@ public final class AdaptationScreen extends AdaptScreen {
                 } else if (to < from) {
                     primary.add(unlearnLabel(from, to));
                     if (refunds) {
-                        costs.add(refundText(LearnRules.refund(adaptation, to, from)));
+                        costs.add(refundText(LearnRules.refund(access, adaptation, to, from)));
                     }
                     if (to == from - 1) {
                         secondary.add(unlearnLabel(from, to));
                         freed.add(refundText(LearnRules.powerCost(adaptation, to, from)));
                         if (refunds) {
-                            refunded.add(refundText(LearnRules.refund(adaptation, to, from)));
+                            refunded.add(refundText(LearnRules.refund(access, adaptation, to, from)));
                         }
                     }
                 }
             }
         }
         actionRow.reserve(primary, costs, powers, refunded, freed, secondary);
+    }
+
+    private void updateReview(int level) {
+        String keep = "Keep rank " + ScreenText.roman(level);
+        String giveBack = "Full refund";
+        String confirm = offer != null && offer.learn() ? "Confirm keep" : "Confirm refund";
+        String explanation = review.explanation();
+        String prompt = offer == null ? "Choose once. The new power is paused." : "You can't undo this choice.";
+        reason.show(new Note(explanation + " " + prompt, Tone.INFO), List.of(explanation + " Choose once. The new power is paused."));
+        actionRow.reserve(List.of(keep, confirm), List.of(), List.of(), List.of(), List.of(), List.of(giveBack, ScreenText.CANCEL.text()));
+        for (UiNode extra : List.of(costChip, powerChip, refund, powerRefund, permanentTag, debugTag)) {
+            extra.setVisible(false);
+        }
+        learnButton.setVisible(offer == null);
+        learnButton.setEnabled(!pending());
+        learnButton.setText(keep);
+        learnButton.setTooltip(Tooltip.of("Use the new power at your learned rank. You won't pay again."));
+        unlearnButton.setVisible(offer == null);
+        unlearnButton.setEnabled(!pending() && review.knowledge() > 0);
+        unlearnButton.setText(giveBack);
+        unlearnButton.setTooltip(Tooltip.of(explanation));
+        confirmButton.setVisible(offer != null);
+        confirmButton.setEnabled(!pending());
+        confirmButton.setText(confirm);
+        confirmButton.setStyle(offer != null && !offer.learn() ? Button.Style.DESTRUCTIVE : Button.Style.PRIMARY);
+        confirmButton.setTooltip(null);
+        cancelButton.setVisible(offer != null);
+        cancelButton.setEnabled(!pending());
     }
 
     private void updateActions(CatalogIndex catalog, PlayerView player, AdaptationView adaptation, int level) {
@@ -781,7 +817,7 @@ public final class AdaptationScreen extends AdaptScreen {
     void pick(int level) {
         PlayerView player = router().state().player();
         AdaptationView adaptation = adaptation();
-        if (adaptation == null || player == null || pending()) {
+        if (adaptation == null || player == null || pending() || review != null) {
             return;
         }
         if (held != null && kept == 0) {
@@ -799,6 +835,12 @@ public final class AdaptationScreen extends AdaptScreen {
         PlayerView player = router().state().player();
         AdaptationView adaptation = adaptation();
         if (adaptation == null || player == null || pending() || held != null && kept == 0) {
+            return;
+        }
+        if (review != null) {
+            offer = new Offer(CatalogIndex.level(player, adaptationId), true);
+            refresh();
+            requestLayout();
             return;
         }
         int target = Math.max(kept, CatalogIndex.level(player, adaptationId)) + 1;
@@ -821,6 +863,14 @@ public final class AdaptationScreen extends AdaptScreen {
         if (adaptation == null || player == null || pending() || held != null && kept == 0) {
             return;
         }
+        if (review != null) {
+            if (review.knowledge() > 0) {
+                offer = new Offer(0, false);
+                refresh();
+                requestLayout();
+            }
+            return;
+        }
         int level = Math.max(kept, CatalogIndex.level(player, adaptationId));
         LearnRules.UnlearnCheck check = LearnRules.unlearn(catalog, player, adaptation, level - 1, keptBy);
         if (!check.allowed()) {
@@ -836,6 +886,12 @@ public final class AdaptationScreen extends AdaptScreen {
         AdaptationView adaptation = adaptation();
         Offer open = offer;
         if (open == null || adaptation == null || player == null || pending()) {
+            return;
+        }
+        if (review != null) {
+            offer = null;
+            pendingLevel = CatalogIndex.level(player, adaptationId);
+            send(CONFIRM, "Saving choice...", () -> router().actions().resolveRedesign(adaptationId, !open.learn()));
             return;
         }
         if (open.learn()) {

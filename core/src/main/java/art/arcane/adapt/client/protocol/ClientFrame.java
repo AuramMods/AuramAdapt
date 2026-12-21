@@ -25,6 +25,12 @@ public sealed interface ClientFrame {
     }
   }
 
+  record ResolveRedesign(String adaptationId, boolean refund, long catalogRevision) implements ClientFrame {
+    public ResolveRedesign {
+      Objects.requireNonNull(adaptationId, "adaptationId");
+    }
+  }
+
   /** Unlearn {@code adaptationId} down to {@code level}, as shown in catalog {@code catalogRevision}. */
   record Unlearn(String adaptationId, int level, long catalogRevision) implements ClientFrame {
     public Unlearn {

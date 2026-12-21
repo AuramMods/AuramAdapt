@@ -19,6 +19,7 @@ import art.arcane.adapt.engine.mutation.MutatedSkill;
 import art.arcane.adapt.api.mutation.SkillPair;
 import art.arcane.adapt.AdaptCore;
 import art.arcane.adapt.engine.adaptation.AdaptationLevelActions;
+import art.arcane.adapt.engine.adaptation.AdaptationLearningTransaction;
 import art.arcane.adapt.engine.skill.SkillRegistry;
 import art.arcane.adapt.engine.world.AdaptPlayer;
 import art.arcane.adapt.engine.world.AdaptServer;
@@ -388,6 +389,14 @@ public final class ClientUiService implements ClientFrameHandler {
   private void dispatch(PlayerRef player, Viewer viewer, ClientFrame frame) {
     switch (frame) {
       case ClientFrame.Learn learn -> learn(player, viewer, learn);
+      case ClientFrame.ResolveRedesign choice -> {
+        if (speaks(player.uuid(), ClientProtocol.REDESIGN_VERSION)) {
+          Adaptation<?> adaptation = actionTarget(player, viewer, choice.adaptationId(), choice.catalogRevision());
+          if (adaptation != null) {
+            reply(player, viewer, AdaptationLearningTransaction.resolveRedesign(adaptation, player, choice.refund()));
+          }
+        }
+      }
       case ClientFrame.Unlearn unlearn -> unlearn(player, viewer, unlearn);
       case ClientFrame.SetPreference preference -> preference(player, viewer, preference);
       case ClientFrame.ResetPreference reset -> reset(player, viewer, reset);

@@ -254,13 +254,17 @@ final class AdaptationRuntimeGuards {
     if (AdaptPolicies.suspended(player.getPlayer())) {
       return false;
     }
-    if (!PlayerPreferences.isEnabled(adaptation, player.getData(), getLevel(adaptation, player))) {
+    int level = getLevel(adaptation, player);
+    if (level == 0 && adaptation.getSkill() != null && AdaptationRequirements.awaitingReview(adaptation, player.getData())) {
+      return false;
+    }
+    if (!PlayerPreferences.isEnabled(adaptation, player.getData(), level)) {
       return false;
     }
     if (AdaptConfig.get().isVerbose()) {
       AdaptLog.verbose("Checking if " + player.getPlayer().name() + " can use " + adaptation.getId().toString() + "...");
     }
-    if (!AdaptationUseEvents.allows(adaptation, player, getLevel(adaptation, player))) {
+    if (!AdaptationUseEvents.allows(adaptation, player, level)) {
       return false;
     }
     return AbilityApiBridge.allowedByUsePolicy(adaptation, player);
@@ -749,6 +753,9 @@ final class AdaptationRuntimeGuards {
     }
     PlayerSkillLine line = data.getSkillLineNullable(SkillHost.lineKey(adaptation.getSkill()));
     if (line == null) {
+      return 0;
+    }
+    if (line.awaitingReview(adaptation.getId().toString())) {
       return 0;
     }
     if (!SkillUpgrades.holdable(adaptation, data)) {

@@ -63,6 +63,72 @@ class LearnActionsTest {
         return state;
     }
 
+    private AdaptationScreen review(long paid, boolean freesPower) {
+        PlayerView player = fixture.state.player();
+        PlayerAccess base = player.access();
+        PlayerAccess access = new PlayerAccess(false, false, true, base.skills(), base.adaptationRows(),
+                Map.of(WALL_JUMP, new PlayerAccess.Review("Pan Hand", paid, freesPower)), Map.of());
+        fixture.state.acceptPlayer(new PlayerView(player.header(), player.skills(), player.adaptationLevels(), player.preferences(), access));
+        return open(WALL_JUMP);
+    }
+
+    @Test
+    void redesignUsesLearnedRankAndRequiresAnExplicitChoice() {
+        AdaptationScreen screen = review(5, true);
+        assertEquals("Keep rank II", fixture.find("learn").label());
+        assertEquals("Full refund", fixture.find("unlearn").label());
+        assertTrue(fixture.find("reason").label().contains("returns 5 Knowledge. It frees 1 Power."));
+        assertFalse(shows("stat:cost"));
+        fixture.click(screen.levelNode(3));
+        assertNull(screen.offer());
+        fixture.key(UiKey.DELETE);
+        assertEquals("Confirm refund", fixture.find("confirm").label());
+        fixture.key(UiKey.ESCAPE);
+        assertNull(screen.offer());
+        fixture.click(fixture.find("learn"));
+        assertEquals("Confirm keep", fixture.find("confirm").label());
+        assertTrue(fixture.sent.isEmpty());
+        fixture.click(fixture.find("confirm"));
+        fixture.key(UiKey.DELETE);
+        assertEquals(List.of(new ClientFrame.ResolveRedesign(WALL_JUMP, false, PreviewSamples.REVISION)), fixture.sent);
+    }
+
+    @Test
+    void keptRankShowsTheServerRefundInsteadOfTheCatalogPrice() {
+        PlayerView player = fixture.state.player();
+        PlayerAccess base = player.access();
+        PlayerAccess access = new PlayerAccess(false, true, true, base.skills(), base.adaptationRows(),
+                Map.of(), Map.of(WALL_JUMP, List.of(4, 2)));
+        fixture.state.acceptPlayer(new PlayerView(player.header(), player.skills(), player.adaptationLevels(), player.preferences(), access));
+        open(WALL_JUMP);
+        assertEquals("+2", value("stat:refund"));
+    }
+
+    @Test
+    void refundShowsSharedPowerAndCannotBeSentTwice() {
+        review(7, false);
+        assertTrue(fixture.find("reason").label().contains("Mastery still uses 1 Power"));
+        fixture.click(fixture.find("unlearn"));
+        fixture.click(fixture.find("confirm"));
+        fixture.key(UiKey.ENTER);
+        assertEquals(List.of(new ClientFrame.ResolveRedesign(WALL_JUMP, true, PreviewSamples.REVISION)), fixture.sent);
+    }
+
+    @Test
+    void unknownPriceAndAChangedOfferCannotTriggerAnUnlearn() {
+        AdaptationScreen screen = review(-1, true);
+        assertFalse(fixture.find("unlearn").enabled());
+        assertTrue(fixture.find("reason").label().contains("Ask an admin"));
+        fixture.key(UiKey.DELETE);
+        assertNull(screen.offer());
+        fixture.key(UiKey.ENTER);
+        access(false, true);
+        fixture.render();
+        assertNull(screen.offer());
+        screen.confirm();
+        assertTrue(fixture.sent.isEmpty());
+    }
+
     private String value(String id) {
         return describe(fixture.find(id)).get("value");
     }

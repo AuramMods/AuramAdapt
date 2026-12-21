@@ -4,6 +4,7 @@ import art.arcane.adapt.api.content.Adaptation;
 import art.arcane.adapt.api.content.Skill;
 import art.arcane.adapt.api.player.SkillProgress;
 import art.arcane.adapt.api.xp.XpAward;
+import art.arcane.adapt.engine.adaptation.AdaptationHost;
 import art.arcane.adapt.engine.adaptation.AdaptationLearningTransaction;
 import art.arcane.adapt.api.mutation.SkillPair;
 import art.arcane.adapt.engine.adaptation.AdaptationRequirements;
@@ -196,11 +197,24 @@ public final class EngineSkillProgress implements SkillProgress {
     List<AdaptationRequirements.Lowering> lowered = new ArrayList<>();
     for (Map.Entry<String, PlayerAdaptation> entry : line.getAdaptations().entrySet()) {
       PlayerAdaptation stored = entry.getValue();
+      if (stored.awaitingReview()) {
+        continue;
+      }
       Adaptation<?> adaptation = AdaptationRequirements.find(Id.tryParse(entry.getKey()));
+      boolean kept = stored.getRedesign() == PlayerAdaptation.Redesign.KEPT;
+      if (kept && adaptation == null) {
+        continue;
+      }
       if (adaptation != null && !stored.isRegionGranted() && stored.getLevel() > 0) {
         lowered.add(new AdaptationRequirements.Lowering(adaptation, stored.getLevel()));
       }
-      stored.setLevel(Math.max(stored.getLevel() - levels, 0));
+      int target = Math.max(stored.getLevel() - levels, 0);
+      if (kept) {
+        stored.setKnowledge(stored.getKnowledge() - AdaptationHost.refundCostFor(
+            adaptation, stored, target, stored.getLevel()));
+        stored.markGranted(target, stored.getLevel(), false);
+      }
+      stored.setLevel(target);
     }
     PlayerData data = profile.data();
     AdaptationRequirements.forfeitLevels(lowered, data, profile.player().name(), false);

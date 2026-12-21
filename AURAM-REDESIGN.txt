@@ -1,0 +1,26 @@
+Auram purchase migration
+========================
+
+Ship the new Progression providers and Adapt together. The server cannot tell an old effect from a new one by ID. The 294 slots in core/src/main/resources/auram/redesign-v1.tsv use the same ID before and after the change. The second column is the old display name, from Auram's `docs/adapt-redesign-proposal.md` at `d6cd1420a75fd84d31a5ce38528997e18dcf175f`. Thaumic Sense and stock powers have no offer. No IDs retire in this migration.
+
+## Progression integration
+
+1. Capture the player's old personal proof for each changed slot before gameplay can update it. Use the original advancement, research, player data or milestone, not team progress. Wait for the source to load. Missing data is not a negative proof.
+2. On the player's owning thread, once `PlayerProfile.isReady()` is true, call `profile.importLegacyUnlock(id, earned)` for **both true and false** results. Retry with the original snapshot if the profile was unavailable. The first result sticks on returning profiles only. A valid paid purchase already supplies a positive proof, even after a refund.
+3. Use `newPersonalProof || profile.hasLegacyUnlock(id)` in the shared eligibility check for learning and use. Keep assignment, travel, permission and independent higher-rank checks outside that expression. Keeping a rank is not a fresh learn and does not run the learn event.
+4. Use `adaptation.getActiveLevel(player)` for effects. `profile.level(id)` includes paused purchases. For actions that require a bought rank, cap the active level at the learned level and check the rank's own proof. Masterwork cannot create rank IV. Do not change Thaumic Sense's First Steps check or its separate Flux Radar control.
+
+## Player choices and saves
+
+Open Skills, then a skill and power marked **Review**. Confirm **Keep rank** or **Full refund**, or cancel to decide later. Native screens use protocol 17. Older sessions and resource-pack menus have a chest review route. The server decides the rank, price and Power change.
+
+`PlayerData.fromJson` identifies old profiles by the absence of `auramLegacyProfile`. It marks each eligible purchase `REVIEW` in its own skill line. A new profile saves the flag as false. Do not strip the flag, `auramLegacyUnlocks`, the per-purchase `redesign` state or `grantedLevels` during import. Back up profiles before updating and avoid mixing server versions against one store.
+
+- A pending purchase keeps its rank and reserves its normal Power slot, but its effect and listeners stay off. A missing provider does not retire it. Restore the provider to review the purchase.
+- Keeping sets `KEPT` without charging again. A refund removes the purchase and credits its skill line in the same profile snapshot. A Mastery still needs one Power while another member is held. The Mastery itself stays bought.
+- The old purchase's `knowledge` is the saved aggregate for paid ranks, already net of granted ranks. The save has no historical price ledger. Never substitute the new price, count free ranks again or infer spending from XP. A missing or invalid amount disables the refund. Check a trusted backup **before** keeping if the amount is in doubt. Conflicting IDs require repair. Grant-only and temporary region ranks do not get offers.
+- If Vault receipts exist, only recorded refundable amounts on paid ranks enter the existing pending queue. The next normal learn or unlearn on that line attempts settlement. No external deposit happens during review.
+
+## Verification
+
+Run `./gradlew :core:test --tests '*Redesign*Test' --tests '*FrameGoldenTest'` and `./gradlew -p adapters/forge -PminecraftVersion=1.20.1 test --tests '*LearnActionsTest'`. `AuramRedesignTest` covers the manifest, saved prices, grants, proof import, bundles and failure paths. `RedesignSessionTest` drives the server, chest clicks and packets with disposable JSON and SQLite profiles across restarts. `LearnActionsTest` drives the native screen. These fixtures do not exercise the external Progression proof sources or a running Minecraft client.

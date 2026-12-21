@@ -51,6 +51,15 @@ public interface PlayerProfile {
   /** The learned level of an adaptation, 0 when it is not learned or not registered. */
   int level(Id adaptation);
 
+  /** Records the first pre-redesign personal proof, including a negative result, on a ready returning profile. */
+  default void importLegacyUnlock(Id adaptation, boolean earned) {
+  }
+
+  /** Whether the old personal proof still counts. Assignment, travel and rank requirements still apply. */
+  default boolean hasLegacyUnlock(Id adaptation) {
+    return false;
+  }
+
   /**
    * Raises an adaptation to {@code level}.
    *

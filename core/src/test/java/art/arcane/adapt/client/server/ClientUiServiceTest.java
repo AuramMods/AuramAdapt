@@ -1129,7 +1129,7 @@ class ClientUiServiceTest {
     return matches.get(0);
   }
 
-  private static final class RecordingLink implements ClientLink {
+  static final class RecordingLink implements ClientLink {
     private final Map<UUID, List<ServerFrame>> frames = new ConcurrentHashMap<>();
     private final FrameFragments.Assembler assembler = new FrameFragments.Assembler(FrameLimits.MAX_S2C_BYTES);
     private volatile boolean open = true;

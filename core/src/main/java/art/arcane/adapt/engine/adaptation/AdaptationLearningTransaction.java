@@ -2,6 +2,7 @@ package art.arcane.adapt.engine.adaptation;
 
 import art.arcane.adapt.AdaptCore;
 import art.arcane.adapt.api.content.Adaptation;
+import art.arcane.adapt.client.server.ClientUiService;
 import art.arcane.adapt.engine.masterwork.Masteries;
 import art.arcane.adapt.engine.mutation.upgrade.SkillUpgrades;
 import art.arcane.adapt.AdaptLog;
@@ -11,7 +12,9 @@ import art.arcane.adapt.engine.player.ProgressEvents;
 import art.arcane.adapt.engine.skill.SkillHost;
 import art.arcane.adapt.engine.world.AdaptDebugMode;
 import art.arcane.adapt.engine.world.AdaptPlayer;
+import art.arcane.adapt.engine.world.AuramRedesign;
 import art.arcane.adapt.engine.world.PlayerAdaptation;
+import art.arcane.adapt.engine.world.PlayerData;
 import art.arcane.adapt.engine.world.PlayerSkillLine;
 import art.arcane.adapt.platform.entity.PlayerRef;
 
@@ -24,6 +27,94 @@ public final class AdaptationLearningTransaction {
   private static final AtomicBoolean MISSING_PROVIDER_WARNED = new AtomicBoolean(false);
 
   private AdaptationLearningTransaction() {
+  }
+
+  private static boolean reviewAvailable(Adaptation<?> adaptation, PlayerRef player) {
+    return AdaptationLevelActions.available(adaptation, player)
+        && AdaptCore.get().getAdaptServer().getSkillRegistry().getAdaptation(adaptation.getId()) == adaptation;
+  }
+
+  public static AdaptationLevelActions.Outcome resolveRedesign(Adaptation<?> adaptation, PlayerRef player, boolean refund) {
+    if (!reviewAvailable(adaptation, player)) {
+      return refused("This power is unavailable.");
+    }
+    AdaptPlayer owner = AdaptCore.get().getAdaptServer().getPlayer(player);
+    PlayerData data = owner.getData();
+    String key = SkillHost.lineKey(adaptation.getSkill());
+    String id = adaptation.getId().toString();
+    PlayerSkillLine line = data.getSkillLines().get(key);
+    if (line == null || !line.awaitingReview(id) || AuramRedesign.oldName(id) == null || !id.startsWith(key + "/")
+        || !key.equals(line.getLine()) || !SkillUpgrades.holdable(adaptation, data)) {
+      return refused("There is no purchase to review.");
+    }
+    PlayerAdaptation held = line.getAdaptation(id);
+    int rank = held.getLevel();
+    if (!id.equals(held.getId()) || held.isRegionGranted() || rank < 1 || rank > 3 || held.isChoosing()) {
+      return refused("This purchase is unavailable.");
+    }
+    long paid = held.redesignRefund();
+    if (refund && paid < 1) {
+      return refused("The save has no reliable price. Ask an admin to check it.");
+    }
+    if (!refund && (rank > adaptation.getMaxLevel() || !AdaptationRequirements.missing(adaptation, data).isEmpty())) {
+      return refused("Meet the requirements for this rank first.");
+    }
+    if (!refund && !data.inDebugMode() && data.activePowerIncluding(adaptation) > data.getMaxPower()) {
+      return refused("Free up Power before keeping this rank.");
+    }
+    held.setChoosing(true);
+    try {
+      if (refund && !ProgressEvents.unlearn(player, adaptation.getId(), key, rank, 0, paid, false)) {
+        return refused("The refund was cancelled.");
+      }
+      synchronized (data.getSkillLines()) {
+        if (!reviewAvailable(adaptation, player) || AdaptCore.get().getAdaptServer().getPlayer(player) != owner
+            || owner.getData() != data || data.getSkillLineNullable(key) != line || line.getAdaptation(id) != held
+            || !held.awaitingReview() || held.getLevel() != rank || held.redesignRefund() != paid
+            || !key.equals(line.getLine()) || !id.equals(held.getId()) || held.isRegionGranted()
+            || !SkillUpgrades.holdable(adaptation, data)) {
+          return refused("The purchase changed. Review it again.");
+        }
+        if (refund) {
+          if (!AdaptationRequirements.dependents(adaptation, data, 0).isEmpty()) {
+            return refused("Unlearn the powers that need this one first.");
+          }
+          if (line.getKnowledge() > Long.MAX_VALUE - paid) {
+            return refused("Make room for the Knowledge refund first.");
+          }
+          double vault = 0;
+          for (int level = 1; level <= rank; level++) {
+            if (!held.isGrantedLevel(level)) {
+              vault += refundReceiptAmount(line, id, level - 1, level);
+            }
+          }
+          if (!Double.isFinite(vault + pendingRefund(line))) {
+            return refused("Ask an admin to check the money refund first.");
+          }
+          refundOrQueue(null, line, vault, id);
+          clearRefundReceipts(line, id, 0, rank);
+          line.setKnowledge(line.getKnowledge() + paid);
+          line.setAdaptation(adaptation, 0);
+        } else {
+          held.setKnowledge(Math.max(0, paid));
+          held.setRedesign(PlayerAdaptation.Redesign.KEPT);
+          AdaptCore.get().getAdaptServer().updateLearnedAdaptation(owner, id, rank);
+          adaptation.onLevelChanged(player, rank);
+        }
+      }
+      return refund ? new AdaptationLevelActions.Outcome(Result.UNLEARNED, "Returned " + paid + " Knowledge.")
+          : new AdaptationLevelActions.Outcome(Result.LEARNED, "Kept the new power at rank " + rank + ".");
+    } finally {
+      held.setChoosing(false);
+      if (line.getAdaptation(id) != held || !held.awaitingReview()) {
+        owner.saveNow();
+        ClientUiService.changed(owner);
+      }
+    }
+  }
+
+  private static AdaptationLevelActions.Outcome refused(String message) {
+    return new AdaptationLevelActions.Outcome(Result.NO_CHANGE, message);
   }
 
   /** Learns {@code adaptation} up to {@code targetLevel}. */
@@ -51,6 +142,9 @@ public final class AdaptationLearningTransaction {
     PlayerSkillLine skillLine = adaptPlayer.getSkillLine(SkillHost.lineKey(adaptation.getSkill()));
     if (skillLine == null) {
       return Result.SKILL_LINE_UNAVAILABLE;
+    }
+    if (skillLine.awaitingReview(adaptation.getId().toString())) {
+      return Result.NO_CHANGE;
     }
     settlePendingRefund(player, skillLine);
     int currentLevel = skillLine.getAdaptationLevel(adaptation.getId().toString());
@@ -152,6 +246,9 @@ public final class AdaptationLearningTransaction {
     if (skillLine == null) {
       return Result.SKILL_LINE_UNAVAILABLE;
     }
+    if (skillLine.awaitingReview(adaptation.getId().toString())) {
+      return Result.NO_CHANGE;
+    }
     settlePendingRefund(player, skillLine);
     int floor = SkillUpgrades.keptFloor(adaptation, adaptPlayer.getData());
     int currentLevel = skillLine.getAdaptationLevel(adaptation.getId().toString());
@@ -207,7 +304,7 @@ public final class AdaptationLearningTransaction {
    */
   public static void refundRemoved(Adaptation<?> adaptation, PlayerSkillLine skillLine, int floor, PlayerRef player) {
     PlayerAdaptation held = skillLine.getAdaptation(adaptation.getId().toString());
-    if (held == null || held.isRegionGranted() || AdaptConfig.get().isHardcoreNoRefunds()) {
+    if (held == null || held.awaitingReview() || held.isRegionGranted() || AdaptConfig.get().isHardcoreNoRefunds()) {
       return;
     }
     String adaptationName = adaptation.getId().toString();

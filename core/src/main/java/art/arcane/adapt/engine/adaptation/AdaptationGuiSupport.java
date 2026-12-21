@@ -28,6 +28,8 @@ import art.arcane.adapt.api.content.Skill;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.FxPresets;
 import art.arcane.adapt.api.fx.Sounds;
+import art.arcane.adapt.client.view.PlayerAccess;
+import art.arcane.adapt.client.view.PlayerViews;
 import art.arcane.adapt.client.view.RecipeView;
 import art.arcane.adapt.client.view.RecipeViews;
 import art.arcane.adapt.engine.component.ComponentHost;
@@ -247,6 +249,10 @@ final class AdaptationGuiSupport {
     if (line == null) {
       return;
     }
+    if (line.awaitingReview(adaptation.getId().toString())) {
+      openReview(adaptation, player, adaptPlayer, line, ReviewStep.CHOOSE);
+      return;
+    }
     MenuSounds.play(player, MenuSounds.Action.OPEN);
     SoundPlayer spw = SoundPlayer.of(player.world());
 
@@ -323,6 +329,54 @@ final class AdaptationGuiSupport {
     w.onClosed((GuiWindow closed) -> Tasks.runEntity(player, () -> onGuiClosed(player,
         () -> ComponentHost.of(pageSkill(adaptation, player)).openGui(player))));
     w.open();
+  }
+
+  private enum ReviewStep { CHOOSE, KEEP, REFUND }
+
+  private static void openReview(Adaptation<?> adaptation, PlayerRef player, AdaptPlayer owner, PlayerSkillLine line,
+                                 ReviewStep step) {
+    String id = adaptation.getId().toString();
+    if (!line.awaitingReview(id) || !AdaptationLevelActions.available(adaptation, player)) {
+      return;
+    }
+    PlayerAdaptation held = line.getAdaptation(id);
+    PlayerAccess.Review review = PlayerViews.review(owner.getData(), adaptation, held);
+    GuiWindow window = new GuiWindow(player);
+    GuiFrame.apply(window, "skill/" + line.getLine() + "|" + id + "|review", 1);
+    window.setLayout(MenuLayout.GRID);
+    window.setTitle(adaptation.getShortName());
+    GuiFrame.subject(window, header(adaptation, owner, line, held.getLevel(), null)
+        .addLore(C.GOLD + review.oldName() + " changed. The new power is paused."));
+    Runnable choose = () -> openGui(adaptation, player);
+    Runnable back = step == ReviewStep.CHOOSE ? () -> ComponentHost.of(adaptation.getSkill()).openGui(player) : choose;
+    GuiFrame.back(window, back);
+    window.onClosed(closed -> Tasks.runEntity(player, () -> onGuiClosed(player, back)));
+    GuiElement keep = new GuiElement("review-keep").setMaterial(Id.minecraft("lime_dye")).setRole(MenuRole.ACTION)
+        .setName("Keep rank " + held.getLevel()).addLore("Use the new power without paying again.");
+    GuiElement refund = new GuiElement("review-refund").setMaterial(Id.minecraft("book")).setRole(MenuRole.ACTION)
+        .setName("Full refund").addLore(review.explanation());
+    if (step == ReviewStep.CHOOSE) {
+      keep.onLeftClick(click -> openReview(adaptation, player, owner, line, ReviewStep.KEEP));
+      if (review.knowledge() > 0) {
+        refund.onLeftClick(click -> openReview(adaptation, player, owner, line, ReviewStep.REFUND));
+      }
+      GuiFrame.body(window, 0, 2, keep);
+      GuiFrame.body(window, 0, 6, refund);
+    } else {
+      boolean giveBack = step == ReviewStep.REFUND;
+      GuiFrame.body(window, 0, 3, (giveBack ? refund : keep).setName(giveBack ? "Confirm refund" : "Confirm keep")
+          .addLore(C.GOLD + "You can't undo this choice.").onLeftClick(click -> {
+            if (owner.isRuntimeReady() && line.getAdaptation(id) == held && held.awaitingReview()
+                && review.equals(PlayerViews.review(owner.getData(), adaptation, held))) {
+              var outcome = AdaptationLearningTransaction.resolveRedesign(adaptation, player, giveBack);
+              AdaptHud.actionBar(player, outcome.message());
+            }
+            choose.run();
+          }));
+      GuiFrame.body(window, 0, 5, new GuiElement("review-cancel").setMaterial(Id.minecraft("barrier"))
+          .setRole(MenuRole.ACTION).setName("Cancel").onLeftClick(click -> choose.run()));
+    }
+    window.open();
   }
 
   /** The adaptation's settings under its header; Back returns to its levels at {@code adaptationPage}. */

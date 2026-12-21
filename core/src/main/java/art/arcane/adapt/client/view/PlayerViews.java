@@ -7,6 +7,7 @@ import art.arcane.adapt.api.preference.PlayerPreference;
 import art.arcane.adapt.api.mutation.SkillPair;
 import art.arcane.adapt.engine.mutation.MutatedSkill;
 import art.arcane.adapt.AdaptConfig;
+import art.arcane.adapt.engine.adaptation.AdaptationHost;
 import art.arcane.adapt.engine.mutation.SkillMutations;
 import art.arcane.adapt.engine.mutation.upgrade.SkillUpgrades;
 import art.arcane.adapt.engine.mutation.upgrade.Lending;
@@ -25,6 +26,8 @@ import art.arcane.adapt.engine.xp.XP;
 import art.arcane.adapt.engine.gui.MasterworkGui;
 import art.arcane.adapt.engine.gui.SkillsGui;
 import art.arcane.adapt.engine.masterwork.SkillMasterworks;
+import art.arcane.adapt.engine.masterwork.Masteries;
+import art.arcane.adapt.engine.world.AuramRedesign;
 import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.adapt.platform.value.Id;
 import art.arcane.volmlib.util.localization.LanguageAudience;
@@ -161,6 +164,9 @@ public final class PlayerViews {
       for (PlayerAdaptation adaptation : line.getAdaptations().values()) {
         if (adaptation != null && !adaptation.isRegionGranted()) {
           lineStamp += (long) adaptation.getId().hashCode() * (adaptation.getLevel() + 1L);
+          if (adaptation.awaitingReview()) {
+            lineStamp += 31L * adaptation.getKnowledge() + 1;
+          }
         }
       }
       stamp += (entry.getKey().hashCode() * 1_000_003L) ^ lineStamp;
@@ -175,29 +181,53 @@ public final class PlayerViews {
       skills.add(SkillHost.lineKey(skill));
     }
     Map<String, List<List<String>>> rows = new HashMap<>();
+    Map<String, PlayerAccess.Review> reviews = new HashMap<>();
+    Map<String, List<Integer>> keptRefunds = new HashMap<>();
     for (Skill<?> skill : registry.getSkills()) {
       if (skill == null || !skill.isEnabled() || !skill.hasUsePermission(ref)) {
         continue;
       }
-      rows.put(SkillHost.lineKey(skill), rowIds(skill, ref));
+      rows.put(SkillHost.lineKey(skill), rowIds(skill, ref, player.getData(), reviews, keptRefunds));
     }
     for (SkillPair mutation : player.getData().getMutations()) {
       MutatedSkill mutated = registry.getMutatedSkill(mutation);
       if (mutated != null && mutated.hasUsePermission(ref)) {
-        rows.put(SkillHost.lineKey(mutated), rowIds(mutated, ref));
+        rows.put(SkillHost.lineKey(mutated), rowIds(mutated, ref, player.getData(), reviews, keptRefunds));
       }
     }
     AdaptConfig config = AdaptConfig.get();
     return new PlayerAccess(AdaptDebugMode.isActive(ref), !config.isHardcoreNoRefunds(), config.isPlayerSettingsEnabled(),
-        skills, rows);
+        skills, rows, reviews, keptRefunds);
   }
 
-  private static List<List<String>> rowIds(Skill<?> skill, PlayerRef ref) {
+  public static PlayerAccess.Review review(PlayerData data, Adaptation<?> adaptation, PlayerAdaptation held) {
+    String id = adaptation.getId().toString();
+    String key = SkillHost.lineKey(adaptation.getSkill());
+    PlayerSkillLine line = data.getSkillLines().get(key);
+    boolean matches = line != null && key.equals(line.getLine()) && line.getAdaptation(id) == held && id.equals(held.getId());
+    boolean frees = Masteries.powerCost(data, adaptation, 0, held.getLevel()) < 0;
+    return new PlayerAccess.Review(AuramRedesign.oldName(id), matches ? held.redesignRefund() : -1, frees);
+  }
+
+  private static List<List<String>> rowIds(Skill<?> skill, PlayerRef ref, PlayerData data,
+                                           Map<String, PlayerAccess.Review> reviews, Map<String, List<Integer>> keptRefunds) {
     List<List<String>> skillRows = new ArrayList<>();
+    PlayerSkillLine line = data.getSkillLines().get(SkillHost.lineKey(skill));
     for (List<Adaptation<?>> row : SkillMenus.adaptationRows(skill, ref)) {
       List<String> ids = new ArrayList<>(row.size());
       for (Adaptation<?> adaptation : row) {
-        ids.add(adaptation.getId().toString());
+        String id = adaptation.getId().toString();
+        ids.add(id);
+        PlayerAdaptation held = line == null ? null : line.getAdaptation(id);
+        if (held != null && held.awaitingReview()) {
+          reviews.put(id, review(data, adaptation, held));
+        } else if (held != null && held.getRedesign() == PlayerAdaptation.Redesign.KEPT) {
+          List<Integer> quotes = new ArrayList<>();
+          for (int target = 0; target < held.getLevel(); target++) {
+            quotes.add(AdaptationHost.refundCostFor(adaptation, held, target, held.getLevel()));
+          }
+          keptRefunds.put(id, quotes);
+        }
       }
       skillRows.add(ids);
     }

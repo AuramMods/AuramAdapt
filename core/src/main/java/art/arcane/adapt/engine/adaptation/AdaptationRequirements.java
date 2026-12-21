@@ -59,7 +59,7 @@ public final class AdaptationRequirements {
     List<AdaptationRequirement> missing = new ArrayList<>(requirements.size());
     for (AdaptationRequirement requirement : requirements) {
       Adaptation<?> required = find(requirement.adaptation());
-      if (required == null || learnedLevel(required, data) < requirement.level()) {
+      if (required == null || awaitingReview(required, data) || learnedLevel(required, data) < requirement.level()) {
         missing.add(requirement);
       }
     }
@@ -81,7 +81,9 @@ public final class AdaptationRequirements {
       Lowering current = pending.poll();
       int currentLevel = learnedLevel(current.adaptation(), data);
       for (Adaptation<?> dependent : brokenDependents(current.adaptation(), data, current.previousLevel(), currentLevel)) {
-        pending.add(remove(dependent, data, current, currentLevel, playerName, refund));
+        if (!awaitingReview(dependent, data)) {
+          pending.add(remove(dependent, data, current, currentLevel, playerName, refund));
+        }
       }
     }
   }
@@ -133,6 +135,11 @@ public final class AdaptationRequirements {
   public static String plainName(Adaptation<?> adaptation) {
     String displayName = adaptation.getDisplayName();
     return displayName == null ? adaptation.getId().toString() : C.stripColor(displayName);
+  }
+
+  static boolean awaitingReview(Adaptation<?> adaptation, PlayerData data) {
+    PlayerSkillLine line = data.getSkillLineNullable(SkillHost.lineKey(adaptation.getSkill()));
+    return line != null && line.awaitingReview(adaptation.getId().toString());
   }
 
   private static int learnedLevel(Adaptation<?> adaptation, PlayerData data) {

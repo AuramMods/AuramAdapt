@@ -12,11 +12,31 @@ import java.util.TreeMap;
  * settings are off, and {@code debug} true while the player's debug mode makes learning free.
  */
 public record PlayerAccess(boolean debug, boolean refunds, boolean preferences, List<String> skills,
-                           Map<String, List<List<String>>> adaptationRows) {
+                           Map<String, List<List<String>>> adaptationRows, Map<String, Review> reviews,
+                           Map<String, List<Integer>> keptRefunds) {
+  public record Review(String oldName, long knowledge, boolean freesPower) {
+    public String explanation() {
+      if (knowledge <= 0) {
+        return oldName + " changed. The save has no reliable price. Ask an admin before choosing.";
+      }
+      return oldName + " changed. A refund removes all ranks and returns " + knowledge + " Knowledge. "
+          + (freesPower ? "It frees 1 Power." : "Your Mastery still uses 1 Power.");
+    }
+  }
+
+  public PlayerAccess(boolean debug, boolean refunds, boolean preferences, List<String> skills,
+                      Map<String, List<List<String>>> adaptationRows) {
+    this(debug, refunds, preferences, skills, adaptationRows, Map.of(), Map.of());
+  }
+
   public static final PlayerAccess NONE = new PlayerAccess(false, true, true, List.of(), Map.of());
 
   public PlayerAccess {
     skills = List.copyOf(skills);
+    reviews = Map.copyOf(reviews);
+    Map<String, List<Integer>> quotes = new TreeMap<>();
+    keptRefunds.forEach((id, amounts) -> quotes.put(id, List.copyOf(amounts)));
+    keptRefunds = Map.copyOf(quotes);
     Map<String, List<List<String>>> rows = new TreeMap<>();
     for (Map.Entry<String, List<List<String>>> entry : adaptationRows.entrySet()) {
       rows.put(entry.getKey(), AdaptationView.copyLines(entry.getValue()));

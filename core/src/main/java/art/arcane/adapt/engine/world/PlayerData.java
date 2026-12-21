@@ -106,6 +106,11 @@ public class PlayerData {
   private final KMap<String, PlayerSkillLine> skillLines = new KMap<>();
   @Getter(AccessLevel.NONE)
   @Setter(AccessLevel.NONE)
+  private boolean auramLegacyProfile;
+  @Getter(AccessLevel.NONE)
+  private final Map<String, Boolean> auramLegacyUnlocks = new ConcurrentHashMap<>();
+  @Getter(AccessLevel.NONE)
+  @Setter(AccessLevel.NONE)
   private List<SkillPair> mutations;
   @Getter(AccessLevel.NONE)
   @Setter(AccessLevel.NONE)
@@ -223,7 +228,19 @@ public class PlayerData {
     if (!tree.getAsJsonObject().has("masteries")) {
       Masteries.inherit(data);
     }
+    if (!tree.getAsJsonObject().has("auramLegacyProfile")) {
+      data.auramLegacyProfile = true;
+      AuramRedesign.identify(data);
+    }
     return data;
+  }
+
+  public boolean importLegacyUnlock(String id, boolean earned) {
+    return auramLegacyProfile && AuramRedesign.oldName(id) != null && auramLegacyUnlocks.putIfAbsent(id, earned) == null;
+  }
+
+  public boolean hasLegacyUnlock(String id) {
+    return Boolean.TRUE.equals(auramLegacyUnlocks.get(id));
   }
 
   /**
@@ -600,6 +617,11 @@ public class PlayerData {
   /** The power slots taken: one per held adaptation, and one per bought Mastery however many of its members are held. */
   public int getUsedPower() {
     return usedPower(heldAdaptations());
+  }
+
+  public int activePowerIncluding(Adaptation<?> keeping) {
+    return usedPower(heldAdaptations().stream().filter(held -> held.adaptation() == keeping
+        || !skillLines.get(held.line()).awaitingReview(held.adaptation().getId().toString())).toList());
   }
 
   /** Counts power slots for an already resolved set of held adaptations. */
@@ -1181,7 +1203,7 @@ public class PlayerData {
   }
 
   private List<AdaptationRequirements.Lowering> trimToPowerBudget() {
-    int usedPower = getUsedPower();
+    int usedPower = activePowerIncluding(null);
     int maxPower = getMaxPower();
     List<AdaptationRequirements.Lowering> removed = new ArrayList<>();
 
@@ -1195,7 +1217,7 @@ public class PlayerData {
       List<Adaptation<?>> group = Masteries.slotMembers(this, candidate.adaptation());
       for (Adaptation<?> adaptation : group.isEmpty() ? List.<Adaptation<?>>of(candidate.adaptation()) : group) {
         int level = adaptation == candidate.adaptation() ? candidate.level() : line.getAdaptationLevel(adaptation.getId().toString());
-        if (level <= 0) {
+        if (level <= 0 || line.awaitingReview(adaptation.getId().toString())) {
           continue;
         }
         removed.add(new AdaptationRequirements.Lowering(adaptation, level));
@@ -1207,7 +1229,7 @@ public class PlayerData {
           adaptation.onLevelChanged(player, floor);
         }
       }
-      usedPower = getUsedPower();
+      usedPower = activePowerIncluding(null);
     }
     refreshLearnedIndex();
     return List.copyOf(removed);
@@ -1216,6 +1238,10 @@ public class PlayerData {
   private HeldAdaptation nextTrimCandidate() {
     TrimCandidate best = null;
     for (HeldAdaptation held : heldAdaptations()) {
+      PlayerSkillLine line = skillLines.get(held.line());
+      if (line.awaitingReview(held.adaptation().getId().toString())) {
+        continue;
+      }
       boolean required = !AdaptationRequirements.dependents(held.adaptation(), this, 0).isEmpty();
       TrimCandidate candidate = new TrimCandidate(held, required);
       if (best == null || TRIM_ORDER.compare(candidate, best) < 0) {

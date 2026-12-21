@@ -57,7 +57,7 @@ public final class SkillMutations {
     if (lead == null || partner == null) {
       return Result.UNKNOWN_SKILL;
     }
-    if (!Kits.mergeable(lead) || !Kits.mergeable(partner)) {
+    if (!Kits.mergeable(lead) || !Kits.mergeable(partner) || awaitingReview(data, lead) || awaitingReview(data, partner)) {
       return Result.UNAVAILABLE_SKILL;
     }
     if (SkillHost.lineKey(lead).equals(SkillHost.lineKey(partner))) {
@@ -221,6 +221,11 @@ public final class SkillMutations {
 
   /** A learned adaptation a merge unlearns, and the knowledge it gives back to its parent. */
   public record HeldAdaptation(Adaptation<?> adaptation, int level, long refund) {
+  }
+
+  private static boolean awaitingReview(PlayerData data, Skill<?> skill) {
+    PlayerSkillLine line = data.getSkillLineNullable(SkillHost.lineKey(skill));
+    return line != null && line.hasPendingReviews();
   }
 
   private static int level(PlayerData data, Skill<?> skill) {

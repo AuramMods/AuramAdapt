@@ -13,6 +13,7 @@ import art.arcane.adapt.api.text.Text;
 import art.arcane.adapt.engine.adaptation.AdaptationHost;
 import art.arcane.adapt.engine.adaptation.AdaptationUsage;
 import art.arcane.adapt.engine.masterwork.Masteries;
+import art.arcane.adapt.engine.masterwork.SkillMasterworks;
 import art.arcane.adapt.engine.mutation.MutatedSkill;
 import art.arcane.adapt.api.mutation.SkillPair;
 import art.arcane.adapt.AdaptConfig;
@@ -64,8 +65,9 @@ public final class CatalogViews {
       List<MasterworkView.Gain> gains = new ArrayList<>();
       for (Adaptation<?> adaptation : skill.getAdaptations()) {
         String text = plain(AdaptationHost.of(adaptation).masterworkText());
-        if (!text.isBlank() || adaptation.scalesPastMaxLevel()) {
-          gains.add(new MasterworkView.Gain(adaptation.getId().toString(), text, adaptation.scalesPastMaxLevel(),
+        boolean pastMax = SkillMasterworks.scalesPastMax(adaptation);
+        if (!text.isBlank() || pastMax) {
+          gains.add(new MasterworkView.Gain(adaptation.getId().toString(), text, pastMax,
               pastMaxLines(adaptation, config.getMasterwork().getBonusLevels())));
         }
       }
@@ -79,7 +81,7 @@ public final class CatalogViews {
   /** The stat lines of each of the {@code bonus} levels past the max of an adaptation that scales past it; else none. */
   public static List<List<String>> pastMaxLines(Adaptation<?> adaptation, int bonus) {
     List<List<String>> levels = new ArrayList<>();
-    if (!adaptation.scalesPastMaxLevel()) {
+    if (!SkillMasterworks.scalesPastMax(adaptation)) {
       return levels;
     }
     for (int level = adaptation.getMaxLevel() + 1; level <= adaptation.getMaxLevel() + bonus; level++) {

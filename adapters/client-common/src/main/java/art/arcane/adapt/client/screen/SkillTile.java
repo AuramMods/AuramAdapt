@@ -54,6 +54,7 @@ final class SkillTile extends RowTile {
     private int learnable;
     private int powerUsed;
     private boolean openable;
+    private boolean review;
     private int accent;
 
     SkillTile(SkillView skill, SkillsLayout layout, Consumer<String> open) {
@@ -78,6 +79,11 @@ final class SkillTile extends RowTile {
 
     /** Shows {@code view} as a skill the player has started or not, with its line and what it can learn now. */
     void update(SkillView view, SkillLineView skillLine, int canLearn, int power, boolean canOpen, boolean started) {
+        update(view, skillLine, canLearn, power, canOpen, started, false);
+    }
+
+    void update(SkillView view, SkillLineView skillLine, int canLearn, int power, boolean canOpen, boolean started, boolean review) {
+        this.review = review;
         skill = view;
         line = skillLine;
         state = started ? State.ACTIVE : State.UNSTARTED;
@@ -90,6 +96,9 @@ final class SkillTile extends RowTile {
 
     private List<String> tooltipLines(SkillView view) {
         List<String> lines = new ArrayList<>();
+        if (review) {
+            lines.add("§6Review your changed powers here.");
+        }
         if (!LegacyText.isBlank(view.description())) {
             lines.add("§7" + view.description());
         }
@@ -258,7 +267,7 @@ final class SkillTile extends RowTile {
         int textX = box.x() + Card.TEXT_LEFT;
         int levelEnd = textX;
         if (layout.shows(SkillsLayout.Part.LEVEL)) {
-            String levelText = ScreenText.LEVEL_SHORT.text(level());
+            String levelText = review ? "Review" : ScreenText.LEVEL_SHORT.text(level());
             draw.text(levelText, textX, box.y() + Card.UPPER_LINE,
                     state == State.ACTIVE ? theme.text() : theme.textDisabled(), false);
             levelEnd = textX + draw.textWidth(levelText) + GLYPH_GAP;

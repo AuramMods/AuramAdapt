@@ -27,6 +27,10 @@ import java.util.TreeSet;
 @Getter
 @Setter
 public class PlayerAdaptation {
+  public enum Redesign { REVIEW, KEPT }
+
+  private volatile Redesign redesign;
+  private transient boolean choosing;
   public static final String REGION_GRANTED_KEY = "regionGranted";
 
   private final KMap<String, Object> storage = new KMap<>();
@@ -39,6 +43,19 @@ public class PlayerAdaptation {
   private long knowledge;
   /** Levels given without paying (admin, API or debug-mode learns); unlearning them refunds nothing. Null when none. */
   private TreeSet<Integer> grantedLevels;
+
+  public boolean awaitingReview() {
+    return redesign == Redesign.REVIEW;
+  }
+
+  public long redesignRefund() {
+    if (grantedLevels != null && grantedLevels.stream().anyMatch(rank -> rank < 1 || rank > level)) {
+      return -1;
+    }
+    int paidRanks = level - (grantedLevels == null ? 0 : grantedLevels.size());
+    return paidRanks > 0 && knowledge >= paidRanks && knowledge <= Integer.MAX_VALUE
+        ? knowledge : -1;
+  }
 
   public boolean isGrantedLevel(int level) {
     return grantedLevels != null && grantedLevels.contains(level);

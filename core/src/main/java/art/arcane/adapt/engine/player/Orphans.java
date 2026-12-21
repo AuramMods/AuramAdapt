@@ -71,7 +71,7 @@ public final class Orphans {
         continue;
       }
       PlayerSkillLine line = data.getSkillLines().get(orphan.saveKey());
-      if (line == null) {
+      if (line == null || line.awaitingReview(orphan.adaptation().get().toString())) {
         continue;
       }
       long applied = orphan.knowledge() == 0L ? 0L : line.grantKnowledge(orphan.knowledge());
@@ -91,6 +91,10 @@ public final class Orphans {
     int purged = 0;
     for (EngineOrphanedLine orphan : list(data, registry)) {
       if (!orphan.namespace().equals(namespace)) {
+        continue;
+      }
+      PlayerSkillLine line = data.getSkillLines().get(orphan.saveKey());
+      if (line == null || orphan.adaptation().map(id -> line.awaitingReview(id.toString())).orElseGet(line::hasPendingReviews)) {
         continue;
       }
       if (orphan.adaptation().isPresent()) {

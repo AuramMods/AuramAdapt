@@ -1285,7 +1285,7 @@ public class AdaptServer extends TickedObject {
         String adaptationName = entry.getKey();
         PlayerAdaptation adaptation = entry.getValue();
         if (adaptationName != null && !adaptationName.isBlank()
-            && adaptation != null && adaptation.getLevel() > 0) {
+            && adaptation != null && !adaptation.awaitingReview() && adaptation.getLevel() > 0) {
           refreshed.add(adaptationName);
           refreshedLevels.put(adaptationName, adaptation.getLevel());
         }

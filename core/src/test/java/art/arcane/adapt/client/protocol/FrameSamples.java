@@ -186,6 +186,7 @@ final class FrameSamples {
     frames.put("client-hello", new ClientFrame.Hello(ClientProtocol.VERSION, ClientProtocol.ALL, new BuildStamp("3.0.0", "1a2b3c", "fabric", "26.3", Map.of("adapt", "d4e5", "example", "f6"))));
     frames.put("client-hello-withdraw", new ClientFrame.Hello(0, 0, TestBuilds.CLIENT));
     frames.put("client-learn", new ClientFrame.Learn("adapt:agility/wall_jump", 3, 42L));
+    frames.put("client-resolve-redesign", new ClientFrame.ResolveRedesign("auram:chef/pan_hand", true, 42L));
     frames.put("client-unlearn", new ClientFrame.Unlearn("adapt:agility/wall_jump", 1, 42L));
     frames.put("client-set-preference", new ClientFrame.SetPreference(PreferenceOwner.ADAPTATION, "adapt:rift/blink",
         "momentum", "STOP"));

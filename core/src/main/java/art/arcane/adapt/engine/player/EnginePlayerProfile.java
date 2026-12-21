@@ -103,6 +103,19 @@ public final class EnginePlayerProfile implements PlayerProfile {
   }
 
   @Override
+  public void importLegacyUnlock(Id adaptation, boolean earned) {
+    requireOwner();
+    if (isReady() && data().importLegacyUnlock(adaptation.toString(), earned)) {
+      requestSave();
+    }
+  }
+
+  @Override
+  public boolean hasLegacyUnlock(Id adaptation) {
+    return data().hasLegacyUnlock(adaptation.toString());
+  }
+
+  @Override
   public LearnResult learn(Id adaptation, int level, LearnOptions options) {
     return change(adaptation, level, options, true);
   }

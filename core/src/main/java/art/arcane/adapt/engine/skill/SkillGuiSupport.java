@@ -240,7 +240,7 @@ final class SkillGuiSupport {
     return new GuiElement("ada-" + adaptation.getId().toString())
         .setMaterial(model.material())
         .setModel(model)
-        .setName(adaptation.getShortName(level))
+        .setName(adaptation.getShortName(level) + (line.awaitingReview(adaptation.getId().toString()) ? C.GOLD + " (Review)" : ""))
         .setEnchanted(level > 0)
         .addLore(MasterworkGui.levelLine(adaptation, data, level))
         .addLore(C.GRAY + adaptation.getDescription())
