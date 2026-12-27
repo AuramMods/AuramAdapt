@@ -1377,6 +1377,19 @@ public class AdaptServer extends TickedObject {
     synchronizeRecipeBook(playerId, player);
   }
 
+  /** Recompute mutation grants against the new catalog before its first event, without touching world state. */
+  public void refreshOnlineGrants() {
+    for (UUID playerId : onlineAdaptPlayers.keySet()) {
+      // Join and retirement use the same lock. The tick snapshot can miss a recent join or retain an old session.
+      synchronized (playerOperationLock(playerId)) {
+        AdaptPlayer player = getOnlineAdaptPlayer(playerId);
+        if (player != null) {
+          indexHeld(playerId, player.getData());
+        }
+      }
+    }
+  }
+
   public void synchronizeRecipeBooksForOnlinePlayers() {
     for (Map.Entry<UUID, AdaptPlayer> entry : onlineAdaptPlayers.entrySet()) {
       synchronizeRecipeBook(entry.getKey(), entry.getValue());
@@ -2032,11 +2045,13 @@ public class AdaptServer extends TickedObject {
   }
 
   private void indexHeld(UUID playerId, PlayerData data) {
-    indexGranted(playerId, granted(data));
-    if (data.getMutations().isEmpty()) {
-      mutationHolders.remove(playerId);
-    } else {
-      mutationHolders.add(playerId);
+    synchronized (playerOperationLock(playerId)) {
+      indexGranted(playerId, granted(data));
+      if (data.getMutations().isEmpty()) {
+        mutationHolders.remove(playerId);
+      } else {
+        mutationHolders.add(playerId);
+      }
     }
   }
 

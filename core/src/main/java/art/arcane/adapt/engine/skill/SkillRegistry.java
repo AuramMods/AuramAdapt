@@ -661,7 +661,7 @@ public class SkillRegistry extends TickedObject {
 
   public synchronized boolean hotReloadSkillConfig(Id skillName) {
     Id normalized = skillName;
-    Skill<?> loaded = knownSkills.get(normalized);
+    Skill<?> loaded = skills.get(normalized);
     if (!sources.containsKey(normalized)) {
       AdaptLog.verbose("No registered skill for config hotload: " + skillName);
       return false;
@@ -713,7 +713,7 @@ public class SkillRegistry extends TickedObject {
 
   public synchronized boolean hotReloadSkillConfig(Id skillName, String raw, File sourceFile) {
     Id normalized = skillName;
-    Skill<?> loaded = knownSkills.get(normalized);
+    Skill<?> loaded = skills.get(normalized);
     if (!sources.containsKey(normalized)) {
       AdaptLog.verbose("No registered skill for config hotload: " + skillName);
       return false;
@@ -1399,6 +1399,10 @@ public class SkillRegistry extends TickedObject {
       publishPlaceholderCatalog(revision);
       AdaptationRequirements.warnUnresolved(getSkills());
       refreshSignatures();
+      AdaptCore core = AdaptCore.current();
+      if (core != null && core.getAdaptServer() != null) {
+        core.getAdaptServer().refreshOnlineGrants();
+      }
       if (reconcilePlayers) {
         synchronizeAdvancementRuntime(revision);
         synchronizeRecipeBookRuntime();
