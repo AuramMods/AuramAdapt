@@ -2,6 +2,7 @@ package art.arcane.adapt.content.mutation.pairs.swords;
 
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.FxArgs;
 import art.arcane.adapt.api.fx.FxCue;
@@ -41,6 +42,7 @@ public final class SecondDuel extends PairAbility<SecondDuel.Config> {
     statLore(v, getConfig().defenceLevel, 2);
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.HIGHEST)
   public void on(EntityDamageByEntityEvent e) {
     if (e.isCancelled()) {

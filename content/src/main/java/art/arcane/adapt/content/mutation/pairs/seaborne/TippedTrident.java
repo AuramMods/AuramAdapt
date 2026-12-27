@@ -3,6 +3,7 @@ package art.arcane.adapt.content.mutation.pairs.seaborne;
 import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.Fx;
 import art.arcane.adapt.api.fx.FxArgs;
@@ -64,6 +65,7 @@ public final class TippedTrident extends PairAbility<TippedTrident.Config> {
     fire(player, null, trident.location(), false, e);
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.MONITOR, ignoreCancelled = true)
   public void on(EntityDamageByEntityEvent e) {
     if (!(e.damager() instanceof ProjectileRef trident) || !(e.entity() instanceof LivingRef target)) {

@@ -10,6 +10,7 @@ import art.arcane.adapt.platform.event.entity.EntityDamageEvent;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 
 /**
  * Runs every HIGHEST damage handler of Adapt components in one fixed order: ongoing death-save protection, plain
@@ -27,8 +28,14 @@ public final class DamageEventDispatcher {
   /** Registers a handler whose role comes from the owner: a {@link DeathSave}, a {@link DamageDeferral} or a modifier. */
   public void register(Object owner, Class<? extends EntityDamageEvent> eventType,
                        EventListener<? super EntityDamageEvent> listener, boolean ignoreCancelled) {
+    registerWhen(owner, eventType, listener, ignoreCancelled, () -> true);
+  }
+
+  public void registerWhen(Object owner, Class<? extends EntityDamageEvent> eventType,
+                           EventListener<? super EntityDamageEvent> listener, boolean ignoreCancelled,
+                           BooleanSupplier enabled) {
     register(owner, owner instanceof DeathSave save ? save : null, owner instanceof DamageDeferral,
-        eventType, listener, ignoreCancelled);
+        eventType, listener, ignoreCancelled, enabled);
   }
 
   /**
@@ -38,19 +45,29 @@ public final class DamageEventDispatcher {
   public synchronized void register(Object owner, DeathSave deathSave, boolean deferral,
                                     Class<? extends EntityDamageEvent> eventType,
                                     EventListener<? super EntityDamageEvent> listener, boolean ignoreCancelled) {
-    handlers.add(new Handler(owner, deathSave, deferral, eventType, listener, ignoreCancelled));
+    register(owner, deathSave, deferral, eventType, listener, ignoreCancelled, () -> true);
+  }
+
+  private synchronized void register(Object owner, DeathSave deathSave, boolean deferral,
+                                     Class<? extends EntityDamageEvent> eventType,
+                                     EventListener<? super EntityDamageEvent> listener, boolean ignoreCancelled,
+                                     BooleanSupplier enabled) {
+    handlers.add(new Handler(owner, deathSave, deferral, eventType, listener, ignoreCancelled, enabled));
     rebuildSnapshot();
   }
 
-  public synchronized void unregister(Object owner) {
-    handlers.removeIf(handler -> {
+  public synchronized boolean unregister(Object owner) {
+    boolean removed = handlers.removeIf(handler -> {
       if (handler.owner != owner) {
         return false;
       }
       handler.active = false;
       return true;
     });
-    rebuildSnapshot();
+    if (removed) {
+      rebuildSnapshot();
+    }
+    return removed;
   }
 
   public synchronized void clear() {
@@ -97,11 +114,29 @@ public final class DamageEventDispatcher {
     }
   }
 
-  private void rebuildSnapshot() {
+  /** Called at bus table construction, including when only a damage subtype has handlers. */
+  public boolean handles(Class<?> posted) {
+    Snapshot current = snapshot;
+    return handles(current.modifiers, posted) || handles(current.deferrals, posted) || handles(current.saves, posted);
+  }
+
+  private static boolean handles(Handler[] handlers, Class<?> posted) {
+    for (Handler handler : handlers) {
+      if (handler.eventType.isAssignableFrom(posted)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  public synchronized void rebuildSnapshot() {
     List<Handler> modifiers = new ArrayList<>();
     List<Handler> deferrals = new ArrayList<>();
     List<Handler> saves = new ArrayList<>();
     for (Handler handler : handlers) {
+      if (!handler.enabled.getAsBoolean()) {
+        continue;
+      }
       if (handler.deathSave != null) {
         saves.add(handler);
       } else if (handler.deferral) {
@@ -170,17 +205,19 @@ public final class DamageEventDispatcher {
     private final Class<? extends EntityDamageEvent> eventType;
     private final EventListener<? super EntityDamageEvent> listener;
     private final boolean ignoreCancelled;
+    private final BooleanSupplier enabled;
     private volatile boolean active = true;
 
     private Handler(Object owner, DeathSave deathSave, boolean deferral,
                     Class<? extends EntityDamageEvent> eventType, EventListener<? super EntityDamageEvent> listener,
-                    boolean ignoreCancelled) {
+                    boolean ignoreCancelled, BooleanSupplier enabled) {
       this.owner = owner;
       this.deathSave = deathSave;
       this.deferral = deferral;
       this.eventType = eventType;
       this.listener = listener;
       this.ignoreCancelled = ignoreCancelled;
+      this.enabled = enabled;
     }
 
     private boolean accepts(EntityDamageEvent event) {

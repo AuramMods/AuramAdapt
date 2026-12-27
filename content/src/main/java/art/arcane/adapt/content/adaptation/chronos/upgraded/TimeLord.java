@@ -4,6 +4,7 @@ import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
 import art.arcane.adapt.api.content.Adaptation;
 import art.arcane.adapt.api.content.ReceiveCancelledEvents;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.hud.HudStatus;
 import art.arcane.adapt.api.mutation.MutationCue;
@@ -196,6 +197,7 @@ public class TimeLord extends SkillUpgrade<TimeLord.Config> {
   }
 
   @ReceiveCancelledEvents
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.HIGHEST)
   public void on(PlayerInteractEvent e) {
     bottle.interact(e);

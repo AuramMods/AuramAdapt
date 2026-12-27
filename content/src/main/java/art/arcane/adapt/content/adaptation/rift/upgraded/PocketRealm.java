@@ -4,6 +4,7 @@ import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
 import art.arcane.adapt.api.content.Cooldowns;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.field.Anchor;
 import art.arcane.adapt.api.field.AnchorPort;
@@ -345,6 +346,7 @@ public class PocketRealm extends SkillUpgrade<PocketRealm.Config> {
     }
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.HIGHEST)
   public void on(BlockBreakEvent e) {
     BlockRef block = e.block();

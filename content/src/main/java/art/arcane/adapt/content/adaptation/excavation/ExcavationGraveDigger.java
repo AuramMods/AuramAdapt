@@ -25,6 +25,7 @@ import art.arcane.adapt.api.config.ConfigDoc;
 import art.arcane.adapt.api.content.Adaptation;
 import art.arcane.adapt.api.content.AdaptationConfig;
 import art.arcane.adapt.api.content.Cooldowns;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.SimpleAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.declare.Declarations;
@@ -93,6 +94,7 @@ public class ExcavationGraveDigger extends SimpleAdaptation<ExcavationGraveDigge
     statLore(v, TextFormat.RED, "+ ", Format.pc(getGraveChance(level), 2), 2);
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.MONITOR)
   public void on(EntityDeathEvent e) {
     if (!CombatXp.isGraveMob(e.entity())) {

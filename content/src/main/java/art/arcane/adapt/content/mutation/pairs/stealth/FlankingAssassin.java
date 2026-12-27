@@ -3,6 +3,7 @@ package art.arcane.adapt.content.mutation.pairs.stealth;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
 import art.arcane.adapt.api.content.Adaptation;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.FxCue;
 import art.arcane.adapt.api.fx.FxEmitter;
@@ -48,6 +49,7 @@ public final class FlankingAssassin extends PairAbility<FlankingAssassin.Config>
     statLore(v, Format.duration(byLevel(getConfig().unawareMillisByLevel, level), 1), 1);
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.MONITOR)
   public void on(EntityTargetEvent e) {
     if (e.isCancelled() || !(e.entity() instanceof MobRef mob) || e.target() == null) {

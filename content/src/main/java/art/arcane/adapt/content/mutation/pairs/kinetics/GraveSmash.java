@@ -7,6 +7,7 @@ import art.arcane.adapt.api.world.ShockSpec;
 import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.FxKind;
 import art.arcane.adapt.api.fx.FxPriority;
@@ -82,6 +83,7 @@ public final class GraveSmash extends PairAbility<GraveSmash.Config> {
     }
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.MONITOR)
   public void on(EntityDeathEvent e) {
     PlayerRef p = e.killer();

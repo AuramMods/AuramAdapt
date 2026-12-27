@@ -26,6 +26,7 @@ import art.arcane.adapt.api.hud.HudStatus;
 import art.arcane.adapt.api.content.AdaptationConfig;
 import art.arcane.adapt.api.content.PlatformNeed;
 import art.arcane.adapt.api.content.ReceiveCancelledEvents;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.SimpleAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.Fx;
@@ -256,6 +257,7 @@ public class RiftEnderTaglock extends SimpleAdaptation<RiftEnderTaglock.Config> 
   }
 
   @ReceiveCancelledEvents
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.HIGHEST)
   public void on(PlayerInteractEvent e) {
     Hand slot = e.hand();

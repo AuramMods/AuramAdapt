@@ -8,6 +8,7 @@ import art.arcane.adapt.api.fx.FxCue;
 import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.FxKind;
 import art.arcane.adapt.api.fx.FxPriority;
@@ -70,6 +71,7 @@ public final class WreckingThrow extends PairAbility<WreckingThrow.Config> {
     }
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.MONITOR)
   public void on(BlockBreakEvent e) {
     Placements.forget(e.block());

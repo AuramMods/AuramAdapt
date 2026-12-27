@@ -4,6 +4,7 @@ import art.arcane.adapt.content.fx.GearRigs;
 import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.FxArgs;
 import art.arcane.adapt.api.fx.FxCue;
@@ -103,6 +104,7 @@ public class WitchsShelf extends SkillUpgrade<WitchsShelf.Config> implements Bre
   }
 
   /** A registered mixed splash is a plain item to the game, so throwing it launches the splash potion it carries. */
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.HIGH)
   public void on(PlayerInteractEvent e) {
     if ((e.action() != InteractAction.RIGHT_CLICK_AIR && e.action() != InteractAction.RIGHT_CLICK_BLOCK)

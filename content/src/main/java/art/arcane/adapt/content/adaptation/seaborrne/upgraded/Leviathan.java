@@ -5,6 +5,7 @@ import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
 import art.arcane.adapt.api.content.Adaptation;
 import art.arcane.adapt.api.content.PlatformNeed;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.field.Field;
 import art.arcane.adapt.api.field.FieldPort;
@@ -172,6 +173,7 @@ public class Leviathan extends SkillUpgrade<Leviathan.Config> {
     }
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.HIGHEST, ignoreCancelled = true)
   public void on(BlockBreakEvent e) {
     if (shrineAt(e.block()) != null) {
@@ -179,6 +181,7 @@ public class Leviathan extends SkillUpgrade<Leviathan.Config> {
     }
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.MONITOR, ignoreCancelled = true)
   public void onBroken(BlockBreakEvent e) {
     SeaborneShrines.Shrine shrine = shrineAt(e.block());

@@ -4,6 +4,8 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -14,6 +16,40 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class AdaptEventBusTest {
   private final List<Throwable> failures = new ArrayList<>();
   private final AdaptEventBus bus = new AdaptEventBus((owner, event, error) -> failures.add(error));
+
+  @Test
+  void openingRebakesSubtypesAndBridgeMasksInOriginalOrder() throws InterruptedException {
+    AtomicBoolean open = new AtomicBoolean();
+    AtomicInteger checks = new AtomicInteger();
+    List<String> calls = new ArrayList<>();
+    bus.registerWhen(this, TestEvents.Base.class, EventPriority.HIGH, false, type -> {
+      checks.incrementAndGet();
+      return open.get();
+    }, event -> calls.add("base"));
+    assertFalse(bus.hasListeners(TestEvents.Child.class));
+    bus.post(new TestEvents.Child());
+    assertEquals(1, checks.get());
+    bus.register(this, TestEvents.Child.class, EventPriority.HIGH, event -> calls.add("child"));
+    bus.register(this, TestEvents.Base.class, EventPriority.LOW, event -> calls.add("low"));
+    assertEquals(0, bus.receivesCancelledMask(TestEvents.Child.class));
+    List<Integer> masks = new ArrayList<>();
+    bus.addRegistrationListener(type -> masks.add(bus.receivesCancelledMask(TestEvents.Child.class)));
+    Thread thread = new Thread(() -> {
+      open.set(true);
+      bus.refresh(TestEvents.Base.class);
+    });
+    thread.start();
+    thread.join();
+    assertEquals(List.of(EventPriority.HIGH.bit()), masks);
+    assertEquals(EventPriority.LOW.bit() | EventPriority.HIGH.bit(), bus.priorityMask(TestEvents.Child.class));
+    int baked = checks.get();
+    bus.post(new TestEvents.Child());
+    TestEvents.Child cancelled = new TestEvents.Child();
+    cancelled.setCancelled(true);
+    bus.post(cancelled, EventPriority.HIGH);
+    assertEquals(List.of("low", "base", "child", "base"), calls);
+    assertEquals(baked, checks.get());
+  }
 
   @Test
   void runsByPriorityThenRegistrationOrder() {

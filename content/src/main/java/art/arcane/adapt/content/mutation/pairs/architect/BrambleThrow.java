@@ -4,6 +4,7 @@ import art.arcane.adapt.api.world.TemporaryBlocks;
 import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.FxCue;
 import art.arcane.adapt.api.fx.FxEmitter;
@@ -78,6 +79,7 @@ public final class BrambleThrow extends PairAbility<BrambleThrow.Config> {
   }
 
   /** A thrown bush is planted grown; while it holds, picking or bone-mealing it is refused so it never yields berries. */
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.HIGHEST)
   public void onHeldBush(PlayerInteractEvent e) {
     BlockRef block = e.clickedBlock();

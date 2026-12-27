@@ -3,6 +3,7 @@ package art.arcane.adapt.content.mutation.pairs.blocking;
 import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.FxArgs;
 import art.arcane.adapt.api.fx.FxEmitter;
@@ -61,6 +62,7 @@ public final class SpringShield extends ShieldAbility<SpringShield.Config> {
     statLore(v, Format.f(byLevel(getConfig().arrowSpeedByLevel, level), 1), 2);
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.HIGHEST)
   public void spring(EntityDamageByEntityEvent e) {
     if (e.damager() instanceof ProjectileRef shot) {

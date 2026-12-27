@@ -26,6 +26,8 @@ import art.arcane.adapt.AdaptPorts;
 import art.arcane.adapt.api.content.Adaptation;
 import art.arcane.adapt.api.content.Skill;
 import art.arcane.adapt.api.fx.Sounds;
+import art.arcane.adapt.api.mutation.SkillPair;
+import art.arcane.adapt.api.mutation.SkillUpgrade;
 import art.arcane.adapt.api.world.BlockClicks;
 import art.arcane.adapt.api.world.UseDebounce;
 import art.arcane.adapt.client.protocol.ToastKind;
@@ -38,6 +40,7 @@ import art.arcane.adapt.engine.adaptation.AdaptationHost;
 import art.arcane.adapt.engine.adaptation.PlayerStateRegistry;
 import art.arcane.adapt.engine.attribute.AdaptAttributeService;
 import art.arcane.adapt.engine.minion.MinionBurden;
+import art.arcane.adapt.engine.mutation.engine.MutationAdaptation;
 import art.arcane.adapt.engine.mutation.engine.MutationEngine;
 import art.arcane.adapt.engine.mutation.upgrade.FuelLines;
 import art.arcane.adapt.engine.mutation.upgrade.Lending;
@@ -140,6 +143,8 @@ public class AdaptServer extends TickedObject {
   private final Map<String, List<AdaptPlayer>> learnedAdaptPlayerSnapshots = new ConcurrentHashMap<>();
   private final Map<UUID, Set<String>> grantedByPlayer = new ConcurrentHashMap<>();
   private final Map<String, Set<UUID>> playersByGrant = new ConcurrentHashMap<>();
+  private final boolean gateAbilityHandlers = !"false".equalsIgnoreCase(System.getProperty("adapt.gate"));
+  private final Set<String> everHeld = ConcurrentHashMap.newKeySet();
   private final Set<UUID> mutationHolders = ConcurrentHashMap.newKeySet();
   private final Set<UUID> recipeBookSyncScheduled = ConcurrentHashMap.newKeySet();
   private final Set<UUID> onlineProfileClaims = ConcurrentHashMap.newKeySet();
@@ -1237,6 +1242,56 @@ public class AdaptServer extends TickedObject {
     }
   }
 
+  public boolean gatesAbilityHandlers() {
+    return gateAbilityHandlers;
+  }
+
+  public boolean hasHadHolder(String id) {
+    return everHeld.contains(id);
+  }
+
+  // Serialize writers through the refresh: a second region learning the same ability must also wait for
+  // the first region to publish the new tables. Table construction only reads the concurrent set.
+  private void openHandlers(Set<String> ids) {
+    if (gateAbilityHandlers && !ids.isEmpty()) {
+      synchronized (everHeld) {
+        if (everHeld.addAll(ids)) {
+          AdaptCore.get().getRegistrar().refreshAbilityHandlers();
+        }
+      }
+    }
+  }
+
+  /** Open before the positive rank is visible, including the signature or originals it powers. */
+  public void beforeLearn(Adaptation<?> ability) {
+    if (!gateAbilityHandlers) {
+      return;
+    }
+    Set<String> ids = new HashSet<>();
+    ids.add(ability.getId().toString());
+    if (ability instanceof MutationAdaptation mutation) {
+      ids.add(mutation.getSignature().getId().toString());
+    } else if (ability instanceof SkillUpgrade<?> upgrade) {
+      for (Id source : upgrade.getSources()) {
+        ids.add(source.toString());
+      }
+    }
+    openHandlers(ids);
+  }
+
+  void beforeMutation(SkillPair pair) {
+    if (!gateAbilityHandlers) {
+      return;
+    }
+    Set<String> ids = new HashSet<>();
+    for (Id parent : List.of(pair.lead(), pair.partner())) {
+      for (Adaptation<?> kept : SkillUpgrades.kept(skillRegistry.getSkill(parent))) {
+        ids.add(kept.getId().toString());
+      }
+    }
+    openHandlers(ids);
+  }
+
   public void updateLearnedAdaptation(AdaptPlayer player, String adaptationName, int level) {
     if (player == null || adaptationName == null || adaptationName.isBlank()) {
       return;
@@ -1246,6 +1301,7 @@ public class AdaptServer extends TickedObject {
     Set<String> learned = learnedAdaptationsByPlayer.computeIfAbsent(playerId, unused -> ConcurrentHashMap.newKeySet());
     Map<String, Integer> levels = learnedAdaptationLevelsByPlayer.computeIfAbsent(playerId, unused -> new ConcurrentHashMap<>());
     if (level > 0) {
+      openHandlers(Set.of(adaptationName));
       learned.add(adaptationName);
       levels.put(adaptationName, level);
       playersByLearnedAdaptation.computeIfAbsent(adaptationName, unused -> ConcurrentHashMap.newKeySet()).add(playerId);
@@ -1292,6 +1348,7 @@ public class AdaptServer extends TickedObject {
       }
     }
 
+    openHandlers(refreshed);
     Set<String> indexed = ConcurrentHashMap.newKeySet();
     indexed.addAll(refreshed);
     Set<String> previous = learnedAdaptationsByPlayer.put(playerId, indexed);
@@ -1318,6 +1375,19 @@ public class AdaptServer extends TickedObject {
     indexHeld(playerId, player.getData());
     learnerIndexRevision.incrementAndGet();
     synchronizeRecipeBook(playerId, player);
+  }
+
+  /** Recompute mutation grants against the new catalog before its first event, without touching world state. */
+  public void refreshOnlineGrants() {
+    for (UUID playerId : onlineAdaptPlayers.keySet()) {
+      // Join and retirement use the same lock. The tick snapshot can miss a recent join or retain an old session.
+      synchronized (playerOperationLock(playerId)) {
+        AdaptPlayer player = getOnlineAdaptPlayer(playerId);
+        if (player != null) {
+          indexHeld(playerId, player.getData());
+        }
+      }
+    }
   }
 
   public void synchronizeRecipeBooksForOnlinePlayers() {
@@ -1975,16 +2045,19 @@ public class AdaptServer extends TickedObject {
   }
 
   private void indexHeld(UUID playerId, PlayerData data) {
-    indexGranted(playerId, granted(data));
-    if (data.getMutations().isEmpty()) {
-      mutationHolders.remove(playerId);
-    } else {
-      mutationHolders.add(playerId);
+    synchronized (playerOperationLock(playerId)) {
+      indexGranted(playerId, granted(data));
+      if (data.getMutations().isEmpty()) {
+        mutationHolders.remove(playerId);
+      } else {
+        mutationHolders.add(playerId);
+      }
     }
   }
 
   /** Replaces the granted adaptations indexed for the player; the learner revision moves only when they changed. */
   private void indexGranted(UUID playerId, Set<String> held) {
+    openHandlers(held);
     Set<String> previous = held.isEmpty() ? grantedByPlayer.remove(playerId) : grantedByPlayer.put(playerId, held);
     if (previous == null ? held.isEmpty() : previous.equals(held)) {
       return;

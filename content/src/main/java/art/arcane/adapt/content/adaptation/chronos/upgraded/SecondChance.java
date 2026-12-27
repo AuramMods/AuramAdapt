@@ -8,6 +8,7 @@ import art.arcane.adapt.api.content.Adaptation;
 import art.arcane.adapt.api.content.DeathSave;
 import art.arcane.adapt.api.content.PlatformNeed;
 import art.arcane.adapt.api.content.ReceiveCancelledEvents;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.FxCue;
 import art.arcane.adapt.api.fx.FxEmitter;
@@ -204,6 +205,7 @@ public class SecondChance extends SkillUpgrade<SecondChance.Config> implements D
   }
 
   @ReceiveCancelledEvents
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.MONITOR)
   public void finishDamage(EntityDamageEvent e) {
     debt.finish(e);

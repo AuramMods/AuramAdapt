@@ -3,6 +3,7 @@ package art.arcane.adapt.content.adaptation.seaborrne.upgraded;
 import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.FxArgs;
 import art.arcane.adapt.api.fx.FxCue;
@@ -206,6 +207,7 @@ public class Maelstrom extends SkillUpgrade<Maelstrom.Config> {
     cue(player, MutationCue.BOON);
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.HIGHEST, ignoreCancelled = true)
   public void on(EntityDamageByEntityEvent e) {
     SeaborneTridents.Hit hit = tridents.resolveHit(e);

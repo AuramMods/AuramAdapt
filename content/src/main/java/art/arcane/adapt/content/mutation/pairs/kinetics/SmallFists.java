@@ -2,6 +2,7 @@ package art.arcane.adapt.content.mutation.pairs.kinetics;
 
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.FxEmitter;
 import art.arcane.adapt.api.fx.FxKind;
@@ -34,6 +35,7 @@ public final class SmallFists extends PairAbility<SmallFists.Config> {
     statLore(v, Format.f(byLevel(getConfig().graceByLevel, level), 2), 1);
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.HIGH)
   public void on(EntityDamageByEntityEvent e) {
     if (!e.isCancelled() && e.damager() instanceof PlayerRef p && !ItemKinds.isMelee(p.inventory().mainHand())) {
@@ -41,6 +43,7 @@ public final class SmallFists extends PairAbility<SmallFists.Config> {
     }
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.HIGH)
   public void on(PlayerInteractEvent e) {
     if (e.action() == InteractAction.LEFT_CLICK_AIR || e.action() == InteractAction.LEFT_CLICK_BLOCK) {

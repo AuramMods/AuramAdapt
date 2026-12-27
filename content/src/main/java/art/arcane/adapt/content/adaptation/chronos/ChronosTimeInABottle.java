@@ -61,6 +61,7 @@ import java.util.Optional;
 import art.arcane.adapt.platform.item.PotionContents;
 import art.arcane.adapt.platform.item.ItemRef;
 import art.arcane.adapt.api.AdaptApi;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.declare.Declarations;
 
 public class ChronosTimeInABottle extends SimpleAdaptation<ChronosTimeInABottle.Config> {
@@ -160,6 +161,7 @@ public class ChronosTimeInABottle extends SimpleAdaptation<ChronosTimeInABottle.
   }
 
   @ReceiveCancelledEvents
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.HIGHEST)
   public void on(PlayerInteractEvent e) {
     bottle.interact(e);

@@ -26,6 +26,7 @@ import art.arcane.adapt.api.content.Adaptation;
 import art.arcane.adapt.api.content.AdaptationConfig;
 import art.arcane.adapt.api.content.DeathSave;
 import art.arcane.adapt.api.content.DeathSaveSlot;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.SimpleAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.FxArgs;
@@ -103,6 +104,7 @@ public class TragoulLastRites extends SimpleAdaptation<TragoulLastRites.Config> 
     tryPreventDeath(e);
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.HIGH)
   public void on(EntityTargetEvent e) {
     TragoulSpirit.keepHidden(e);

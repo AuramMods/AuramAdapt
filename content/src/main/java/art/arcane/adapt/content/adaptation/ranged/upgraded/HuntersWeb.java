@@ -5,6 +5,7 @@ import art.arcane.adapt.content.fx.GearRigs;
 import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.FxArgs;
 import art.arcane.adapt.api.fx.FxCue;
@@ -155,6 +156,7 @@ public class HuntersWeb extends SkillUpgrade<HuntersWeb.Config> {
     webs.onExplode(e);
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.LOWEST)
   public void on(BlockBreakEvent e) {
     webs.onBreak(e);

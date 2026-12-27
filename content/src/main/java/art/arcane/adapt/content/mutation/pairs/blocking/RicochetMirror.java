@@ -7,6 +7,7 @@ import art.arcane.adapt.api.attribute.AdaptAttributeService;
 import art.arcane.adapt.api.attribute.Attributes;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.FxArgs;
 import art.arcane.adapt.api.fx.FxCue;
@@ -94,6 +95,7 @@ public final class RicochetMirror extends ShieldAbility<RicochetMirror.Config> {
     return Outcome.INSTANT;
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.MONITOR)
   public void landed(EntityDamageByEntityEvent e) {
     if (!(e.damager() instanceof ProjectileRef shot) || !(shot.shooter() instanceof PlayerRef p)

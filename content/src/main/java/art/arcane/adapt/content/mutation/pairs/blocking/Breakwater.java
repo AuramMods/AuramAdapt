@@ -2,6 +2,7 @@ package art.arcane.adapt.content.mutation.pairs.blocking;
 
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.FxArgs;
 import art.arcane.adapt.api.fx.FxCue;
@@ -70,6 +71,7 @@ public final class Breakwater extends ShieldAbility<Breakwater.Config> {
     statLore(v, Format.f(byLevel(getConfig().mostWardByLevel, level), 0), 1);
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.HIGHEST)
   public void trident(EntityDamageByEntityEvent e) {
     if (e.damager() instanceof ProjectileRef shot) {

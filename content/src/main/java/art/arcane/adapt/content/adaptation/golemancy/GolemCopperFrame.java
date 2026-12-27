@@ -23,6 +23,7 @@ import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
 import art.arcane.adapt.api.content.AdaptationConfig;
 import art.arcane.adapt.api.content.PlatformNeed;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.SimpleAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.hud.HudStatus;
@@ -177,6 +178,7 @@ public class GolemCopperFrame extends SimpleAdaptation<GolemCopperFrame.Config> 
   }
 
   /** Apex Forms: with the Golems group, a copper golem's own hit starts Static Overdrive, once per golem every few seconds. */
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.MONITOR)
   public void on(EntityDamageByEntityEvent e) {
     if (e.isCancelled() || !(e.damager() instanceof MobRef golem) || !COPPER_GOLEM.equals(golem.type())) {

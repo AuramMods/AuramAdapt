@@ -1,6 +1,7 @@
 package art.arcane.adapt.content.mutation.pairs.nether;
 
 import art.arcane.adapt.api.config.ConfigDoc;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.mutation.MutationSlot;
 import art.arcane.adapt.content.adaptation.nether.NetherBlazeLeech;
 import art.arcane.adapt.content.mutation.pairs.PairAbility;
@@ -30,6 +31,7 @@ abstract class LeechAbility<C extends LeechAbility.Config> extends PairAbility<C
     super(slot, config, icon);
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.MONITOR)
   public void onLeech(EntityDamageEvent e) {
     PlayerRef player = null;

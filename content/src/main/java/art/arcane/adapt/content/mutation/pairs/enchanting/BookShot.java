@@ -2,6 +2,7 @@ package art.arcane.adapt.content.mutation.pairs.enchanting;
 
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.Fx;
 import art.arcane.adapt.api.fx.FxArgs;
@@ -97,6 +98,7 @@ public final class BookShot extends PairAbility<BookShot.Config> {
     return Outcome.INSTANT;
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.HIGH)
   public void on(EntityDamageByEntityEvent e) {
     Map<Id, Integer> lent = lent(e.damager());
@@ -121,6 +123,7 @@ public final class BookShot extends PairAbility<BookShot.Config> {
     }
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.HIGH)
   public void on(EntityDeathEvent e) {
     int looting = lent(e.directDamager()).getOrDefault(LOOTING, 0);

@@ -97,6 +97,7 @@ public final class AdaptationLearningTransaction {
           line.setAdaptation(adaptation, 0);
         } else {
           held.setKnowledge(Math.max(0, paid));
+          AdaptCore.get().getAdaptServer().beforeLearn(adaptation);
           held.setRedesign(PlayerAdaptation.Redesign.KEPT);
           AdaptCore.get().getAdaptServer().updateLearnedAdaptation(owner, id, rank);
           adaptation.onLevelChanged(player, rank);

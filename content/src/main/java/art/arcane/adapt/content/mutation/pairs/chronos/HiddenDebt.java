@@ -3,6 +3,7 @@ package art.arcane.adapt.content.mutation.pairs.chronos;
 import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.FxCue;
 import art.arcane.adapt.api.fx.FxEmitter;
@@ -52,6 +53,7 @@ public final class HiddenDebt extends PairAbility<HiddenDebt.Config> {
     statLore(v, Format.pc(byLevel(getConfig().decayShareByLevel, level), 0), 1);
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.HIGH)
   public void on(EntityDamageEvent e) {
     if (e.isCancelled() || !(e.entity() instanceof PlayerRef player) || !hidden(player)

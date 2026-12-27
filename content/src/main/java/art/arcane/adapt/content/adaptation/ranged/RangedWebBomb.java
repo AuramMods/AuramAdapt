@@ -23,6 +23,7 @@ import art.arcane.adapt.api.advancement.AdaptAdvancement;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
 import art.arcane.adapt.api.content.AdaptationConfig;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.SimpleAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.FxArgs;
@@ -106,6 +107,7 @@ public class RangedWebBomb extends SimpleAdaptation<RangedWebBomb.Config> {
     webs.queueLoadedChunkRecovery();
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.HIGH)
   public void on(PlayerInteractEvent event) {
     if (event.action().isRightClick()
@@ -326,6 +328,7 @@ public class RangedWebBomb extends SimpleAdaptation<RangedWebBomb.Config> {
   }
 
   //prevent block from being destroyed // Dupe fix
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.LOWEST)
   public void on(BlockBreakEvent e) {
     webs.onBreak(e);

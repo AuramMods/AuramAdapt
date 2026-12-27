@@ -2,6 +2,7 @@ package art.arcane.adapt.content.mutation.pairs.enchanting;
 
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.AdaptParticles;
 import art.arcane.adapt.api.fx.FxArgs;
@@ -47,6 +48,7 @@ public final class ThornedShadow extends PairAbility<ThornedShadow.Config> {
   }
 
   // HIGH, before Umbral Form's HIGHEST damage handler lifts the veil this check reads.
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.HIGH)
   public void on(EntityDamageByEntityEvent e) {
     if (!(e.entity() instanceof PlayerRef player) || !(e.damager() instanceof LivingRef attacker) || attacker instanceof PlayerRef

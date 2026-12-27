@@ -3,6 +3,7 @@ package art.arcane.adapt.content.mutation.pairs.tragoul;
 import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.mutation.BlockUse;
 import art.arcane.adapt.api.mutation.MutationSlot;
@@ -115,6 +116,7 @@ public final class BoneHounds extends PairAbility<BoneHounds.Config> {
     return Outcome.lasting(use.player(), getConfig().windowTicks);
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.MONITOR)
   public void onBite(EntityDamageByEntityEvent e) {
     if (!(e.damager() instanceof MobRef servant) || !(e.entity() instanceof LivingRef victim) || victim.isDead()) {

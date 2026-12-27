@@ -2,6 +2,7 @@ package art.arcane.adapt.content.mutation.pairs.nether;
 
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.FxArgs;
 import art.arcane.adapt.api.fx.FxCue;
@@ -41,6 +42,7 @@ public final class Hellforge extends PairAbility<Hellforge.Config> {
     statLore(v, Format.f(byLevel(getConfig().rangeByLevel, level), 0), 1);
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.HIGH)
   public void on(EntityDamageEvent e) {
     if (e.isCancelled() || e.entity() instanceof PlayerRef || !NetherBlazeLeech.isFireDamage(e)) {
@@ -52,6 +54,7 @@ public final class Hellforge extends PairAbility<Hellforge.Config> {
     }
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.HIGH)
   public void on(EntityDamageByEntityEvent e) {
     if (!(e.entity() instanceof LivingRef target)) {

@@ -25,6 +25,7 @@ import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
 import art.arcane.adapt.api.content.AdaptationConfig;
 import art.arcane.adapt.api.content.PlatformNeed;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.SimpleAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.FxArgs;
@@ -190,6 +191,7 @@ public class GolemGuardianCore extends SimpleAdaptation<GolemGuardianCore.Config
     marks.values().removeIf((Attack mark) -> now - mark.at() >= marked);
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.MONITOR)
   public void on(EntityDamageByEntityEvent e) {
     if (!(e.entity() instanceof PlayerRef owner)) {
@@ -207,6 +209,7 @@ public class GolemGuardianCore extends SimpleAdaptation<GolemGuardianCore.Config
   }
 
   /** Bodyguards: a creature the owner hits near their guards is slowed, and those guards go after it. */
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.MONITOR)
   public void bodyguards(EntityDamageByEntityEvent e) {
     if (!(e.entity() instanceof LivingRef target) || target instanceof PlayerRef || !(attacker(e.damager()) instanceof PlayerRef owner)
@@ -235,6 +238,7 @@ public class GolemGuardianCore extends SimpleAdaptation<GolemGuardianCore.Config
     }
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.MONITOR)
   public void on(EntityTargetEvent e) {
     LivingRef target = e.target();
@@ -251,6 +255,7 @@ public class GolemGuardianCore extends SimpleAdaptation<GolemGuardianCore.Config
     }
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.HIGH)
   public void shieldOwner(EntityDamageEvent e) {
     if (!(e.entity() instanceof PlayerRef owner) || !GuardianRules.shields(e.cause())) {
@@ -267,6 +272,7 @@ public class GolemGuardianCore extends SimpleAdaptation<GolemGuardianCore.Config
     e.setDamage(GuardianRules.bulwarkDamage(e.damage(), config.bulwarkDamageReduction * guardians));
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.MONITOR)
   public void guardianHurt(EntityDamageEvent e) {
     if (!(e.entity() instanceof MobRef golem)) {

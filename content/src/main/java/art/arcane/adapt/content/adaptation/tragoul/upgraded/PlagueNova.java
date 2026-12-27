@@ -2,6 +2,7 @@ package art.arcane.adapt.content.adaptation.tragoul.upgraded;
 
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.mutation.MutationCue;
 import art.arcane.adapt.api.mutation.SkillUpgrade;
@@ -167,6 +168,7 @@ public class PlagueNova extends SkillUpgrade<PlagueNova.Config> {
     lances.launch(e);
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.MONITOR)
   public void on(EntityDeathEvent e) {
     plague.spread(e);

@@ -24,6 +24,7 @@ import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
 import art.arcane.adapt.api.content.AdaptationConfig;
 import art.arcane.adapt.api.content.ReceiveCancelledEvents;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.SimpleAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.FxArgs;
@@ -343,6 +344,7 @@ public class ArchitectElevator extends SimpleAdaptation<ArchitectElevator.Config
     return false;
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.HIGHEST)
   public void onBreaking(BlockBreakEvent event) {
     BlockRef block = event.block();
@@ -355,6 +357,7 @@ public class ArchitectElevator extends SimpleAdaptation<ArchitectElevator.Config
   }
 
   @ReceiveCancelledEvents
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.MONITOR)
   public void on(BlockBreakEvent breakEvent) {
     BrokenElevator broken = pendingBreaks.remove(breakEvent.dispatchId());

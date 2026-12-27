@@ -3,6 +3,7 @@ package art.arcane.adapt.content.mutation.pairs.ranged;
 import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.FxCue;
 import art.arcane.adapt.api.fx.FxEmitter;
@@ -52,6 +53,7 @@ public final class AvengingShot extends PairAbility<AvengingShot.Config> {
     statLore(v, Format.pc(getConfig().doubledForce, 0), 2);
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.MONITOR)
   public void struck(EntityDamageByEntityEvent e) {
     if (e.isCancelled()) {

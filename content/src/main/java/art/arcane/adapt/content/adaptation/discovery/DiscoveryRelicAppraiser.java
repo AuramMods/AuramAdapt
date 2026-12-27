@@ -23,6 +23,7 @@ import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
 import art.arcane.adapt.api.content.AdaptationConfig;
 import art.arcane.adapt.api.content.Cooldowns;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.SimpleAdaptation;
 import art.arcane.adapt.api.content.Skill;
 import art.arcane.adapt.api.content.StatLines;
@@ -116,6 +117,7 @@ public class DiscoveryRelicAppraiser extends SimpleAdaptation<DiscoveryRelicAppr
     RelicAppraisal.rememberPlaced(e);
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.LOWEST, ignoreCancelled = true)
   public void on(BlockDropItemEvent e) {
     RelicAppraisal.restorePlaced(e);

@@ -3,6 +3,7 @@ package art.arcane.adapt.content.mutation.pairs.unarmed;
 import art.arcane.adapt.api.viewer.LayerLook;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.mutation.BlockUse;
 import art.arcane.adapt.api.mutation.MutationSlot;
@@ -89,6 +90,7 @@ public final class SnatchedWeapon extends DisarmAbility<SnatchedWeapon.Config> {
     super.unregister();
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.MONITOR)
   public void on(EntityDamageEvent e) {
     if (e.entity() instanceof LivingRef victim && victim.data().get(DISARMED) != null) {
@@ -96,6 +98,7 @@ public final class SnatchedWeapon extends DisarmAbility<SnatchedWeapon.Config> {
     }
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.HIGH)
   public void on(EntityDeathEvent e) {
     LivingRef victim = e.entity();

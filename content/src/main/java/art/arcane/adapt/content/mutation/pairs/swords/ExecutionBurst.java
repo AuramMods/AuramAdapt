@@ -2,6 +2,7 @@ package art.arcane.adapt.content.mutation.pairs.swords;
 
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.FxKind;
 import art.arcane.adapt.api.fx.FxPriority;
@@ -43,6 +44,7 @@ public final class ExecutionBurst extends PairAbility<ExecutionBurst.Config> {
     statLore(v, "x" + Format.f(byLevel(getConfig().shareMultiplierByLevel, level), 2), 1);
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.LOW)
   public void on(EntityDamageByEntityEvent e) {
     kills.noteHit(e);

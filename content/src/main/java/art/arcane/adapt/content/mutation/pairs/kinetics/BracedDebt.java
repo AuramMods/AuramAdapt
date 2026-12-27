@@ -3,6 +3,7 @@ package art.arcane.adapt.content.mutation.pairs.kinetics;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
 import art.arcane.adapt.api.content.ReceiveCancelledEvents;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.FxEmitter;
 import art.arcane.adapt.api.fx.FxKind;
@@ -51,6 +52,7 @@ public final class BracedDebt extends PairAbility<BracedDebt.Config> {
 
   /** Turns the braced share of a hit that went through into debt; Borrowed Time finishes its own share. */
   @ReceiveCancelledEvents
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.MONITOR, ignoreCancelled = false)
   public void finish(EntityDamageEvent e) {
     ChronosBorrowedTime borrowed = borrowed();

@@ -22,6 +22,7 @@ import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.advancement.AdaptAdvancement;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.content.AdaptationConfig;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.SimpleAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.declare.Declarations;
@@ -63,6 +64,7 @@ public class CraftingLeather extends SimpleAdaptation<CraftingLeather.Config> {
   public void addStats(int level, StatLines v) {
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle
   public void on(PlayerInteractEvent e) {
     PlayerRef p = e.player();

@@ -23,6 +23,7 @@ import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
 import art.arcane.adapt.api.content.Adaptation;
 import art.arcane.adapt.api.content.AdaptationConfig;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.SimpleAdaptation;
 import art.arcane.adapt.api.content.Skill;
 import art.arcane.adapt.api.content.StatLines;
@@ -225,6 +226,7 @@ public class GolemMending extends SimpleAdaptation<GolemMending.Config> {
   }
 
   /** Field Repair: with the Command group, a badly hurt golem near you is repaired at once from the repair items you carry. */
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.MONITOR)
   public void on(EntityDamageEvent e) {
     if (e.isCancelled() || !(e.entity() instanceof MobRef golem)) {

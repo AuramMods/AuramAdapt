@@ -5,6 +5,7 @@ import art.arcane.adapt.api.viewer.LayerLook;
 import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.Fx;
 import art.arcane.adapt.api.fx.FxAttach;
@@ -87,6 +88,7 @@ public final class BlinkBulwark extends PairAbility<BlinkBulwark.Config> {
     RiftFidelity.layer(player, RiftFidelity.SHELL_LAYER, 1, RiftFidelity.RIFT, (int) Math.max(1L, guardMillis / 50L));
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.HIGHEST)
   public void on(EntityDamageByEntityEvent e) {
     if (e.damager() instanceof ProjectileRef projectile) {

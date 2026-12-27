@@ -6,11 +6,14 @@ import art.arcane.adapt.api.content.Adaptation;
 import art.arcane.adapt.api.content.ContentComponent;
 import art.arcane.adapt.api.content.ReceiveCancelledEvents;
 import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
+import art.arcane.adapt.api.content.SimpleAdaptation;
+import art.arcane.adapt.api.content.SleepsUntilLearned;
 import art.arcane.adapt.engine.component.ComponentHost;
 import art.arcane.adapt.engine.damage.DamageEventDispatcher;
 import art.arcane.adapt.engine.telemetry.AbilityCheckTelemetry;
 import art.arcane.adapt.engine.telemetry.AdaptRuntimeTelemetry;
 import art.arcane.adapt.engine.world.AdaptServer;
+import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.adapt.platform.event.AdaptEvent;
 import art.arcane.adapt.platform.event.AdaptEventBus;
 import art.arcane.adapt.platform.event.AnnotatedHandlers;
@@ -18,8 +21,15 @@ import art.arcane.adapt.platform.event.Cancellable;
 import art.arcane.adapt.platform.event.EventListener;
 import art.arcane.adapt.platform.event.EventPriority;
 import art.arcane.adapt.platform.event.HandlerMethod;
+import art.arcane.adapt.platform.event.block.BlockBreakEvent;
+import art.arcane.adapt.platform.event.block.BlockDamageEvent;
+import art.arcane.adapt.platform.event.block.BlockDropItemEvent;
+import art.arcane.adapt.platform.event.entity.CreatureSpawnEvent;
+import art.arcane.adapt.platform.event.entity.EntityDamageByEntityEvent;
 import art.arcane.adapt.platform.event.entity.EntityDamageEvent;
 import art.arcane.adapt.platform.event.entity.EntityDeathEvent;
+import art.arcane.adapt.platform.event.entity.EntityTargetEvent;
+import art.arcane.adapt.platform.event.entity.ItemSpawnEvent;
 import art.arcane.adapt.platform.event.player.PlayerEvent;
 import art.arcane.adapt.platform.event.player.PlayerInteractEvent;
 import art.arcane.adapt.platform.event.player.PlayerJumpEvent;
@@ -32,6 +42,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BooleanSupplier;
 
 /**
  * Registers the event handlers of runtime components (skills, adaptations, ticked services and their companions)
@@ -54,6 +65,10 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public class ComponentRegistrar {
   private static final Set<String> INTROSPECTION_WARNED = ConcurrentHashMap.newKeySet();
+
+  private static final Set<Class<?>> HOLDER_EVENTS = Set.of(EntityDamageByEntityEvent.class, EntityDamageEvent.class,
+      EntityDeathEvent.class, EntityTargetEvent.class, PlayerInteractEvent.class, BlockBreakEvent.class,
+      BlockDamageEvent.class, BlockDropItemEvent.class, CreatureSpawnEvent.class, ItemSpawnEvent.class);
 
   private final AdaptEventBus bus;
   private final DamageEventDispatcher damageDispatcher;
@@ -94,7 +109,9 @@ public class ComponentRegistrar {
     if (owners.remove(owner)) {
       bus.unregisterAll(owner);
     }
-    damageDispatcher.unregister(owner);
+    if (damageDispatcher.unregister(owner)) {
+      bus.refresh(EntityDamageEvent.class);
+    }
   }
 
   public void unregisterAll() {
@@ -113,7 +130,7 @@ public class ComponentRegistrar {
 
   /** The decorator used for an owner's {@code @Handle} methods. Platforms may override to add their own gating. */
   protected AnnotatedHandlers.Decorator decorator(Object owner) {
-    return isComponent(owner) ? new ComponentDecorator() : HandlerDecorator.INSTANCE;
+    return isComponent(owner) ? new ComponentDecorator(owner) : HandlerDecorator.INSTANCE;
   }
 
   private boolean registerHandles(Object owner) {
@@ -141,9 +158,11 @@ public class ComponentRegistrar {
 
   private synchronized void ensureDamageDispatcher() {
     if (damageDispatcherRegistered) {
+      bus.refresh(EntityDamageEvent.class);
       return;
     }
-    bus.register(damageDispatcher, EntityDamageEvent.class, EventPriority.HIGHEST, false, damageDispatcher::onDamage);
+    bus.registerWhen(damageDispatcher, EntityDamageEvent.class, EventPriority.HIGHEST, false,
+        damageDispatcher::handles, damageDispatcher::onDamage);
     damageDispatcherRegistered = true;
   }
 
@@ -216,6 +235,30 @@ public class ComponentRegistrar {
     return abilityOf(owner) != null
         && (method.eventType() == PlayerMoveEvent.class || method.eventType() == PlayerJumpEvent.class)
         && !method.isAnnotationPresent(RunsWithoutLearnedAdaptation.class);
+  }
+
+  /** Publish the dispatcher snapshot before bridges can discover a newly enabled damage priority. */
+  public void refreshAbilityHandlers() {
+    damageDispatcher.rebuildSnapshot();
+    bus.refresh(AdaptEvent.class);
+  }
+
+  // Every handler of Adapt's own abilities was read for what it does before anybody has the ability. Others opt in.
+  // An addon can raise a zero level without ever writing a learned level or grant. Fail open for such abilities.
+  private static boolean usesIndexedLevels(Object owner) {
+    if (!(owner instanceof SimpleAdaptation<?>) || !owner.getClass().getName().startsWith("art.arcane.adapt.content.")
+        && !owner.getClass().isAnnotationPresent(SleepsUntilLearned.class)) {
+      return false;
+    }
+    for (Class<?> type = owner.getClass(); type != SimpleAdaptation.class; type = type.getSuperclass()) {
+      try {
+        type.getDeclaredMethod("effectiveLevel", PlayerRef.class, int.class);
+        return false;
+      } catch (NoSuchMethodException inherited) {
+        // Check the next superclass.
+      }
+    }
+    return true;
   }
 
   public static boolean routesToDamageDispatcher(HandlerMethod method) {
@@ -302,15 +345,31 @@ public class ComponentRegistrar {
   }
 
   private final class ComponentDecorator implements AnnotatedHandlers.Decorator {
+    private final BooleanSupplier held;
+
+    ComponentDecorator(Object owner) {
+      AdaptCore core = AdaptCore.current();
+      AdaptServer server = core == null ? null : core.getAdaptServer();
+      String id = abilityOf(owner);
+      held = server != null && server.gatesAbilityHandlers() && id != null && usesIndexedLevels(owner)
+          ? () -> server.hasHadHolder(id) : null;
+    }
+
     @Override
     public EventListener<AdaptEvent> decorate(Object owner, HandlerMethod method, EventListener<AdaptEvent> call) {
       EventListener<AdaptEvent> gated = gate(owner, method, call);
-      if (!routesToDamageDispatcher(method)) {
+      boolean conditional = held != null && HOLDER_EVENTS.contains(method.eventType())
+          && !method.isAnnotationPresent(RunsWithoutLearnedAdaptation.class);
+      if (routesToDamageDispatcher(method)) {
+        damageDispatcher.registerWhen(owner, method.eventType().asSubclass(EntityDamageEvent.class), gated,
+            ignoresCancelled(method), conditional ? held : () -> true);
+        ensureDamageDispatcher();
+      } else if (conditional) {
+        bus.registerWhen(owner, method.eventType(), method.priority(), ignoresCancelled(method),
+            ignored -> held.getAsBoolean(), gated);
+      } else {
         return gated;
       }
-      ensureDamageDispatcher();
-      damageDispatcher.register(owner, method.eventType().asSubclass(EntityDamageEvent.class), gated,
-          ignoresCancelled(method));
       return null;
     }
 

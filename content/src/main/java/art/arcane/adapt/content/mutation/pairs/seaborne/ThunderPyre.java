@@ -4,6 +4,7 @@ import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.ability.AbilityDamage;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.FxKind;
 import art.arcane.adapt.api.fx.FxPriority;
@@ -46,6 +47,7 @@ public final class ThunderPyre extends PairAbility<ThunderPyre.Config> {
     statLore(v, "x" + Format.f(byLevel(getConfig().radiusMultiplierByLevel, level), 2), 1);
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.LOWEST, ignoreCancelled = true)
   public void on(EntityDamageByEntityEvent e) {
     storms.hit(e);

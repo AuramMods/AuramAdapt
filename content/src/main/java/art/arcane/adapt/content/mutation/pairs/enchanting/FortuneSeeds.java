@@ -3,6 +3,7 @@ package art.arcane.adapt.content.mutation.pairs.enchanting;
 import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.FxArgs;
 import art.arcane.adapt.api.fx.FxEmitter;
@@ -126,6 +127,7 @@ public final class FortuneSeeds extends PairAbility<FortuneSeeds.Config> {
   }
 
   /** Both platforms drop a block's data once its break settles, before the drop event, so the mark is read here. */
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.HIGHEST, ignoreCancelled = true)
   public void on(BlockBreakEvent e) {
     PlayerRef player = e.player();

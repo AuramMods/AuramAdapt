@@ -2,6 +2,7 @@ package art.arcane.adapt.content.mutation.pairs.nether;
 
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.FxKind;
 import art.arcane.adapt.api.fx.FxPriority;
@@ -92,6 +93,7 @@ public final class TrailingSkull extends PairAbility<TrailingSkull.Config> {
     }
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.HIGH)
   public void on(EntityDeathEvent e) {
     LivingRef victim = e.entity();

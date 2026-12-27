@@ -5,6 +5,7 @@ import art.arcane.adapt.api.fx.FxCue;
 import art.arcane.adapt.api.fx.FxEmitter;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.FxKind;
 import art.arcane.adapt.api.fx.FxPriority;
@@ -52,6 +53,7 @@ public final class HaystackRoll extends PairAbility<HaystackRoll.Config> {
   }
 
   /** Runs after Untouchable's HIGHEST roll, on the falls it found too long. */
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.HIGHEST)
   public void on(EntityDamageEvent e) {
     if (e.cause() != DamageCause.FALL || !(e.entity() instanceof PlayerRef player) || !soft(player)) {
