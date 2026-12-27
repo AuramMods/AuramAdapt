@@ -27,6 +27,7 @@ import art.arcane.adapt.api.content.Adaptation;
 import art.arcane.adapt.api.content.AdaptationConfig;
 import art.arcane.adapt.api.content.Cooldowns;
 import art.arcane.adapt.api.content.ReceiveCancelledEvents;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.SimpleAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.FxKind;
@@ -114,6 +115,7 @@ public class SwordsWhetstoneRitual extends SimpleAdaptation<SwordsWhetstoneRitua
   }
 
   @ReceiveCancelledEvents
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.HIGHEST)
   public void on(PlayerInteractEvent e) {
     if (e.hand() != Hand.MAIN_HAND

@@ -24,6 +24,7 @@ import art.arcane.adapt.api.config.ConfigDoc;
 import art.arcane.adapt.api.content.AdaptationConfig;
 import art.arcane.adapt.api.content.Cooldowns;
 import art.arcane.adapt.api.content.ReceiveCancelledEvents;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.SimpleAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.declare.Declarations;
@@ -117,6 +118,7 @@ public class CraftingStations extends SimpleAdaptation<CraftingStations.Config> 
   }
 
   @ReceiveCancelledEvents
+  @RunsWithoutLearnedAdaptation
   @Handle
   public void on(PlayerInteractEvent e) {
     boolean click = opensStation(e);

@@ -28,6 +28,7 @@ import art.arcane.adapt.api.config.ConfigDoc;
 import art.arcane.adapt.api.content.Adaptation;
 import art.arcane.adapt.api.content.AdaptationConfig;
 import art.arcane.adapt.api.content.PlatformNeed;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.SimpleAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.FxKind;
@@ -238,6 +239,7 @@ public class ArchitectChalkLine extends SimpleAdaptation<ArchitectChalkLine.Conf
     }
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.HIGHEST)
   public void on(PlayerInteractEvent event) {
     Hand handSlot = event.hand();

@@ -4,6 +4,7 @@ import art.arcane.adapt.api.content.ReceiveCancelledEvents;
 import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.fx.AdaptParticles;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.FxArgs;
@@ -98,6 +99,7 @@ public final class CalledShot extends Signature<CalledShot.Config> {
   }
 
   @ReceiveCancelledEvents
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.MONITOR)
   public void on(PlayerInteractEvent e) {
     PlayerRef player = e.player();

@@ -3,6 +3,7 @@ package art.arcane.adapt.content.adaptation.herbalism.upgraded;
 import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.Skill;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.FxArgs;
@@ -140,6 +141,7 @@ public class HarvestMoon extends SkillUpgrade<HarvestMoon.Config> {
     }
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.MONITOR)
   public void on(BlockBreakEvent e) {
     scarecrows.broken(e.block(), () -> e.setDropItems(false));

@@ -3,6 +3,7 @@ package art.arcane.adapt.content.mutation.pairs.crafting;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
 import art.arcane.adapt.api.content.PlatformNeed;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.mutation.BlockUse;
 import art.arcane.adapt.api.mutation.MutationSlot;
@@ -82,6 +83,7 @@ public final class GustBatch extends PairAbility<GustBatch.Config> {
     e.setCurrentItem(charges);
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.MONITOR)
   public void on(PlayerInteractEvent e) {
     PlayerRef player = e.player();

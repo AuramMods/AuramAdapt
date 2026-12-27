@@ -26,6 +26,7 @@ import art.arcane.adapt.api.content.Adaptation;
 import art.arcane.adapt.api.content.Cooldowns;
 import art.arcane.adapt.api.content.AdaptationConfig;
 import art.arcane.adapt.api.content.ReceiveCancelledEvents;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.SimpleAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.FxArgs;
@@ -129,6 +130,7 @@ public class PickaxeQuarrySense extends SimpleAdaptation<PickaxeQuarrySense.Conf
   }
 
   @ReceiveCancelledEvents
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.HIGHEST)
   public void on(PlayerInteractEvent e) {
     if (!e.startsItemUse()) {

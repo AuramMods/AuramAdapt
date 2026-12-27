@@ -3,6 +3,7 @@ package art.arcane.adapt.content.mutation.pairs.enchanting;
 import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.FxArgs;
 import art.arcane.adapt.api.fx.FxEmitter;
@@ -108,6 +109,7 @@ public final class WardedMasonry extends PairAbility<WardedMasonry.Config> {
     }
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.MONITOR)
   public void on(BlockBreakEvent e) {
     if (e.block().data().has(WARD)) {
@@ -130,6 +132,7 @@ public final class WardedMasonry extends PairAbility<WardedMasonry.Config> {
     e.blocks().removeIf(WardedMasonry::blastWarded);
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.MONITOR)
   public void on(BlockDamageEvent e) {
     BlockRef block = e.block();

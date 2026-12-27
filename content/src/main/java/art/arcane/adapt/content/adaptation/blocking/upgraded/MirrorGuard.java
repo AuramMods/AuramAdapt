@@ -3,6 +3,7 @@ package art.arcane.adapt.content.adaptation.blocking.upgraded;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
 import art.arcane.adapt.api.content.Cooldowns;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.mutation.MutationCue;
 import art.arcane.adapt.api.mutation.SkillUpgrade;
@@ -79,6 +80,7 @@ public class MirrorGuard extends SkillUpgrade<MirrorGuard.Config> {
     parry.raise(e);
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.HIGHEST)
   public void on(EntityDamageByEntityEvent e) {
     if (retaliation.consume(e.damager(), e.entity())) {

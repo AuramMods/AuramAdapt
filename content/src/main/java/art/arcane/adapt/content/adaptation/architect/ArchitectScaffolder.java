@@ -25,6 +25,7 @@ import art.arcane.adapt.api.config.ConfigDoc;
 import art.arcane.adapt.api.content.Adaptation;
 import art.arcane.adapt.api.content.AdaptationConfig;
 import art.arcane.adapt.api.content.Cooldowns;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.SimpleAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.FxArgs;
@@ -208,6 +209,7 @@ public class ArchitectScaffolder extends SimpleAdaptation<ArchitectScaffolder.Co
             .sound(Sounds.BLOCK_SAND_STEP, 0.3f, 1.4f));
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.MONITOR)
   public void on(BlockBreakEvent e) {
     ScaffoldMark mark = scaffolds.isEmpty() ? null : scaffolds.get(ArchitectDemolition.BlockKey.of(e.block()));

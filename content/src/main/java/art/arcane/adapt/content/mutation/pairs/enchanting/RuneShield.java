@@ -4,6 +4,7 @@ import art.arcane.adapt.content.adaptation.blocking.BlockingShields;
 import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.FxArgs;
 import art.arcane.adapt.api.fx.FxEmitter;
@@ -98,6 +99,7 @@ public final class RuneShield extends PairAbility<RuneShield.Config> {
         || (enchant.equals(SHARPNESS) && level >= getConfig().sharpnessLevel);
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.HIGH)
   public void on(EntityDamageByEntityEvent e) {
     if (e.entity() instanceof PlayerRef defender && defender.isBlocking()) {

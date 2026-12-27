@@ -4,6 +4,7 @@ import art.arcane.adapt.content.input.BindingRoute;
 import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.mutation.BlockUse;
 import art.arcane.adapt.api.mutation.MutationSlot;
@@ -138,6 +139,7 @@ public final class PetCollar extends PairAbility<PetCollar.Config> {
     return called > 0 ? Outcome.INSTANT : Outcome.MISSED;
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.MONITOR)
   public void on(EntityDeathEvent e) {
     UUID ownerId = e.platformCancelled() ? null : e.entity().tameOwner();

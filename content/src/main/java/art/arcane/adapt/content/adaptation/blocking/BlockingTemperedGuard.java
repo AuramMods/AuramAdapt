@@ -24,6 +24,7 @@ import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
 import art.arcane.adapt.api.content.Adaptation;
 import art.arcane.adapt.api.content.AdaptationConfig;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.SimpleAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.FxEmitter;
@@ -91,6 +92,7 @@ public class BlockingTemperedGuard extends SimpleAdaptation<BlockingTemperedGuar
     statLore(v, Format.pc(getConfig().maxWearShareRepaired, 0), 3);
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.MONITOR)
   public void on(EntityDamageByEntityEvent e) {
     BlockingTemper.noteBlockedHit(naturalHits, e);

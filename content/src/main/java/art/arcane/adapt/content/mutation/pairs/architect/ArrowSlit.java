@@ -3,6 +3,7 @@ package art.arcane.adapt.content.mutation.pairs.architect;
 import art.arcane.adapt.content.adaptation.architect.ArchitectMarks;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.FxKind;
 import art.arcane.adapt.api.mutation.BlockUse;
@@ -66,6 +67,7 @@ public final class ArrowSlit extends PairAbility<ArrowSlit.Config> {
     }
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.HIGH)
   public void on(EntityDamageByEntityEvent e) {
     EntityRef damager = e.damager();

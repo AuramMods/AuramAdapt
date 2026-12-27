@@ -4,6 +4,7 @@ import art.arcane.adapt.api.content.ReceiveCancelledEvents;
 import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.FxCue;
 import art.arcane.adapt.api.fx.FxEmitter;
@@ -120,6 +121,7 @@ public final class AirDraw extends Signature<AirDraw.Config> {
   }
 
   @ReceiveCancelledEvents
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.MONITOR)
   public void on(PlayerInteractEvent e) {
     PlayerRef player = e.player();
@@ -144,6 +146,7 @@ public final class AirDraw extends Signature<AirDraw.Config> {
     shots.remove(player.uuid());
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.MONITOR)
   public void on(EntityDamageByEntityEvent e) {
     if (e.isCancelled() || !(e.damager() instanceof ProjectileRef arrow) || !ShotFilter.projectile(getConfig().projectiles, arrow)

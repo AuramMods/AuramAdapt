@@ -3,6 +3,7 @@ package art.arcane.adapt.content.mutation.pairs.taming;
 import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.FxArgs;
 import art.arcane.adapt.api.fx.FxEmitter;
@@ -68,6 +69,7 @@ public final class CaveWarning extends PairAbility<CaveWarning.Config> {
     super.unregister();
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.MONITOR)
   public void on(BlockBreakEvent e) {
     if (!e.isCancelled() && ItemKinds.isPickaxe(e.player().inventory().mainHand())) {

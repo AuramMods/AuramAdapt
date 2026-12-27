@@ -4,6 +4,7 @@ import art.arcane.adapt.api.viewer.LayerLook;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
 import art.arcane.adapt.api.content.ReceiveCancelledEvents;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.FxEmitter;
 import art.arcane.adapt.api.fx.FxKind;
@@ -63,6 +64,7 @@ public final class WardedReflexes extends PairAbility<WardedReflexes.Config> {
   }
 
   /** Runs before Untouchable's HIGHEST sidestep, adding the ward's own chance. */
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.HIGH)
   public void ward(EntityDamageByEntityEvent e) {
     if (!(e.entity() instanceof PlayerRef player) || !(e.damager() instanceof ProjectileRef shot)

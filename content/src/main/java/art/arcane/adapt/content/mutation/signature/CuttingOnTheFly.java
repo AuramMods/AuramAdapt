@@ -13,6 +13,7 @@ import art.arcane.adapt.api.item.MaterialValues;
 import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.text.TextFormat;
 import art.arcane.adapt.content.adaptation.architect.ArchitectBuilds;
@@ -83,6 +84,7 @@ public final class CuttingOnTheFly extends Signature<CuttingOnTheFly.Config> {
     return Math.max(0L, getConfig().cooldownMillis);
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.LOW)
   public void on(PlayerInteractEvent e) {
     if (e.protectionProbe() || e.hand() != Hand.MAIN_HAND

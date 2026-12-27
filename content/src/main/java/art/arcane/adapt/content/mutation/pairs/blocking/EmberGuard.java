@@ -2,6 +2,7 @@ package art.arcane.adapt.content.mutation.pairs.blocking;
 
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.FxArgs;
 import art.arcane.adapt.api.fx.FxCue;
@@ -64,6 +65,7 @@ public final class EmberGuard extends ShieldAbility<EmberGuard.Config> {
     statLore(v, Format.duration(byLevel(getConfig().burnTicksByLevel, level) * 50D, 0), 2);
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.HIGHEST)
   public void on(EntityDamageByEntityEvent e) {
     if (!(e.damager() instanceof ProjectileRef shot)) {

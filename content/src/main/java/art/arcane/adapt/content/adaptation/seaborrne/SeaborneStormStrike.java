@@ -18,6 +18,7 @@ import art.arcane.adapt.api.text.Format;
 import art.arcane.adapt.api.xp.MobOrigin;
 import art.arcane.adapt.api.ability.AbilityDamage;
 import art.arcane.adapt.api.ability.Minions;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.content.skill.SeaborneDeclarations;
 import art.arcane.adapt.platform.entity.EntityRef;
 import art.arcane.adapt.platform.entity.EntityTrait;
@@ -69,18 +70,21 @@ public class SeaborneStormStrike extends SimpleAdaptation<SeaborneStormStrike.Co
   }
 
   @ReceiveCancelledEvents
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.LOWEST, ignoreCancelled = false)
   public void opened(EntityDamageByEntityEvent e) {
     posting.get()[0]++;
   }
 
   @ReceiveCancelledEvents
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.MONITOR, ignoreCancelled = false)
   public void closed(EntityDamageByEntityEvent e) {
     int[] depth = posting.get();
     depth[0] = Math.max(0, depth[0] - 1);
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.HIGHEST, ignoreCancelled = true)
   public void on(EntityDamageByEntityEvent e) {
     Strike strike = resolve(e);

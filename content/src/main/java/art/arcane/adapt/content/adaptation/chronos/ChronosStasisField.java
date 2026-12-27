@@ -28,6 +28,7 @@ import art.arcane.adapt.api.config.ConfigDoc;
 import art.arcane.adapt.api.content.Adaptation;
 import art.arcane.adapt.api.content.AdaptationConfig;
 import art.arcane.adapt.api.content.PlatformNeed;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.SimpleAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.DisplayRig;
@@ -176,6 +177,7 @@ public class ChronosStasisField extends SimpleAdaptation<ChronosStasisField.Conf
     ChronosFieldDamage.forget(e.entity().uuid());
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.HIGH)
   public void on(EntityDamageEvent e) {
     ChronosFieldDamage.handle(e);

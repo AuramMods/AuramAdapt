@@ -2,6 +2,7 @@ package art.arcane.adapt.content.mutation.pairs.crafting;
 
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.FxKind;
 import art.arcane.adapt.api.fx.FxPriority;
@@ -66,6 +67,7 @@ public final class DissectedGear extends PairAbility<DissectedGear.Config> {
     tallies.values().removeIf((Tally tally) -> !tally.counts(today));
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.LOWEST)
   public void on(EntityDeathEvent e) {
     if (e.killer() == null || e.entity() instanceof PlayerRef) {

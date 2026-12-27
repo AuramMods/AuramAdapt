@@ -7,6 +7,7 @@ import art.arcane.adapt.api.content.ContentComponent;
 import art.arcane.adapt.api.content.ReceiveCancelledEvents;
 import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.SimpleAdaptation;
+import art.arcane.adapt.api.content.SleepsUntilLearned;
 import art.arcane.adapt.engine.component.ComponentHost;
 import art.arcane.adapt.engine.damage.DamageEventDispatcher;
 import art.arcane.adapt.engine.telemetry.AbilityCheckTelemetry;
@@ -242,9 +243,11 @@ public class ComponentRegistrar {
     bus.refresh(AdaptEvent.class);
   }
 
+  // Every handler of Adapt's own abilities was read for what it does before anybody has the ability. Others opt in.
   // An addon can raise a zero level without ever writing a learned level or grant. Fail open for such abilities.
   private static boolean usesIndexedLevels(Object owner) {
-    if (!(owner instanceof SimpleAdaptation<?>)) {
+    if (!(owner instanceof SimpleAdaptation<?>) || !owner.getClass().getName().startsWith("art.arcane.adapt.content.")
+        && !owner.getClass().isAnnotationPresent(SleepsUntilLearned.class)) {
       return false;
     }
     for (Class<?> type = owner.getClass(); type != SimpleAdaptation.class; type = type.getSuperclass()) {

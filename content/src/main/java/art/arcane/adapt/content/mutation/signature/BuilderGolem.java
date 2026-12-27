@@ -3,6 +3,7 @@ package art.arcane.adapt.content.mutation.signature;
 import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.hud.HudStatus;
 import art.arcane.adapt.api.mutation.BlockUse;
@@ -90,6 +91,7 @@ public final class BuilderGolem extends Signature<BuilderGolem.Config> {
     return Math.max(0L, getConfig().cooldownMillis);
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.LOW)
   public void on(PlayerInteractEvent e) {
     if (e.protectionProbe() || e.hand() != Hand.MAIN_HAND || e.action() != InteractAction.RIGHT_CLICK_BLOCK

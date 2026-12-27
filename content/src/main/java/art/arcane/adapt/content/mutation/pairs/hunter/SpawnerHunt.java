@@ -2,6 +2,7 @@ package art.arcane.adapt.content.mutation.pairs.hunter;
 
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.FxCue;
 import art.arcane.adapt.api.fx.FxEmitter;
@@ -62,6 +63,7 @@ public final class SpawnerHunt extends PairAbility<SpawnerHunt.Config> {
     statLore(v, byLevel(getConfig().killsByLevel, level), 1);
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.MONITOR)
   public void on(CreatureSpawnEvent e) {
     if (e.isCancelled() || e.reason() != CreatureSpawnEvent.Reason.SPAWNER) {
@@ -73,6 +75,7 @@ public final class SpawnerHunt extends PairAbility<SpawnerHunt.Config> {
     }
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.MONITOR)
   public void on(EntityDeathEvent e) {
     LivingRef victim = e.entity();

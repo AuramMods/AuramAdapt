@@ -4,6 +4,7 @@ import art.arcane.adapt.content.declare.AdaptIds;
 import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.mutation.BlockUse;
 import art.arcane.adapt.api.mutation.MutationSlot;
@@ -89,6 +90,7 @@ public final class FleetfootDraught extends PairAbility<FleetfootDraught.Config>
     }
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.HIGH)
   public void on(PlayerInteractEvent e) {
     if (e.action() == InteractAction.PHYSICAL && e.clickedBlock() != null && e.player().isSprinting()
@@ -97,6 +99,7 @@ public final class FleetfootDraught extends PairAbility<FleetfootDraught.Config>
     }
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.HIGH)
   public void on(EntityDamageEvent e) {
     if (e.cause() != DamageCause.FALL || !(e.entity() instanceof PlayerRef player) || !player.isSneaking()) {

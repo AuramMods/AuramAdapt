@@ -3,6 +3,7 @@ package art.arcane.adapt.content.mutation.pairs.taming;
 import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.FxArgs;
 import art.arcane.adapt.api.fx.FxCue;
@@ -92,6 +93,7 @@ public final class SaddlebagPets extends PairAbility<SaddlebagPets.Config> {
     errands.abort(e.player().uuid());
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle
   public void on(EntityDeathEvent e) {
     PetSaddlebags.spill(e);

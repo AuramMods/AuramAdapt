@@ -28,6 +28,7 @@ import art.arcane.adapt.api.config.ConfigDoc;
 import art.arcane.adapt.api.content.AdaptationConfig;
 import art.arcane.adapt.api.content.Cooldowns;
 import art.arcane.adapt.api.content.PlatformNeed;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.SimpleAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.FxArgs;
@@ -123,6 +124,7 @@ public class UnarmedMeditation extends SimpleAdaptation<UnarmedMeditation.Config
     statLore(v, TextFormat.YELLOW, "* ", Format.duration((double) getConfig().combatLockoutMillis, 1), 3);
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.MONITOR)
   public void on(EntityDamageByEntityEvent e) {
     if (e.damager() instanceof PlayerRef attacker) {

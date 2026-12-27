@@ -3,6 +3,7 @@ package art.arcane.adapt.content.mutation.pairs.swords;
 import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.FxArgs;
 import art.arcane.adapt.api.fx.FxCue;
@@ -60,6 +61,7 @@ public final class HeadsmansDue extends PairAbility<HeadsmansDue.Config> {
     statLore(v, Format.pc(byLevel(getConfig().chanceByLevel, level), 0), 1);
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.LOW)
   public void on(EntityDamageByEntityEvent e) {
     if (HEADS.containsKey(e.entity().type())) {

@@ -3,6 +3,7 @@ package art.arcane.adapt.content.mutation.pairs.chronos;
 import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.field.AnchorPort;
 import art.arcane.adapt.api.field.AnchorSpec;
@@ -48,6 +49,7 @@ public final class GolemHourglass extends PairAbility<GolemHourglass.Config> {
     statLore(v, Format.duration(byLevel(getConfig().golemCooldownMillisByLevel, level), 0), 1);
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.HIGHEST)
   public void on(EntityDamageEvent e) {
     if (e.isCancelled() || !(e.entity() instanceof LivingRef golem) || golem.health() - e.finalDamage() > 0D) {

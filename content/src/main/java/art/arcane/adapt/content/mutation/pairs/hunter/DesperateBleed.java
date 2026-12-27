@@ -3,6 +3,7 @@ package art.arcane.adapt.content.mutation.pairs.hunter;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
 import art.arcane.adapt.api.content.Adaptation;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.FxArgs;
 import art.arcane.adapt.api.fx.FxCue;
@@ -47,6 +48,7 @@ public final class DesperateBleed extends PairAbility<DesperateBleed.Config> {
     statLore(v, Format.duration(byLevel(getConfig().extraMillisByLevel, level), 0), 1);
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.LOWEST)
   public void before(EntityDamageByEntityEvent e) {
     if (e.entity() instanceof LivingRef target && target.hasEffect(WITHER)) {
@@ -54,6 +56,7 @@ public final class DesperateBleed extends PairAbility<DesperateBleed.Config> {
     }
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.MONITOR)
   public void on(EntityDamageByEntityEvent e) {
     boolean already = withering.remove(e.entity().uuid());

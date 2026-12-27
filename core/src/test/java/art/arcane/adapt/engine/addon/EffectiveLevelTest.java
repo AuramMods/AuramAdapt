@@ -8,6 +8,7 @@ import art.arcane.adapt.api.content.Adaptation;
 import art.arcane.adapt.api.content.AdaptationConfig;
 import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.SimpleAdaptation;
+import art.arcane.adapt.api.content.SleepsUntilLearned;
 import art.arcane.adapt.api.content.SimpleSkill;
 import art.arcane.adapt.api.content.SkillConfig;
 import art.arcane.adapt.api.content.StatLines;
@@ -54,6 +55,7 @@ class EffectiveLevelTest {
   static final Id LIFT = Id.of("lift", "lift");
   static final Id BOOSTER = Id.of("lift", "lift/booster");
   static final Id LIFTED = Id.of("lift", "lift/lifted");
+  static final Id VISITOR = Id.of("lift", "lift/visitor");
 
   @TempDir
   Path data;
@@ -147,6 +149,12 @@ class EffectiveLevelTest {
     assertThat(adapt.handlerFailures()).isEmpty();
   }
 
+  @Test
+  void anAddonsAbilityThatDoesNotOptInHearsEverything() {
+    hit();
+    assertThat(((Visitor) AdaptApi.content().adaptation(VISITOR).orElseThrow()).hits).isEqualTo(1);
+  }
+
   private void hit() {
     adapt.post(new EntityDamageByEntityEvent(player, player, player, DamageCause.ENTITY_ATTACK,
         Id.minecraft("player_attack"), 1, false, null));
@@ -212,12 +220,14 @@ class EffectiveLevelTest {
       setIcon(Id.minecraft("feather"));
       registerAdaptation(BOOSTER, Booster::new);
       registerAdaptation(LIFTED, Lifted::new);
+      registerAdaptation(VISITOR, Visitor::new);
     }
 
     public static final class Config extends SkillConfig {
     }
   }
 
+  @SleepsUntilLearned
   public static final class Booster extends SimpleAdaptation<AdaptationConfig> {
     final List<String> calls = new ArrayList<>();
 
@@ -245,6 +255,25 @@ class EffectiveLevelTest {
     public Booster() {
       super(BOOSTER);
       registerConfiguration(AdaptationConfig.class);
+    }
+
+    @Override
+    public void addStats(int level, StatLines lines) {
+    }
+  }
+
+  /** An addon's ability that says nothing about sleeping, so it must hear every hit from the start. */
+  public static final class Visitor extends SimpleAdaptation<AdaptationConfig> {
+    int hits;
+
+    public Visitor() {
+      super(VISITOR);
+      registerConfiguration(AdaptationConfig.class);
+    }
+
+    @Handle
+    public void hit(EntityDamageByEntityEvent event) {
+      hits++;
     }
 
     @Override

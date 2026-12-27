@@ -1,5 +1,6 @@
 package art.arcane.adapt.content.mutation.pairs.unarmed;
 
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.mutation.MutationSlot;
 import art.arcane.adapt.content.adaptation.unarmed.UnarmedDisarm;
 import art.arcane.adapt.content.adaptation.unarmed.upgraded.UnbrokenCombo;
@@ -59,6 +60,7 @@ public abstract class DisarmAbility<C extends PairAbility.Config> extends PairAb
     held.put(player.uuid(), new Held(e.dispatchId(), hand, item, lying(victim.location(), item)));
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.MONITOR)
   public void take(EntityDamageByEntityEvent e) {
     if (!(e.damager() instanceof PlayerRef player) || !(e.entity() instanceof LivingRef victim)) {

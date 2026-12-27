@@ -25,6 +25,7 @@ import art.arcane.adapt.api.config.ConfigDoc;
 import art.arcane.adapt.api.content.Adaptation;
 import art.arcane.adapt.api.content.AdaptationConfig;
 import art.arcane.adapt.api.content.ReceiveCancelledEvents;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.SimpleAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.FxCue;
@@ -169,6 +170,7 @@ public class ArchitectDemolition extends SimpleAdaptation<ArchitectDemolition.Co
     }
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.HIGHEST)
   public void on(BlockDamageEvent e) {
     if (placed.isEmpty()) {
@@ -207,6 +209,7 @@ public class ArchitectDemolition extends SimpleAdaptation<ArchitectDemolition.Co
   }
 
   /** Runs before Silk-Touch Glass and other HIGHEST handlers, which skip a break whose drops are already handled. */
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.HIGH)
   public void on(BlockBreakEvent e) {
     if (placed.isEmpty()) {
@@ -256,6 +259,7 @@ public class ArchitectDemolition extends SimpleAdaptation<ArchitectDemolition.Co
 
   /** Masterwork: once the erase went through, erases the player's fresh placements of the same block touching it. */
   @ReceiveCancelledEvents
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.MONITOR)
   public void onErased(BlockBreakEvent e) {
     if (pendingChains.isEmpty()) {

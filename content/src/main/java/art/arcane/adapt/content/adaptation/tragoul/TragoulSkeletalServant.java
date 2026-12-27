@@ -33,6 +33,7 @@ import art.arcane.adapt.api.content.Adaptation;
 import art.arcane.adapt.api.content.AdaptationConfig;
 import art.arcane.adapt.api.content.AdaptationDamageTargets;
 import art.arcane.adapt.api.content.Cooldowns;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.SimpleAdaptation;
 import art.arcane.adapt.api.content.Skill;
 import art.arcane.adapt.api.content.StatLines;
@@ -704,6 +705,7 @@ public class TragoulSkeletalServant extends SimpleAdaptation<TragoulSkeletalServ
     return slots;
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.HIGHEST)
   public void on(EntityTargetEvent e) {
     MobRef skeleton = asSkeleton(e.entity());
@@ -757,6 +759,7 @@ public class TragoulSkeletalServant extends SimpleAdaptation<TragoulSkeletalServ
     }
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.LOWEST)
   public void on(EntityDamageByEntityEvent e) {
     if (!(e.entity() instanceof PlayerRef victim)) {
@@ -780,6 +783,7 @@ public class TragoulSkeletalServant extends SimpleAdaptation<TragoulSkeletalServ
   }
 
   /** Scales what servants deal by their role and lifetime bonus, and lets a guard's shield take hits from the front. */
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.HIGH)
   public void onRoleDamage(EntityDamageByEntityEvent e) {
     if (TragoulReactiveDamage.isActive()) {
@@ -822,6 +826,7 @@ public class TragoulSkeletalServant extends SimpleAdaptation<TragoulSkeletalServ
     return multiplier;
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.MONITOR)
   public void onCombatPerks(EntityDamageByEntityEvent e) {
     EntityRef entity = e.entity();
@@ -850,6 +855,7 @@ public class TragoulSkeletalServant extends SimpleAdaptation<TragoulSkeletalServ
     handleOwnerAttack(e, victim);
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.HIGHEST)
   public void on(EntityDeathEvent e) {
     MobRef skeleton = asSkeleton(e.entity());
@@ -887,6 +893,7 @@ public class TragoulSkeletalServant extends SimpleAdaptation<TragoulSkeletalServ
     }
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.MONITOR)
   public void onServantKill(EntityDeathEvent e) {
     LivingRef victim = e.entity();

@@ -22,6 +22,7 @@ import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
 import art.arcane.adapt.api.content.AdaptationConfig;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.SimpleAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.Fx;
@@ -194,6 +195,7 @@ public class GolemFrostFrame extends SimpleAdaptation<GolemFrostFrame.Config> {
         .ifPresent(tag -> victim.setNoDamageTicks(0));
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.HIGH)
   public void on(EntityDamageEvent e) {
     DamageCause cause = e.cause();
@@ -213,11 +215,13 @@ public class GolemFrostFrame extends SimpleAdaptation<GolemFrostFrame.Config> {
     }
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.HIGH)
   public void on(EntityDamageByEntityEvent e) {
     snowballHit(e).ifPresent(hit -> e.setDamage(FrostFrameRules.hitDamage(e.damage(), getConfig().snowballDamageByLevel, hit.level())));
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.MONITOR)
   public void onSnowballLanded(EntityDamageByEntityEvent e) {
     snowballHit(e).ifPresent(this::applyFrost);

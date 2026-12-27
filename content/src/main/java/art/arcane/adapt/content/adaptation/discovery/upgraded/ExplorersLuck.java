@@ -5,6 +5,7 @@ import art.arcane.adapt.api.ability.AbilityDamage;
 import art.arcane.adapt.api.config.ConfigDescription;
 import art.arcane.adapt.api.config.ConfigDoc;
 import art.arcane.adapt.api.content.Cooldowns;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.FxArgs;
 import art.arcane.adapt.api.fx.FxCue;
@@ -200,6 +201,7 @@ public class ExplorersLuck extends SkillUpgrade<ExplorersLuck.Config> {
     RelicAppraisal.rememberPlaced(e);
   }
 
+  @RunsWithoutLearnedAdaptation
   @Handle(priority = EventPriority.LOWEST, ignoreCancelled = true)
   public void on(BlockDropItemEvent e) {
     RelicAppraisal.restorePlaced(e);

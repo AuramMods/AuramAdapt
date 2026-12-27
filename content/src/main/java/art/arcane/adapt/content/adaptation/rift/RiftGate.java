@@ -28,6 +28,7 @@ import art.arcane.adapt.api.content.Adaptation;
 import art.arcane.adapt.api.content.AdaptationConfig;
 import art.arcane.adapt.api.content.PlatformNeed;
 import art.arcane.adapt.api.content.ReceiveCancelledEvents;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.SimpleAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.fx.Fx;
@@ -183,6 +184,7 @@ public class RiftGate extends SimpleAdaptation<RiftGate.Config> {
 
 
   @ReceiveCancelledEvents
+  @RunsWithoutLearnedAdaptation
   @Handle
   public void on(PlayerInteractEvent e) {
     PlayerRef p = e.player();
