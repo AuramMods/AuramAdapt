@@ -553,6 +553,10 @@ public class PlayerSkillLine {
     } else {
       v.setKnowledge(paidKnowledge(a, v));
     }
+    AdaptPlayer owner = runtimeOwner;
+    if (owner != null && owner.getServer() != null) {
+      owner.getServer().beforeLearn(a);
+    }
     adaptations.put(adaptationName, v);
     updateLearnedIndex(adaptationName, clamped);
     if (clamped < previous) {

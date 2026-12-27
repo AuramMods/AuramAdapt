@@ -1,10 +1,12 @@
 package art.arcane.adapt.engine.addon;
 
+import art.arcane.adapt.AdaptEnvironment;
 import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.addon.AdaptAddon;
 import art.arcane.adapt.api.addon.ContentRegistrar;
 import art.arcane.adapt.api.content.Adaptation;
 import art.arcane.adapt.api.content.AdaptationConfig;
+import art.arcane.adapt.api.content.RunsWithoutLearnedAdaptation;
 import art.arcane.adapt.api.content.SimpleAdaptation;
 import art.arcane.adapt.api.content.SimpleSkill;
 import art.arcane.adapt.api.content.SkillConfig;
@@ -12,9 +14,19 @@ import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.player.LearnOptions;
 import art.arcane.adapt.api.player.LearnResult;
 import art.arcane.adapt.api.player.PlayerProfile;
+import art.arcane.adapt.engine.protection.RegionGrantRuntime;
+import art.arcane.adapt.engine.protection.RegionPolicy;
+import art.arcane.adapt.engine.protection.RegionPolicyService;
+import art.arcane.adapt.engine.protection.RegionPolicySource;
 import art.arcane.adapt.platform.entity.PlayerRef;
+import art.arcane.adapt.platform.event.EventPriority;
 import art.arcane.adapt.platform.event.Handle;
+import art.arcane.adapt.platform.event.entity.DamageCause;
+import art.arcane.adapt.platform.event.entity.EntityDamageByEntityEvent;
+import art.arcane.adapt.platform.event.entity.EntityDamageEvent;
+import art.arcane.adapt.platform.event.entity.EntityTargetEvent;
 import art.arcane.adapt.platform.event.player.PlayerMoveEvent;
+import art.arcane.adapt.platform.event.player.PlayerQuitEvent;
 import art.arcane.adapt.platform.value.Id;
 import art.arcane.adapt.platform.value.Rgb;
 import art.arcane.adapt.testkit.FakePlayer;
@@ -25,10 +37,18 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class EffectiveLevelTest {
   static final Id LIFT = Id.of("lift", "lift");
@@ -89,6 +109,83 @@ class EffectiveLevelTest {
     assertThat(lifted.moves.get()).isEqualTo(1);
   }
 
+  @Test
+  void firstHolderEnablesOrdinaryAndHighestHandlersAcrossThreadsUntilShutdown() throws IOException {
+    Booster booster = (Booster) AdaptApi.content().adaptation(BOOSTER).orElseThrow();
+    assertThat(adapt.bus().hasListeners(EntityTargetEvent.class, EventPriority.HIGH)).isFalse();
+    assertThat(adapt.core().getRegistrar().damageDispatcher().isEmpty()).isTrue();
+    assertThat(adapt.bus().hasListeners(EntityDamageByEntityEvent.class, EventPriority.HIGHEST)).isFalse();
+    adapt.post(new EntityTargetEvent(player, null, null));
+    hit();
+    assertThat(booster.calls).containsExactly("marked");
+    assertThat(lifted.targets).isEqualTo(1);
+
+    learn(BOOSTER, 1);
+    assertThat(adapt.bus().hasListeners(EntityTargetEvent.class, EventPriority.HIGH)).isTrue();
+    assertThat(adapt.bus().hasListeners(EntityDamageByEntityEvent.class, EventPriority.HIGHEST)).isTrue();
+    assertThat(adapt.bus().hasListeners(EntityDamageEvent.class, EventPriority.HIGHEST)).isFalse();
+    CompletableFuture.runAsync(() -> adapt.post(new EntityTargetEvent(player, null, null))).join();
+    hit();
+    assertThat(booster.calls).containsExactly("marked", "marked", "target", "base", "highest");
+    String saved = adapt.core().getAdaptServer().getPlayer(player).getData().toJson(true);
+    adapt.post(new PlayerQuitEvent(player));
+    assertThat(adapt.core().getAdaptServer().hasOnlineLearner(BOOSTER.toString())).isFalse();
+    booster.calls.clear();
+    hit();
+    assertThat(booster.calls).containsExactly("base", "highest");
+
+    adapt.close();
+    TestPlatform platform = TestPlatform.builder(data.resolve("second")).build();
+    adapt = TestAdapt.start(platform, new LiftAddon());
+    assertThat(adapt.bus().hasListeners(EntityTargetEvent.class, EventPriority.HIGH)).isFalse();
+    player = platform.player("Returning", 0.5D, 61D, 0.5D);
+    Files.writeString(AdaptEnvironment.storageFile("players", player.uuid() + ".json").toPath(), saved);
+    adapt.join(player);
+    hit();
+    Booster reloaded = (Booster) AdaptApi.content().adaptation(BOOSTER).orElseThrow();
+    assertThat(reloaded.calls).containsExactly("base", "highest");
+    assertThat(adapt.handlerFailures()).isEmpty();
+  }
+
+  private void hit() {
+    adapt.post(new EntityDamageByEntityEvent(player, player, player, DamageCause.ENTITY_ATTACK,
+        Id.minecraft("player_attack"), 1, false, null));
+  }
+
+  @Test
+  void regionGrantEnablesHandlersBeforeNextEvent() {
+    RegionPolicySource source = mock(RegionPolicySource.class);
+    when(source.resolve(player, player.location())).thenReturn(new RegionPolicy(true, 1D, 0, Set.of(BOOSTER.toString())));
+    RegionPolicyService.install(source);
+    try {
+      assertThat(adapt.bus().hasListeners(EntityTargetEvent.class, EventPriority.HIGH)).isFalse();
+      RegionGrantRuntime.refresh(adapt.core().getAdaptServer().getPlayer(player), player.location());
+      assertThat(adapt.bus().hasListeners(EntityTargetEvent.class, EventPriority.HIGH)).isTrue();
+      hit();
+      Booster booster = (Booster) AdaptApi.content().adaptation(BOOSTER).orElseThrow();
+      assertThat(booster.calls).containsExactly("base", "highest");
+    } finally {
+      RegionPolicyService.clear();
+    }
+  }
+
+  @Test
+  void propertyDisablesTheHolderGate() {
+    adapt.close();
+    String previous = System.setProperty("adapt.gate", "false");
+    try {
+      adapt = TestAdapt.start(TestPlatform.builder(data.resolve("ungated")).build(), new LiftAddon());
+      assertThat(adapt.bus().hasListeners(EntityTargetEvent.class, EventPriority.HIGH)).isTrue();
+      assertThat(adapt.bus().hasListeners(EntityDamageByEntityEvent.class, EventPriority.HIGHEST)).isTrue();
+    } finally {
+      if (previous == null) {
+        System.clearProperty("adapt.gate");
+      } else {
+        System.setProperty("adapt.gate", previous);
+      }
+    }
+  }
+
   private void learn(Id adaptation, int level) {
     PlayerProfile profile = AdaptApi.players().require(player);
     assertThat(profile.learn(adaptation, level, LearnOptions.forced().quietly()).status())
@@ -122,6 +219,29 @@ class EffectiveLevelTest {
   }
 
   public static final class Booster extends SimpleAdaptation<AdaptationConfig> {
+    final List<String> calls = new ArrayList<>();
+
+    @Handle
+    @RunsWithoutLearnedAdaptation
+    public void always(EntityTargetEvent event) {
+      calls.add("marked");
+    }
+
+    @Handle(priority = EventPriority.HIGH)
+    public void target(EntityTargetEvent event) {
+      calls.add("target");
+    }
+
+    @Handle
+    public void base(EntityDamageEvent event) {
+      calls.add("base");
+    }
+
+    @Handle(priority = EventPriority.HIGHEST)
+    public void highest(EntityDamageByEntityEvent event) {
+      calls.add("highest");
+    }
+
     public Booster() {
       super(BOOSTER);
       registerConfiguration(AdaptationConfig.class);
@@ -135,6 +255,13 @@ class EffectiveLevelTest {
   /** Runs at twice the booster's level for a holder, the way Slipstream runs Featherfoot. */
   public static final class Lifted extends SimpleAdaptation<AdaptationConfig> {
     private final AtomicInteger moves = new AtomicInteger();
+
+    int targets;
+
+    @Handle
+    public void target(EntityTargetEvent event) {
+      targets++;
+    }
 
     public Lifted() {
       super(LIFTED);

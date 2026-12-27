@@ -14,6 +14,7 @@ import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 /**
  * Adapt's gameplay event bus.
@@ -70,6 +71,15 @@ public final class AdaptEventBus {
    */
   public <E extends AdaptEvent> Subscription register(Object owner, Class<E> type, EventPriority priority,
                                                       boolean ignoreCancelled, EventListener<? super E> listener) {
+    return registerWhen(owner, type, priority, ignoreCancelled, ignored -> true, listener);
+  }
+
+  /** Reserves registration order now. The predicate runs only when building a posted class's table, under
+   * the bus lock. It must be nonblocking. Call {@link #refresh} after its result changes. */
+  @ApiStatus.Internal
+  public <E extends AdaptEvent> Subscription registerWhen(Object owner, Class<E> type, EventPriority priority,
+      boolean ignoreCancelled, Predicate<Class<?>> enabled, EventListener<? super E> listener) {
+    Objects.requireNonNull(enabled, "enabled");
     Objects.requireNonNull(owner, "owner");
     Objects.requireNonNull(type, "type");
     Objects.requireNonNull(priority, "priority");
@@ -78,13 +88,22 @@ public final class AdaptEventBus {
     EventListener<Object> erased = (EventListener<Object>) (EventListener<?>) listener;
     Registration registration;
     synchronized (lock) {
-      registration = new Registration(this, owner, type, priority, ignoreCancelled, erased, nextSequence++);
+      registration = new Registration(this, owner, type, priority, ignoreCancelled, enabled, erased, nextSequence++);
       byType.computeIfAbsent(type, ignored -> new ArrayList<>()).add(registration);
       byOwner.computeIfAbsent(owner, ignored -> new ArrayList<>()).add(registration);
       tables.clear();
     }
     notifyRegistration(type);
     return registration;
+  }
+
+  /** Invalidates the affected tables and tells bridges to read the new masks before returning. */
+  @ApiStatus.Internal
+  public void refresh(Class<? extends AdaptEvent> type) {
+    synchronized (lock) {
+      tables.keySet().removeIf(type::isAssignableFrom);
+    }
+    notifyRegistration(type);
   }
 
   /** Registers with {@code ignoreCancelled = true}, Adapt's default for cancellable events. */
@@ -281,7 +300,11 @@ public final class AdaptEventBus {
     List<Registration> matched = new ArrayList<>();
     for (Map.Entry<Class<?>, List<Registration>> entry : byType.entrySet()) {
       if (entry.getKey().isAssignableFrom(eventClass)) {
-        matched.addAll(entry.getValue());
+        for (Registration registration : entry.getValue()) {
+          if (registration.enabled.test(eventClass)) {
+            matched.add(registration);
+          }
+        }
       }
     }
     if (matched.isEmpty()) {
@@ -348,17 +371,19 @@ public final class AdaptEventBus {
     private final Class<? extends AdaptEvent> type;
     private final EventPriority priority;
     private final boolean ignoreCancelled;
+    private final Predicate<Class<?>> enabled;
     private final EventListener<Object> listener;
     private final long sequence;
     private volatile boolean active = true;
 
     private Registration(AdaptEventBus bus, Object owner, Class<? extends AdaptEvent> type, EventPriority priority,
-                         boolean ignoreCancelled, EventListener<Object> listener, long sequence) {
+                         boolean ignoreCancelled, Predicate<Class<?>> enabled, EventListener<Object> listener, long sequence) {
       this.bus = bus;
       this.owner = owner;
       this.type = type;
       this.priority = priority;
       this.ignoreCancelled = ignoreCancelled;
+      this.enabled = enabled;
       this.listener = listener;
       this.sequence = sequence;
     }

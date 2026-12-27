@@ -833,6 +833,10 @@ public class PlayerData {
     }
     List<SkillPair> updated = new ArrayList<>(getMutations());
     updated.add(mutation);
+    AdaptPlayer owner = runtimeOwner;
+    if (owner != null && owner.getServer() != null) {
+      owner.getServer().beforeMutation(mutation);
+    }
     mutations = List.copyOf(updated);
     Map<String, MutationOrigin> origins = mutationOrigins == null ? new HashMap<>() : new HashMap<>(mutationOrigins);
     origins.put(mutation.key(), origin);
